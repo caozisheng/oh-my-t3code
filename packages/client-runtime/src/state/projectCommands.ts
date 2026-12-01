@@ -154,6 +154,12 @@ export function createProjectEnvironmentAtoms<R, E>(
           (result, isCurrent) => fileMetadata.rememberEntries(input.cwd, result.entries, isCurrent),
         ),
     }),
+    specGraph: createEnvironmentRpcQueryAtomFamily(runtime, {
+      label: "environment-data:projects:spec-graph",
+      tag: WS_METHODS.projectsSpecGraph,
+      staleTimeMs: 30_000,
+      idleTtlMs: 5 * 60_000,
+    }),
     listEntries: createEnvironmentRpcQueryAtomFamily(runtime, {
       label: "environment-data:projects:list-entries",
       tag: WS_METHODS.projectsListEntries,
