@@ -1,0 +1,68 @@
+name: Windows desktop release
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build Windows x64 installer
+    runs-on: windows-2022
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - name: Enable long paths
+        run: git config --global core.longpaths true
+
+      - name: Check out latest main
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          ref: main
+          persist-credentials: false
+
+      - name: Resolve build identity
+        id: build
+        run: |
+          $commit = (git rev-parse HEAD).Trim()
+          if ($LASTEXITCODE -ne 0) { throw 'Could not resolve the main commit' }
+          $version = (Get-Content apps/desktop/package.json -Raw | ConvertFrom-Json).version
+          $name = "oh-my-t3code-$version-$($commit.Substring(0, 8))"
+          "version=$version" >> $env:GITHUB_OUTPUT
+          "commit=$commit" >> $env:GITHUB_OUTPUT
+          "name=$name" >> $env:GITHUB_OUTPUT
+
+      - name: Set up dependencies
+        uses: ./.github/actions/setup-ci-deps
+        with:
+          install-args: --frozen-lockfile --filter @t3tools/desktop... --filter t3... --filter @t3tools/scripts...
+
+      - name: Set up Rust target
+        run: rustup target add x86_64-pc-windows-msvc
+
+      - name: Build installer
+        env:
+          BUILD_VERSION: ${{ steps.build.outputs.version }}
+          T3CODE_DESKTOP_SIGNED: "false"
+        run: vp run dist:desktop:win:x64 --build-version "$env:BUILD_VERSION" --output-dir release/windows --verbose
+
+      - name: Upload installer
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: ${{ steps.build.outputs.name }}
+          path: release/windows/${{ steps.build.outputs.name }}.exe
+          if-no-files-found: error
+          compression-level: 0
+
+      - name: Summarize build
+        env:
+          BUILD_VERSION: ${{ steps.build.outputs.version }}
+          BUILD_COMMIT: ${{ steps.build.outputs.commit }}
+          INSTALLER_NAME: ${{ steps.build.outputs.name }}
+        run: |
+          "Version: $env:BUILD_VERSION" >> $env:GITHUB_STEP_SUMMARY
+          "Commit: $env:BUILD_COMMIT" >> $env:GITHUB_STEP_SUMMARY
+          "Installer: $env:INSTALLER_NAME.exe" >> $env:GITHUB_STEP_SUMMARY
