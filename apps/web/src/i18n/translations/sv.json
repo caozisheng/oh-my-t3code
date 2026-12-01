@@ -13288,5 +13288,19 @@
   "bd9130b2a7ca2500": "{count, plural, =1 {Försökte söka efter pull requests} other {Försökte söka efter pull requests {count} gånger}}",
   "f0dd2a6ab5be5bf0": "{status, select, inProgress {Söker efter pull requests} completed {Sökte efter pull requests} failed {Det gick inte att söka efter pull requests} declined {Sökning efter pull requests nekades} stopped {Sökning efter pull requests stoppades} other {Söker efter pull requests}}",
   "0ab16faca23d31b4": "Bifoga i chatten",
-  "5fa1bf9356566f49": "Öppna chatten som den här skärmbilden eller inspelningen kommer från och försök igen."
+  "5fa1bf9356566f49": "Öppna chatten som den här skärmbilden eller inspelningen kommer från och försök igen.",
+  "006c4ea4a510d0d3": "No Todo list for this session yet.",
+  "185bc575ce38f524": "Refresh specs",
+  "1a61676e279ce273": "No Thinkrail specs found in this project.",
+  "1f34e63fe8f8a0f1": "Todo",
+  "27e562fbab02e4f7": "Collapse {title}",
+  "3c14e6308bb45ddd": "Toggle Specs panel",
+  "4d6c90b31459e6ba": "Close Specs panel",
+  "56b72996012e60d8": "Expand {title}",
+  "5968bf00c195f99d": "Specs",
+  "64d9c451bd13958c": "Close Todo panel",
+  "c2d4a083585fde96": "Loading specs…",
+  "d980e3d623a05a45": "Toggle Todo panel",
+  "dc520ade23959655": "Project spec graph",
+  "397e1a37bddfc56d": "Spec graph is truncated."
 }

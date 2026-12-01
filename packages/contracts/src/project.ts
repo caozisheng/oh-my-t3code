@@ -344,6 +344,27 @@ export const ProjectListEntriesResult = Schema.Struct({
 });
 export type ProjectListEntriesResult = typeof ProjectListEntriesResult.Type;
 
+export const ProjectSpecGraphInput = Schema.Struct({ cwd: TrimmedNonEmptyString });
+export type ProjectSpecGraphInput = typeof ProjectSpecGraphInput.Type;
+export const ProjectSpecGraphNode = Schema.Struct({
+  id: TrimmedNonEmptyString,
+  type: TrimmedNonEmptyString,
+  title: TrimmedNonEmptyString,
+  path: TrimmedNonEmptyString,
+  status: Schema.optional(TrimmedNonEmptyString),
+  parent: Schema.optional(TrimmedNonEmptyString),
+  dependsOn: Schema.Array(Schema.String),
+  references: Schema.Array(Schema.String),
+  implements: Schema.Array(Schema.String),
+  tags: Schema.Array(Schema.String),
+});
+export type ProjectSpecGraphNode = typeof ProjectSpecGraphNode.Type;
+export const ProjectSpecGraphResult = Schema.Struct({
+  nodes: Schema.Array(ProjectSpecGraphNode),
+  truncated: Schema.Boolean,
+});
+export type ProjectSpecGraphResult = typeof ProjectSpecGraphResult.Type;
+
 // Untracked files git ignores. Wholly ignored folders such as `node_modules`
 // are left out, so the list stays small enough to pick from.
 export const ProjectListIgnoredFilesInput = Schema.Struct({

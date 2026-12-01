@@ -423,6 +423,47 @@ it.layer(layerTest, { excludeTestServices: true })("WorkspaceEntries", (it) => {
     );
   });
 
+  describe("specGraph", () => {
+    it.effect("returns linked Thinkrail SPEC.md files without traversing ignored folders", () =>
+      Effect.gen(function* () {
+        const cwd = yield* makeTempDir();
+        yield* writeTextFile(
+          cwd,
+          "SPEC.md",
+          "---\nid: product\ntype: goal-and-requirements\ntitle: Product\ntags: [core, ui]\n---\n",
+        );
+        yield* writeTextFile(
+          cwd,
+          "src/SPEC.md",
+          "---\nid: web\ntype: module-design\ntitle: Web\nparent: product\n---\n",
+        );
+        yield* writeTextFile(cwd, "notes.md", "# ordinary markdown");
+        yield* writeTextFile(
+          cwd,
+          "node_modules/pkg/SPEC.md",
+          "---\nid: hidden\ntype: module-design\ntitle: Hidden\n---\n",
+        );
+
+        const workspaceEntries = yield* WorkspaceEntries.WorkspaceEntries;
+        const result = yield* workspaceEntries.specGraph({ cwd });
+        expect(result.truncated).toBe(false);
+        expect(result.nodes).toHaveLength(2);
+        expect(result.nodes).toEqual(
+          expect.arrayContaining([
+            expect.objectContaining({
+              id: "product",
+              type: "goal-and-requirements",
+              title: "Product",
+              path: "SPEC.md",
+              tags: ["core", "ui"],
+            }),
+            expect.objectContaining({ id: "web", parent: "product", path: "src/SPEC.md" }),
+          ]),
+        );
+      }),
+    );
+  });
+
   describe("listIgnoredFiles", () => {
     it.effect("lists ignored files with sizes and skips wholly ignored folders", () =>
       Effect.gen(function* () {

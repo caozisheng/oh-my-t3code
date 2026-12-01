@@ -825,7 +825,12 @@ describe("rightPanelStore", () => {
     ).toEqual({
       byThreadKey: {},
       threadPanelVisibilityByThreadKey: {
-        "env-1:thread-A": { inlineOpen: false, popoverOpen: false },
+        "env-1:thread-A": {
+          inlineOpen: false,
+          popoverOpen: false,
+          todoOpen: false,
+          specsOpen: false,
+        },
       },
     });
   });
@@ -839,7 +844,7 @@ describe("rightPanelStore", () => {
         useRightPanelStore.getState().threadPanelVisibilityByThreadKey,
         refA,
       ),
-    ).toEqual({ inlineOpen: true, popoverOpen: false });
+    ).toEqual({ inlineOpen: true, popoverOpen: false, todoOpen: false, specsOpen: false });
   });
 
   it("keeps an open popover visible by promoting it to inline when the real panel closes", () => {
@@ -854,7 +859,27 @@ describe("rightPanelStore", () => {
         useRightPanelStore.getState().threadPanelVisibilityByThreadKey,
         refA,
       ),
-    ).toEqual({ inlineOpen: true, popoverOpen: true });
+    ).toEqual({ inlineOpen: true, popoverOpen: true, todoOpen: false, specsOpen: false });
+  });
+
+  it("toggles Todo and Specs visibility independently per session", () => {
+    const store = useRightPanelStore.getState();
+    store.toggleAuxiliaryPanel(refA, "todo");
+    store.toggleAuxiliaryPanel(refA, "specs");
+    expect(
+      selectThreadPanelVisibility(
+        useRightPanelStore.getState().threadPanelVisibilityByThreadKey,
+        refA,
+      ),
+    ).toEqual({ inlineOpen: true, popoverOpen: false, todoOpen: true, specsOpen: true });
+
+    store.toggleAuxiliaryPanel(refA, "todo");
+    expect(
+      selectThreadPanelVisibility(
+        useRightPanelStore.getState().threadPanelVisibilityByThreadKey,
+        refA,
+      ),
+    ).toEqual({ inlineOpen: true, popoverOpen: false, todoOpen: false, specsOpen: true });
   });
 
   it("opens workspace-root links as the singleton files explorer", () => {
