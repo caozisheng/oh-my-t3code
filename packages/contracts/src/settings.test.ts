@@ -249,6 +249,15 @@ describe("ServerSettings secret providers", () => {
   });
 });
 
+it("defaults project-local worktree creation off and preserves the setting when enabled", () => {
+  const defaults = decodeServerSettings({});
+  expect(defaults.worktreesInProjectDirectory).toBe(false);
+  expect(
+    decodeServerSettings(encodeServerSettings({ ...defaults, worktreesInProjectDirectory: true }))
+      .worktreesInProjectDirectory,
+  ).toBe(true);
+});
+
 describe("custom model settings", () => {
   const capabilities = {
     optionDescriptors: [

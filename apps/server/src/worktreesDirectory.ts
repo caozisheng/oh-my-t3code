@@ -8,14 +8,21 @@ import { expandHomePath } from "@t3tools/provider-core/server/pathExpansion";
 import * as ServerConfig from "./config.ts";
 import * as ServerSettings from "./serverSettings.ts";
 
+/** Stored setting sentinel for worktrees rooted at a project's `.worktrees` folder. */
+export const PROJECT_WORKTREES_DIRECTORY = "project";
+
 /** Null for filesystem roots or settings not absolute on this host, including synced foreign-platform paths. */
 export function resolveWorktreesDirectory(
   setting: string,
   defaultDir: string,
   path: Path.Path,
   home: string,
+  projectRoot?: string,
 ): string | null {
   if (setting === "") return defaultDir;
+  if (setting === PROJECT_WORKTREES_DIRECTORY) {
+    return projectRoot === undefined ? null : path.resolve(projectRoot, ".worktrees");
+  }
   const expanded = expandHomePath(setting, home);
   if (!path.isAbsolute(expanded)) return null;
   const resolved = path.resolve(expanded);
@@ -62,7 +69,10 @@ export const makeIsManagedWorktreePath = Effect.gen(function* () {
       }),
     );
 
-  return Effect.fn("worktreesDirectory.isManagedWorktreePath")(function* (worktreePath: string) {
+  return Effect.fn("worktreesDirectory.isManagedWorktreePath")(function* (
+    worktreePath: string,
+    projectRoot?: string,
+  ) {
     // git resolves a relative path against the project, not the server cwd.
     if (!path.isAbsolute(worktreePath)) return false;
     // Require normalized paths; Git and realPath disagree on .. after symlink traversal.
@@ -70,16 +80,20 @@ export const makeIsManagedWorktreePath = Effect.gen(function* () {
     const settings = yield* serverSettings.getSettings.pipe(
       Effect.orElseSucceed(() => ({
         worktreesDirectory: "",
+        worktreesInProjectDirectory: false,
         previousWorktreesDirectories: [],
       })),
     );
     const roots = yield* Effect.forEach(
-      managedWorktreesDirectories(
-        settings,
-        serverConfig.worktreesDir,
-        path,
-        yield* HostProcess.HomeDirectory,
-      ),
+      [
+        ...managedWorktreesDirectories(
+          settings,
+          serverConfig.worktreesDir,
+          path,
+          yield* HostProcess.HomeDirectory,
+        ),
+        ...(projectRoot === undefined ? [] : [path.resolve(projectRoot, ".worktrees")]),
+      ],
       realLocation,
     );
     const candidate = yield* realLocation(worktreePath);

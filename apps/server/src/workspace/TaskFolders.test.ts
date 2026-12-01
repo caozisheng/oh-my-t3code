@@ -33,8 +33,12 @@ import {
 
 const threadId = ThreadId.make("thread:task-folders");
 
-const layerFor = (state: TaskFoldersTestState, policy?: ManagedPolicyDocument) =>
-  layerTaskFoldersWithGit(state, policy).pipe(
+const layerFor = (
+  state: TaskFoldersTestState,
+  policy?: ManagedPolicyDocument,
+  worktreesInProjectDirectory = false,
+) =>
+  layerTaskFoldersWithGit(state, policy, worktreesInProjectDirectory).pipe(
     Layer.provideMerge(
       GitVcsDriver.layer.pipe(
         Layer.provideMerge(ServerConfig.layerTest(process.cwd(), { prefix: "t3-task-folders-" })),
@@ -101,9 +105,13 @@ const withState = <A, E>(
     state: TaskFoldersTestState,
   ) => Effect.Effect<A, E, Layer.Success<ReturnType<typeof layerFor>> | Scope.Scope>,
   policy?: ManagedPolicyDocument,
+  worktreesInProjectDirectory = false,
 ) => {
   const state: TaskFoldersTestState = { workspaceRoot: "/unset", trackedFolders: [], thread: null };
-  return test(state).pipe(Effect.provide(layerFor(state, policy)), Effect.scoped);
+  return test(state).pipe(
+    Effect.provide(layerFor(state, policy, worktreesInProjectDirectory)),
+    Effect.scoped,
+  );
 };
 
 it.live("lays a plain wrapper out as links around its repositories' worktrees", () =>
@@ -179,6 +187,30 @@ it.live("lays a plain wrapper out as links around its repositories' worktrees", 
         path.join(shop, "AGENTS.md"),
       );
     }),
+  ),
+);
+
+it.live("creates task worktrees inside the project's .worktrees folder when selected", () =>
+  withState(
+    (state) =>
+      Effect.gen(function* () {
+        const { path, tmp, repository, fileSystem } = yield* fixture;
+        const projectRoot = path.join(tmp, "shop");
+        const api = yield* repository("shop/api");
+        state.workspaceRoot = projectRoot;
+        state.trackedFolders = tracked(api);
+
+        const { taskFolder } = yield* create("feature", [{ path: api }]);
+
+        assert.equal(path.relative(projectRoot, taskFolder.root).split(path.sep)[0], ".worktrees");
+        assert.equal(
+          path.resolve(taskFolder.repositories[0]!.worktreePath),
+          path.resolve(taskFolder.root, "api"),
+        );
+        assert.isFalse(yield* fileSystem.exists(path.join(taskFolder.root, ".worktrees")));
+      }),
+    undefined,
+    true,
   ),
 );
 

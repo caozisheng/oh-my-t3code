@@ -13231,5 +13231,8 @@
   "c2d4a083585fde96": "Loading specs…",
   "d980e3d623a05a45": "Toggle Todo panel",
   "dc520ade23959655": "Project spec graph",
-  "397e1a37bddfc56d": "Spec graph is truncated."
+  "397e1a37bddfc56d": "Spec graph is truncated.",
+  "0ac6afe4810e1b84": "各プロジェクトの .worktrees フォルダーを使用",
+  "7a17472f458a9a4b": "プロジェクト ローカル worktree 場所 フォルダー ディレクトリ",
+  "25a990201bd4b54a": "新しいワークツリーを各プロジェクトの .worktrees フォルダー内に作成します。既存のワークツリーの場所は変わりません。"
 }

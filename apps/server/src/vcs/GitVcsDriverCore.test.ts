@@ -45,6 +45,7 @@ import {
 } from "@t3tools/contracts";
 import { symlinksSupported } from "@t3tools/shared/testing/symlinks";
 import * as ServerConfig from "../config.ts";
+import { PROJECT_WORKTREES_DIRECTORY } from "../worktreesDirectory.ts";
 import {
   isNonRepositoryGitStderr,
   makeGitVcsDriverCore,
@@ -8529,6 +8530,35 @@ it.layer(layerTest)("GitVcsDriver core integration", (it) => {
           )
           .pipe(Effect.flip);
         assert.match(rootError.detail, /not a drive root/);
+      }),
+    );
+
+    it.effect("creates worktrees in the project .worktrees folder when selected", () =>
+      Effect.gen(function* () {
+        const path = yield* Path.Path;
+        const cwd = yield* makeTmpDir();
+        const { initialBranch } = yield* initRepoWithCommit(cwd);
+        const driver = yield* GitVcsDriver.GitVcsDriver;
+
+        const created = yield* driver.createWorktree(
+          { cwd, path: null, refName: initialBranch, newRefName: "feature/project-folder" },
+          { worktreesDirectory: PROJECT_WORKTREES_DIRECTORY },
+        );
+
+        assert.equal(
+          path.dirname(created.worktree.path),
+          path.join(cwd, ".worktrees", path.basename(cwd)),
+        );
+        const sibling = yield* driver.createWorktree(
+          {
+            cwd: created.worktree.path,
+            path: null,
+            refName: initialBranch,
+            newRefName: "feature/project-sibling",
+          },
+          { worktreesDirectory: PROJECT_WORKTREES_DIRECTORY },
+        );
+        assert.equal(path.dirname(sibling.worktree.path), path.dirname(created.worktree.path));
       }),
     );
 

@@ -95,6 +95,7 @@ import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
 import { extractBranchNameFromRemoteRef } from "./remoteRefs.ts";
 import { detachStackFrame } from "./detachStackFrame.ts";
 import * as ServerSettings from "../serverSettings.ts";
+import { PROJECT_WORKTREES_DIRECTORY } from "../worktreesDirectory.ts";
 import { GitManagerServiceError } from "@t3tools/contracts";
 import * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
 import { isNonRepositoryGitStderr } from "../vcs/GitVcsDriverCore.ts";
@@ -1085,10 +1086,12 @@ export const make = Effect.gen(function* () {
   });
   const readWorktreeCreationSettings = serverSettingsService.getSettings.pipe(
     Effect.map((settings) => ({
-      worktreesDirectory: settings.worktreesDirectory,
+      worktreesDirectory: settings.worktreesInProjectDirectory
+        ? PROJECT_WORKTREES_DIRECTORY
+        : settings.worktreesDirectory,
       fastCheckout: settings.fastWorktreeCheckout,
     })),
-    Effect.orElseSucceed(() => ({ worktreesDirectory: "" })),
+    Effect.orElseSucceed(() => ({ worktreesDirectory: "", fastCheckout: false })),
   );
   // Turning fast checkout off deletes its cache right away, not at the next worktree.
   yield* serverSettingsService.streamChanges.pipe(

@@ -2609,6 +2609,24 @@ describe("orphan worktree reports", () => {
       ),
   );
 
+  it.live("cleans project-local worktrees after the location option is turned off", () =>
+    runCleanupTest(
+      Effect.gen(function* () {
+        const fixture = yield* cleanupFixture();
+        const path = yield* Path.Path;
+        const local = path.join(fixture.repo, ".worktrees", "repository", "local");
+        yield* fixture.command(fixture.repo, ["worktree", "add", "-b", "local", local]);
+        fixture.setSettings({ worktreesInProjectDirectory: false });
+        fixture.setThreads([shell({ branch: "local", worktreePath: local })]);
+
+        const { entries } = yield* fixture.service.runNow;
+
+        expect(entries.find((entry) => entry.path === local)?.outcome).toBe("removed");
+        expect(yield* fixture.fs.exists(local)).toBe(false);
+      }),
+    ),
+  );
+
   it.live("skips symbolic links at both directory levels and disabled cleanup", () =>
     runCleanupTest(
       Effect.gen(function* () {

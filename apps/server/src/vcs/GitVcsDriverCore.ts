@@ -57,7 +57,7 @@ import { VcsAutomaticFetchInterval } from "./VcsAutomaticFetchInterval.ts";
 import { gitConfigEnv, serverGitConfigEnv, unsetInheritedRepositoryEnv } from "./VcsProcess.ts";
 import { makeWorktreeCheckoutCache } from "./worktreeCheckoutCache.ts";
 import { removeLinkedWorktree, WORKTREE_REMOVE_TIMEOUT_MS } from "./worktreeRemoval.ts";
-import { resolveWorktreesDirectory } from "../worktreesDirectory.ts";
+import { PROJECT_WORKTREES_DIRECTORY, resolveWorktreesDirectory } from "../worktreesDirectory.ts";
 import {
   parseRemoteNames,
   parseRemoteNamesInGitOrder,
@@ -6673,14 +6673,20 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
     }
     const targetBranch = input.newRefName ?? input.refName;
     // Resolve sub/.. before taking the basename.
-    const repoName = path.basename(path.resolve(input.cwd));
+    let repoName = path.basename(path.resolve(input.cwd));
     let worktreePath = input.path;
     if (worktreePath == null) {
+      const projectRoot =
+        options?.worktreesDirectory === PROJECT_WORKTREES_DIRECTORY
+          ? (yield* listWorktreePaths(input.cwd))[0]
+          : undefined;
+      if (projectRoot !== undefined) repoName = path.basename(projectRoot);
       const parentDir = resolveWorktreesDirectory(
         options?.worktreesDirectory ?? "",
         worktreesDir,
         path,
         yield* HostProcess.HomeDirectory,
+        projectRoot ?? undefined,
       );
       if (parentDir === null) {
         return yield* new GitCommandError({
