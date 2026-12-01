@@ -512,6 +512,7 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
         "mac",
         "dmg",
         "0.0.33-pr.8182.1",
+        "12345678abcdef",
         false,
         false,
         undefined,
@@ -521,6 +522,7 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
         "mac",
         "dmg",
         "0.0.33",
+        "12345678abcdef",
         false,
         false,
         undefined,
@@ -531,6 +533,7 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
         "mac",
         "dmg",
         "0.0.41-preview.20260912.1589",
+        "12345678abcdef",
         false,
         false,
         undefined,
@@ -556,6 +559,30 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
     ),
   );
 
+  it.effect("names Windows installers with the upstream version and eight commit characters", () =>
+    Effect.gen(function* () {
+      for (const version of ["0.1.13", "0.1.14-nightly.20261201.1"]) {
+        const config = yield* createBuildConfig(
+          "win",
+          "nsis",
+          version,
+          "12345678abcdef12345678abcdef12345678abcdef",
+          false,
+          false,
+          undefined,
+          undefined,
+          false,
+          "x64",
+        );
+        assert.equal(config.artifactName, "oh-my-t3code-${version}-12345678.${ext}");
+        assert.equal(
+          config.productName,
+          version.includes("nightly") ? "oh-my-t3code (Nightly)" : "oh-my-t3code",
+        );
+      }
+    }),
+  );
+
   it.effect("unpacks web fonts and device models for macOS differential updates", () =>
     Effect.gen(function* () {
       for (const [platform, target] of [
@@ -567,6 +594,7 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
           platform,
           target,
           "1.2.3",
+          "12345678abcdef",
           false,
           false,
           undefined,
@@ -593,6 +621,7 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
         "linux",
         "AppImage",
         "0.0.33",
+        "12345678abcdef",
         false,
         false,
         undefined,
@@ -606,9 +635,16 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
   it.effect("packages every platform with Node inspector flags off and run-as-Node left on", () =>
     Effect.gen(function* () {
       const fuses = (platform: "mac" | "linux" | "win", target: string, signed: boolean) =>
-        createBuildConfig(platform, target, "0.0.33", signed, false, undefined, undefined).pipe(
-          Effect.map((config) => config.electronFuses),
-        );
+        createBuildConfig(
+          platform,
+          target,
+          "0.0.33",
+          "12345678abcdef",
+          signed,
+          false,
+          undefined,
+          undefined,
+        ).pipe(Effect.map((config) => config.electronFuses));
 
       // The desktop app starts its server and the `t3` shim by running its own binary as Node.
       assert.deepEqual(yield* fuses("linux", "AppImage", false), {
@@ -634,9 +670,16 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
   it.effect("names updatable AppImages without a version and apart per channel", () =>
     Effect.gen(function* () {
       const appImageName = (version: string) =>
-        createBuildConfig("linux", "AppImage", version, false, false, undefined, undefined).pipe(
-          Effect.map((config) => (config.appImage as { artifactName: string }).artifactName),
-        );
+        createBuildConfig(
+          "linux",
+          "AppImage",
+          version,
+          "12345678abcdef",
+          false,
+          false,
+          undefined,
+          undefined,
+        ).pipe(Effect.map((config) => (config.appImage as { artifactName: string }).artifactName));
 
       const stable = yield* appImageName("0.0.37");
       const nightly = yield* appImageName("0.0.38-nightly.20261026.3740");
@@ -661,6 +704,7 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
             "mac",
             "dmg",
             version,
+            "12345678abcdef",
             signed,
             false,
             undefined,
@@ -1803,7 +1847,16 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
   it.effect("signs Windows builds with signtool on Windows and the jsign hook elsewhere", () =>
     Effect.gen(function* () {
       const signedWinConfig = (hostPlatform: string) =>
-        createBuildConfig("win", "nsis", "1.2.3", true, false, undefined, undefined).pipe(
+        createBuildConfig(
+          "win",
+          "nsis",
+          "1.2.3",
+          "12345678abcdef",
+          true,
+          false,
+          undefined,
+          undefined,
+        ).pipe(
           Effect.map((config) => config.win as Record<string, unknown>),
           Effect.provideService(HostProcess.Platform, hostPlatform),
         );

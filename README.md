@@ -4,9 +4,12 @@
   </a>
 </p>
 
-<h1 align="center">T3 Code</h1>
+<h1 align="center">oh-my-t3code</h1>
 
 <p align="center">The open-source control plane for coding agents.</p>
+
+oh-my-t3code is an unofficial fork of [T3 Code](https://github.com/pingdotgg/t3code),
+independently maintained and not affiliated with or endorsed by T3 Tools.
 
 <p align="center">
   <a href="https://t3.codes/download"><strong>Download</strong></a> ·
@@ -38,6 +41,17 @@ It works with Claude Code, Codex, Cursor, OpenCode, Grok Build, Antigravity, Kir
 - **Open.** Source code is MIT licensed. If you don't like something, fork it under your own branding (see [Trademarks and forks](#trademarks-and-forks)).
 
 ## Install
+
+### oh-my-t3code for Windows
+
+Open **Actions → Windows desktop release → Run workflow** in this repository.
+The workflow always builds the latest commit on `main`, even when started from another branch.
+After it succeeds, download the installer from the run's **Artifacts** section and extract the ZIP.
+The executable is named `oh-my-t3code-<version>-<sha8>.exe`, where `version` is the upstream
+version recorded in `apps/desktop/package.json` and `sha8` is the first eight characters of
+the built `main` commit. These builds are unsigned.
+
+The installation options below refer to the upstream T3 Code project.
 
 ### Desktop app
 
