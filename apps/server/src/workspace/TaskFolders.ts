@@ -51,7 +51,7 @@ import {
   removeEmptyDirectory,
   type RemoveEmptyDirectoryError,
 } from "../vcs/removeEmptyDirectory.ts";
-import { resolveWorktreesDirectory } from "../worktreesDirectory.ts";
+import { PROJECT_WORKTREES_DIRECTORY, resolveWorktreesDirectory } from "../worktreesDirectory.ts";
 import { isWithinRoot } from "./KnownWorkspaces.ts";
 import * as LayoutCommandApprovals from "./LayoutCommandApprovals.ts";
 import * as TaskFolderStore from "./TaskFolderStore.ts";
@@ -752,7 +752,12 @@ const make = Effect.gen(function* () {
       for (const name of yield* fileSystem.readDirectory(source)) {
         const entry = path.join(source, name);
         const link = path.join(target, name);
-        if (name === ".git" || trackedRepositories.includes(entry)) continue;
+        if (
+          name === ".git" ||
+          trackedRepositories.includes(entry) ||
+          isWithinRoot(path, target, entry)
+        )
+          continue;
         if (yield* exists(link)) continue;
         if (trackedRepositories.some((repository) => isWithinRoot(path, repository, entry))) {
           yield* linkFolder(entry, link, trackedRepositories);
@@ -826,12 +831,17 @@ const make = Effect.gen(function* () {
     taskPlan: TaskFolderPlan,
     branch: string,
   ) {
+    const creationSettings = yield* settings.getSettings.pipe(
+      Effect.orElseSucceed(() => ({ worktreesDirectory: "", worktreesInProjectDirectory: false })),
+    );
     const parent = resolveWorktreesDirectory(
-      (yield* settings.getSettings.pipe(Effect.orElseSucceed(() => ({ worktreesDirectory: "" }))))
-        .worktreesDirectory,
+      creationSettings.worktreesInProjectDirectory
+        ? PROJECT_WORKTREES_DIRECTORY
+        : creationSettings.worktreesDirectory,
       config.worktreesDir,
       path,
       yield* HostProcess.HomeDirectory,
+      taskPlan.projectRoot,
     );
     if (parent === null) {
       return yield* new TaskFolderError({

@@ -47,6 +47,7 @@ export interface TaskFoldersTestState {
 export const layerTaskFoldersWithGit = (
   state: TaskFoldersTestState,
   policy?: ManagedPolicyDocument,
+  worktreesInProjectDirectory = false,
 ) => {
   const layerWorkflow = Layer.unwrap(
     Effect.gen(function* () {
@@ -145,7 +146,7 @@ export const layerTaskFoldersWithGit = (
                   } as OrchestrationV2ThreadShell),
             ),
         }),
-        ServerSettings.layerTest(),
+        ServerSettings.layerTest({ worktreesInProjectDirectory }),
         SqlitePersistence.layerMemory,
         Layer.effect(
           VcsProcess.VcsProcess,

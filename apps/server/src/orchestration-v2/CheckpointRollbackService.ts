@@ -306,12 +306,15 @@ export const layer: Layer.Layer<
           restoreFiles &&
           (yield* fileSystem.exists(worktreePath)) &&
           !(yield* fileSystem.exists(path.join(worktreePath, ".git")));
+        const project = yield* projects.get(context.thread.projectId);
         if (
           (leftover || !(yield* fileSystem.exists(worktreePath))) &&
-          (yield* isManagedWorktreePath(worktreePath))
+          (yield* isManagedWorktreePath(
+            worktreePath,
+            Option.getOrUndefined(project)?.workspaceRoot,
+          ))
         ) {
           yield* ensureProviderCanOpen;
-          const project = yield* projects.get(context.thread.projectId);
           if (Option.isSome(project)) {
             const recreate = gitWorkflow
               .pruneWorktrees({ cwd: project.value.workspaceRoot })

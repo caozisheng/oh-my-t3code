@@ -14,7 +14,10 @@ import {
 import * as ServerConfig from "../../config.ts";
 import type * as ThreadImportService from "../../orchestration-v2/ThreadImportService.ts";
 import * as ServerSettings from "../../serverSettings.ts";
-import { resolveWorktreesDirectory } from "../../worktreesDirectory.ts";
+import {
+  PROJECT_WORKTREES_DIRECTORY,
+  resolveWorktreesDirectory,
+} from "../../worktreesDirectory.ts";
 import * as HandoffGit from "./HandoffGit.ts";
 
 /**
@@ -65,7 +68,11 @@ const make = Effect.gen(function* () {
       });
     }
     const worktreesSetting = yield* settings.getSettings.pipe(
-      Effect.map((current) => current.worktreesDirectory),
+      Effect.map((current) =>
+        current.worktreesInProjectDirectory
+          ? PROJECT_WORKTREES_DIRECTORY
+          : current.worktreesDirectory,
+      ),
       Effect.orElseSucceed(() => ""),
     );
     const parent = resolveWorktreesDirectory(
@@ -73,6 +80,7 @@ const make = Effect.gen(function* () {
       config.worktreesDir,
       path,
       yield* HostProcess.HomeDirectory,
+      input.repoRoot,
     );
     if (parent === null) {
       return yield* new OrchestratorMcpFailure({

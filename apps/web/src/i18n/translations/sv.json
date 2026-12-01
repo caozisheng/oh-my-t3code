@@ -13288,5 +13288,8 @@
   "bd9130b2a7ca2500": "{count, plural, =1 {Försökte söka efter pull requests} other {Försökte söka efter pull requests {count} gånger}}",
   "f0dd2a6ab5be5bf0": "{status, select, inProgress {Söker efter pull requests} completed {Sökte efter pull requests} failed {Det gick inte att söka efter pull requests} declined {Sökning efter pull requests nekades} stopped {Sökning efter pull requests stoppades} other {Söker efter pull requests}}",
   "0ab16faca23d31b4": "Bifoga i chatten",
-  "5fa1bf9356566f49": "Öppna chatten som den här skärmbilden eller inspelningen kommer från och försök igen."
+  "5fa1bf9356566f49": "Öppna chatten som den här skärmbilden eller inspelningen kommer från och försök igen.",
+  "0ac6afe4810e1b84": "Använd varje projekts .worktrees-mapp",
+  "7a17472f458a9a4b": "projekt lokal worktree plats mapp katalog",
+  "25a990201bd4b54a": "Skapa nya worktrees i varje projekts .worktrees-mapp. Befintliga worktrees ligger kvar på sina nuvarande platser."
 }

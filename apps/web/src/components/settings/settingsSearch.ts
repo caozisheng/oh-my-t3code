@@ -285,6 +285,13 @@ export const SETTINGS_SEARCH_ITEMS = [
     ],
   },
   {
+    id: "worktree-project-location",
+    title: msg("Use each project’s .worktrees folder"),
+    to: "/settings/worktrees",
+    scope: "environment-defaults",
+    searchTerms: [msg("project local worktree location folder directory")],
+  },
+  {
     id: "storage-worktrees-location",
     title: msg("Worktree location"),
     to: "/settings/worktrees",

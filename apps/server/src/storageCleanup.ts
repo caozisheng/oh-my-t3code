@@ -1243,14 +1243,23 @@ const make = Effect.gen(function* () {
     // copied settings can point at the developer's real worktrees.
     const isWorktreeDevHome =
       (yield* resolveWorktreeT3Home(config.baseDir)) === path.resolve(config.baseDir);
+    const snapshot = yield* readThreads();
     for (const directory of isWorktreeDevHome
       ? [config.worktreesDir]
-      : managedWorktreesDirectories(
-          serverSettings,
-          config.worktreesDir,
-          path,
-          yield* HostProcess.HomeDirectory,
-        )) {
+      : [
+          ...managedWorktreesDirectories(
+            serverSettings,
+            config.worktreesDir,
+            path,
+            yield* HostProcess.HomeDirectory,
+          ),
+          ...snapshot.projects
+            .flatMap((project) => [
+              project.workspaceRoot,
+              ...(project.trackedFolders ?? []).map((folder) => folder.path),
+            ])
+            .map((root) => path.join(root, ".worktrees")),
+        ]) {
       const root = yield* fs.exists(directory).pipe(
         Effect.flatMap((exists) => (exists ? fs.realPath(directory) : Effect.succeed(null))),
         Effect.orElseSucceed(() => null),
@@ -1372,7 +1381,6 @@ const make = Effect.gen(function* () {
                 ),
               ),
     );
-    const snapshot = yield* readThreads();
     const threadsById = new Map(snapshot.threads.map((thread) => [thread.id, thread]));
     // Failures are cached too, so one broken repository costs one fetch per sweep.
     const refreshedDefaultRefs = new Map<string, Map<string, Exit.Exit<void, GitCommandError>>>();

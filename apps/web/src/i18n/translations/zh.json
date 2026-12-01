@@ -13295,5 +13295,8 @@
   "bd9130b2a7ca2500": "{count, plural, =1 {已尝试搜索 PR} other {已尝试搜索 PR {count} 次}}",
   "f0dd2a6ab5be5bf0": "{status, select, inProgress {正在搜索 PR} completed {已搜索 PR} failed {搜索 PR 失败} declined {已拒绝搜索 PR} stopped {已停止搜索 PR} other {正在搜索 PR}}",
   "0ab16faca23d31b4": "附加到聊天",
-  "5fa1bf9356566f49": "请打开此捕获所属的聊天，然后重试。"
+  "5fa1bf9356566f49": "请打开此捕获所属的聊天，然后重试。",
+  "0ac6afe4810e1b84": "使用各项目的 .worktrees 目录",
+  "7a17472f458a9a4b": "项目 本地 工作树 位置 文件夹 目录",
+  "25a990201bd4b54a": "在各项目根目录的 .worktrees 文件夹内创建新工作树。现有工作树的位置保持不变。"
 }

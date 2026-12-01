@@ -13281,5 +13281,8 @@
   "bd9130b2a7ca2500": "{count, plural, =1 {Tentou buscar pull requests} other {Tentou buscar pull requests {count} vezes}}",
   "f0dd2a6ab5be5bf0": "{status, select, inProgress {Buscando pull requests} completed {Pull requests buscados} failed {Falha ao buscar pull requests} declined {Busca de pull requests recusada} stopped {Busca de pull requests interrompida} other {Buscando pull requests}}",
   "0ab16faca23d31b4": "Anexar ao chat",
-  "5fa1bf9356566f49": "Abra o chat de onde veio esta captura e tente novamente."
+  "5fa1bf9356566f49": "Abra o chat de onde veio esta captura e tente novamente.",
+  "0ac6afe4810e1b84": "Usar a pasta .worktrees de cada projeto",
+  "7a17472f458a9a4b": "projeto local worktree localização pasta diretório",
+  "25a990201bd4b54a": "Criar novos worktrees na pasta .worktrees de cada projeto. Os worktrees existentes permanecem onde estão."
 }

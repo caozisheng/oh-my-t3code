@@ -13281,5 +13281,8 @@
   "bd9130b2a7ca2500": "{count, plural, =1 {Versucht, nach Pull Requests zu suchen} other {{count}-mal versucht, nach Pull Requests zu suchen}}",
   "f0dd2a6ab5be5bf0": "{status, select, inProgress {Pull Requests werden gesucht} completed {Pull Requests gesucht} failed {Suche nach Pull Requests fehlgeschlagen} declined {Suche nach Pull Requests abgelehnt} stopped {Suche nach Pull Requests beendet} other {Pull Requests werden gesucht}}",
   "0ab16faca23d31b4": "An Chat anhängen",
-  "5fa1bf9356566f49": "Öffne den Chat, aus dem diese Aufnahme stammt, und versuche es erneut."
+  "5fa1bf9356566f49": "Öffne den Chat, aus dem diese Aufnahme stammt, und versuche es erneut.",
+  "0ac6afe4810e1b84": "Den .worktrees-Ordner jedes Projekts verwenden",
+  "7a17472f458a9a4b": "projekt lokal worktree speicherort ordner verzeichnis",
+  "25a990201bd4b54a": "Neue Worktrees im .worktrees-Ordner des jeweiligen Projekts erstellen. Bestehende Worktrees bleiben an ihrem bisherigen Speicherort."
 }
