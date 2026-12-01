@@ -46,7 +46,8 @@ It works with Claude Code, Codex, Cursor, OpenCode, Grok Build, Antigravity, Kir
 
 Open **Actions → Windows desktop release → Run workflow** in this repository.
 The workflow always builds the latest commit on `main`, even when started from another branch.
-After it succeeds, download the installer from the run's **Artifacts** section and extract the ZIP.
+After it succeeds, download the installer from **Releases** or from the run's **Artifacts** section.
+Each build is published as its own release named for the app version and commit.
 The executable is named `oh-my-t3code-<version>-<sha8>.exe`, where `version` is the upstream
 version recorded in `apps/desktop/package.json` and `sha8` is the first eight characters of
 the built `main` commit. These builds are unsigned.
