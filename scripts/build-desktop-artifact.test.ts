@@ -1102,6 +1102,17 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
         const fs = yield* FileSystem.FileSystem;
         const path = yield* Path.Path;
         const fixture = yield* makeWindowsPayloadFixture({ copyUnpackedNatives: true });
+        // Native builds ship prepared bytecode alongside Electron and its native dependencies.
+        const cacheDir = path.join(fixture.packagedAppDir, "resources/server-compile-cache");
+        const runtimeDir = path.join(fixture.packagedAppDir, "resources/app.asar.unpacked/runtime");
+        yield* fs.makeDirectory(cacheDir, { recursive: true });
+        yield* fs.makeDirectory(runtimeDir, { recursive: true });
+        for (let index = 0; index < 40; index += 1) {
+          yield* fs.writeFileString(path.join(cacheDir, `cache-${index}`), "bytecode");
+        }
+        for (let index = 0; index < 62; index += 1) {
+          yield* fs.writeFileString(path.join(runtimeDir, `runtime-${index}.dll`), "native");
+        }
         const result = yield* validateWindowsPackagedPayload({
           stageDistDir: fixture.stageDistDir,
           appExecutableName: fixture.appExecutableName,
@@ -1121,6 +1132,7 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
         ]);
 
         assert.equal(result.packagedAppDir, fixture.packagedAppDir);
+        assert.equal(result.fileCount, 107);
         assert.deepStrictEqual(result.unpackedFiles, ["node_modules/native/addon.node"]);
         assert.isBelow(result.fileCount, WINDOWS_PACKAGED_PAYLOAD_FILE_LIMIT);
         assert.deepStrictEqual(secondAsar, firstAsar);
@@ -1509,18 +1521,26 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
   it.effect("rejects a Windows payload that regresses above the file-count budget", () =>
     Effect.scoped(
       Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
         const fixture = yield* makeWindowsPayloadFixture({ copyUnpackedNatives: true });
+        for (let index = 0; index < 124; index += 1) {
+          yield* fs.writeFileString(
+            path.join(fixture.packagedAppDir, `unexpected-${index}`),
+            "extra",
+          );
+        }
         const error = yield* validateWindowsPackagedPayload({
           stageDistDir: fixture.stageDistDir,
           appExecutableName: fixture.appExecutableName,
           targetArch: "x64",
           appVersion: WINDOWS_PAYLOAD_FIXTURE_VERSION,
-          fileLimit: 2,
         }).pipe(Effect.flip);
 
         assert.instanceOf(error, WindowsPackagedPayloadValidationError);
         assert.equal(error.reason, "file-limit-exceeded");
-        assert.isAbove(error.fileCount ?? 0, 2);
+        assert.equal(error.fileCount, 129);
+        assert.equal(error.fileLimit, WINDOWS_PACKAGED_PAYLOAD_FILE_LIMIT);
       }),
     ),
   );
