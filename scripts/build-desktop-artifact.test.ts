@@ -44,6 +44,7 @@ import {
   resolveMacPasskeySigningConfiguration,
   resolveMergedStageDependencies,
   resolveBuildOptions,
+  resolveGitHubPublishConfig,
   stageWslRuntimeArchive,
   ancestorNodeModulesPaths,
   copyDirectoryPreservingSymlinks,
@@ -506,7 +507,7 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
     }),
   );
 
-  it.effect("omits update feeds for pull request preview builds", () =>
+  it.effect("configures release and mock feeds while omitting preview feeds", () =>
     Effect.gen(function* () {
       const preview = yield* createBuildConfig(
         "mac",
@@ -540,23 +541,54 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
         undefined,
       );
 
+      const mock = yield* createBuildConfig(
+        "mac",
+        "dmg",
+        "0.0.33",
+        "12345678abcdef",
+        false,
+        true,
+        4321,
+        undefined,
+      );
+
       assert.isNull(preview.publish);
       assert.isNull(previewChannel.publish);
       assert.deepStrictEqual(release.publish, [
         {
           provider: "github",
-          owner: "pingdotgg",
-          repo: "t3code",
+          owner: "caozisheng",
+          repo: "oh-my-t3code",
           releaseType: "release",
         },
       ]);
-    }).pipe(
-      Effect.provide(
-        ConfigProvider.layer(
-          ConfigProvider.fromEnv({ env: { GITHUB_REPOSITORY: "pingdotgg/t3code" } }),
-        ),
-      ),
-    ),
+      assert.deepStrictEqual(mock.publish, [{ provider: "generic", url: "http://localhost:4321" }]);
+    }).pipe(Effect.provide(ConfigProvider.layer(ConfigProvider.fromEnv({ env: {} })))),
+  );
+
+  it.effect("preserves configured GitHub repositories and update channels", () =>
+    Effect.gen(function* () {
+      for (const channel of ["latest", "nightly"] as const) {
+        for (const env of [
+          { GITHUB_REPOSITORY: "another/fork" },
+          {
+            GITHUB_REPOSITORY: "another/fork",
+            T3CODE_DESKTOP_UPDATE_REPOSITORY: " custom/releases ",
+          },
+        ]) {
+          const publish = yield* resolveGitHubPublishConfig(channel).pipe(
+            Effect.provide(ConfigProvider.layer(ConfigProvider.fromEnv({ env }))),
+          );
+          assert.deepStrictEqual(publish, {
+            provider: "github",
+            owner: env.T3CODE_DESKTOP_UPDATE_REPOSITORY ? "custom" : "another",
+            repo: env.T3CODE_DESKTOP_UPDATE_REPOSITORY ? "releases" : "fork",
+            releaseType: channel === "nightly" ? "prerelease" : "release",
+            ...(channel === "nightly" ? { channel: "nightly" } : {}),
+          });
+        }
+      }
+    }),
   );
 
   it.effect("names Windows installers with the upstream version and eight commit characters", () =>
