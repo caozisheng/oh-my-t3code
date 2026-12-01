@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -58,6 +58,30 @@ jobs:
           path: release/windows/${{ steps.build.outputs.name }}.exe
           if-no-files-found: error
           compression-level: 0
+
+      - name: Publish installer to GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BUILD_VERSION: ${{ steps.build.outputs.version }}
+          BUILD_COMMIT: ${{ steps.build.outputs.commit }}
+          INSTALLER_NAME: ${{ steps.build.outputs.name }}
+        run: |
+          $tag = $env:INSTALLER_NAME
+          $title = "oh-my-t3code $env:BUILD_VERSION ($($env:BUILD_COMMIT.Substring(0, 8)))"
+
+          gh release view $tag --repo $env:GITHUB_REPOSITORY *> $null
+          if ($LASTEXITCODE -ne 0) {
+            gh release create $tag --repo $env:GITHUB_REPOSITORY --target $env:BUILD_COMMIT --title $title --notes 'Unsigned Windows x64 installer.'
+            if ($LASTEXITCODE -ne 0) { throw "Could not create GitHub Release $tag" }
+          }
+
+          $installer = "release/windows/$tag.exe"
+          gh release upload $tag $installer --repo $env:GITHUB_REPOSITORY --clobber
+          if ($LASTEXITCODE -ne 0) { throw "Could not upload $installer to GitHub Release $tag" }
+
+          $releaseUrl = gh release view $tag --repo $env:GITHUB_REPOSITORY --json url --jq .url
+          if ($LASTEXITCODE -ne 0) { throw "Could not resolve GitHub Release URL for $tag" }
+          "Release: $releaseUrl" >> $env:GITHUB_STEP_SUMMARY
 
       - name: Summarize build
         env:
