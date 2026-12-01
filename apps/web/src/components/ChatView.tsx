@@ -191,6 +191,7 @@ import {
   selectActiveRightPanel,
   selectActiveRightPanelSurface,
   selectThreadPanelOpen,
+  selectThreadPanelVisibility,
   selectThreadRightPanelState,
   useRightPanelStore,
 } from "../rightPanelStore";
@@ -346,6 +347,8 @@ import {
 } from "./chat/PanelLayoutControls";
 import type { ExpandedImagePreview } from "./chat/ExpandedImagePreview";
 import { ThreadDetailsPanel } from "./chat/ThreadDetailsPanel";
+import { ThreadTodoPanel } from "./chat/ThreadTodoPanel";
+import { SpecsPanel } from "./chat/SpecsPanel";
 import { NoActiveThreadState } from "./NoActiveThreadState";
 import {
   offersWorkspaceModes,
@@ -782,6 +785,7 @@ export default function ChatView(props: ChatViewProps) {
   // Focusing the composer without a tap raises the on-screen keyboard on touch devices.
   const isCoarsePointer = useMediaQuery({ pointer: "coarse" });
   const [workspaceLayoutElement, setWorkspaceLayoutElement] = useState<HTMLDivElement | null>(null);
+  const [threadDetailsPanelHost, setThreadDetailsPanelHost] = useState<HTMLDivElement | null>(null);
   const threadPanelPopoverAnchorRef = useRef<HTMLElement | null>(null);
   const [terminalUiLaunchContext, setTerminalUiLaunchContext] =
     useState<TerminalLaunchContext | null>(null);
@@ -2150,6 +2154,15 @@ export default function ChatView(props: ChatViewProps) {
       threadPanelPresentation,
     ),
   );
+  const todoPanelOpen = useRightPanelStore(
+    (state) =>
+      selectThreadPanelVisibility(state.threadPanelVisibilityByThreadKey, activeThreadRef).todoOpen,
+  );
+  const specsPanelOpen = useRightPanelStore(
+    (state) =>
+      selectThreadPanelVisibility(state.threadPanelVisibilityByThreadKey, activeThreadRef)
+        .specsOpen,
+  );
   const supportsThreadPullRequests = serverConfig !== null;
   const visiblePullRequests = visibleThreadPullRequests(
     (activeThreadShell ?? activeThread)?.pullRequests ?? [],
@@ -2582,6 +2595,8 @@ export default function ChatView(props: ChatViewProps) {
     toggleRightPanelMaximizedStable,
     toggleRightPanelStable,
     toggleThreadPanelStable,
+    toggleTodoPanelStable,
+    toggleSpecsPanelStable,
     shortcuts: rightPanelShortcuts,
   } = useRightPanelActions({
     activeThreadRef,
@@ -3553,6 +3568,12 @@ export default function ChatView(props: ChatViewProps) {
     onToggleTerminal: toggleTerminalVisibilityStable,
     onToggleThreadPanel: toggleThreadPanelStable,
     onToggleRightPanel: toggleRightPanelStable,
+    todoPanelAvailable: activeThreadRef !== null,
+    todoPanelOpen,
+    specsPanelAvailable: activeProject !== null,
+    specsPanelOpen,
+    onToggleTodoPanel: toggleTodoPanelStable,
+    onToggleSpecsPanel: toggleSpecsPanelStable,
   } satisfies PanelLayoutControlsProps;
   const rightPanelMaximizeShortcutLabel = shortcutLabelForCommand(
     keybindings,
@@ -4185,6 +4206,11 @@ export default function ChatView(props: ChatViewProps) {
                 <ThreadDetailsPanel
                   anchor={threadPanelPopoverAnchorRef}
                   handle={threadPanelPopoverHandle}
+                  standaloneHost={
+                    (todoPanelOpen || specsPanelOpen) && threadDetailsPanelHost
+                      ? threadDetailsPanelHost
+                      : null
+                  }
                   forceNewWorktree={multipleModelSelections !== null}
                   environmentId={activeThread.environmentId}
                   threadId={activeThread.id}
@@ -4283,6 +4309,8 @@ export default function ChatView(props: ChatViewProps) {
         )}
       </div>
 
+      <div ref={setThreadDetailsPanelHost} className="contents" data-thread-details-panel-host />
+
       {rightPanelPresent && activeThreadRef && !embedded ? (
         <ChatRightPanel
           ref={rightPanelTabsRef}
@@ -4351,6 +4379,23 @@ export default function ChatView(props: ChatViewProps) {
         >
           {rightPanelContent}
         </ChatRightPanel>
+      ) : null}
+
+      {!embedded && todoPanelOpen && activeThreadRef ? (
+        <ThreadTodoPanel
+          plan={findLatestTaskList(serverProjection)}
+          onClose={toggleTodoPanelStable}
+        />
+      ) : null}
+      {!embedded && specsPanelOpen && activeProject && activeWorkspaceRoot && activeThreadRef ? (
+        <aside className="flex h-full w-[240px] min-w-0 min-h-0 shrink-0 border-l bg-background">
+          <SpecsPanel
+            environmentId={activeThreadRef.environmentId}
+            cwd={activeWorkspaceRoot}
+            onOpenFile={openFileSurfaceStable}
+            onClose={toggleSpecsPanelStable}
+          />
+        </aside>
       ) : null}
 
       <RevertConfirmHost

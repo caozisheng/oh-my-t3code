@@ -18,6 +18,7 @@ import GitActionsControl from "../GitActionsControl";
 import ProjectScriptsControl, { type ProjectScriptActionResult } from "../ProjectScriptsControl";
 import { T } from "gt-react";
 import { useState, type ComponentProps, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { ThreadDetailsCard } from "./ThreadDetailsCard";
 import { OpenInPicker } from "./OpenInPicker";
 import { ThreadDetailsMachineLoad } from "./ThreadDetailsMachineLoad";
@@ -58,6 +59,7 @@ interface ThreadDetailsPanelProps extends Pick<
   ComponentProps<typeof ThreadDetailsCard>,
   "anchor" | "handle"
 > {
+  standaloneHost?: HTMLElement | null;
   forceNewWorktree?: boolean;
   environmentId: EnvironmentId;
   threadId: ThreadId;
@@ -158,11 +160,12 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
       : {}),
   };
 
-  return (
+  const detailsCard = (
     <ThreadDetailsCard
       threadRef={{ environmentId: props.environmentId, threadId: props.threadId }}
       anchor={props.anchor}
       handle={props.handle}
+      standalone={props.standaloneHost != null}
       contentKey={`${order.join()}:${THREAD_DETAILS_ITEMS.filter((item) => visible[item.id])
         .map((item) => item.id)
         .join()}`}
@@ -371,4 +374,5 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
       }}
     </ThreadDetailsCard>
   );
+  return props.standaloneHost ? createPortal(detailsCard, props.standaloneHost) : detailsCard;
 }

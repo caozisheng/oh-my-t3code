@@ -3271,6 +3271,17 @@ export const layerWsRpc = (
                 }),
             ),
           ),
+        [WS_METHODS.projectsSpecGraph]: (input) =>
+          workspaceEntries.specGraph(input).pipe(
+            Effect.mapError(
+              (cause) =>
+                new ProjectListEntriesError({
+                  cwd: input.cwd,
+                  ...projectEntriesFailureContext(cause),
+                  cause,
+                }),
+            ),
+          ),
         [WS_METHODS.projectsListIgnoredFiles]: (input) =>
           workspaceEntries.listIgnoredFiles(input).pipe(
             Effect.mapError(

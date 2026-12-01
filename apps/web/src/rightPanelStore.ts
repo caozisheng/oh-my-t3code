@@ -130,7 +130,7 @@ export function decodeThreadSurface(surface: object): ThreadSurface | null {
 }
 
 const RIGHT_PANEL_STORAGE_KEY = "t3code:right-panel-state:v2";
-const RIGHT_PANEL_STORAGE_VERSION = 16;
+const RIGHT_PANEL_STORAGE_VERSION = 17;
 
 export const PULL_REQUESTS_PANEL_REF = scopeThreadRef(
   EnvironmentId.make("pull-requests-panel"),
@@ -162,6 +162,8 @@ export interface ThreadRightPanelState {
 export interface ThreadPanelVisibility {
   inlineOpen: boolean;
   popoverOpen: boolean;
+  todoOpen: boolean;
+  specsOpen: boolean;
 }
 
 interface RightPanelStoreState {
@@ -272,6 +274,7 @@ interface RightPanelStoreState {
     open: boolean,
   ) => void;
   toggleThreadPanel: (ref: ScopedThreadRef, presentation: ThreadPanelPresentation) => void;
+  toggleAuxiliaryPanel: (ref: ScopedThreadRef, panel: "todo" | "specs") => void;
   removeThread: (ref: ScopedThreadRef) => void;
 }
 
@@ -284,6 +287,8 @@ const EMPTY_THREAD_STATE: ThreadRightPanelState = {
 const DEFAULT_THREAD_PANEL_VISIBILITY: ThreadPanelVisibility = {
   inlineOpen: true,
   popoverOpen: false,
+  todoOpen: false,
+  specsOpen: false,
 };
 
 const singletonSurface = (
@@ -457,7 +462,7 @@ const updateThreadPanelVisibilityMap = (
 ): Record<string, ThreadPanelVisibility> => {
   const current = byThreadKey[threadKey] ?? DEFAULT_THREAD_PANEL_VISIBILITY;
   const next = updater(current);
-  if (next.inlineOpen && !next.popoverOpen) {
+  if (next.inlineOpen && !next.popoverOpen && !next.todoOpen && !next.specsOpen) {
     if (!(threadKey in byThreadKey)) return byThreadKey;
     const { [threadKey]: _removed, ...rest } = byThreadKey;
     return rest;
@@ -766,9 +771,16 @@ export function migratePersistedRightPanelState(persistedState: unknown): {
             persistedState.threadPanelVisibilityByThreadKey as Record<string, unknown>,
           ).flatMap(([threadKey, value]) => {
             if (!value || typeof value !== "object" || !("inlineOpen" in value)) return [];
-            return value.inlineOpen === false
-              ? [[threadKey, { inlineOpen: false, popoverOpen: false }]]
-              : [];
+            const visibility = value as Partial<ThreadPanelVisibility>;
+            const next = {
+              inlineOpen: visibility.inlineOpen !== false,
+              popoverOpen: false,
+              todoOpen: visibility.todoOpen === true,
+              specsOpen: visibility.specsOpen === true,
+            };
+            return next.inlineOpen && !next.popoverOpen && !next.todoOpen && !next.specsOpen
+              ? []
+              : [[threadKey, next]];
           }),
         )
       : {};
@@ -1384,6 +1396,17 @@ export const useRightPanelStore = create<RightPanelStoreState>()(
                 : { ...visibility, popoverOpen: !visibility.popoverOpen },
           ),
         })),
+      toggleAuxiliaryPanel: (ref, panel) =>
+        set((state) => ({
+          threadPanelVisibilityByThreadKey: updateThreadPanelVisibilityMap(
+            state.threadPanelVisibilityByThreadKey,
+            scopedThreadKey(ref),
+            (visibility) => {
+              const key = panel === "todo" ? "todoOpen" : "specsOpen";
+              return { ...visibility, [key]: !visibility[key] };
+            },
+          ),
+        })),
       removeThread: (ref) =>
         set((state) => {
           const threadKey = scopedThreadKey(ref);
@@ -1432,7 +1455,12 @@ export const useRightPanelStore = create<RightPanelStoreState>()(
         threadPanelVisibilityByThreadKey: Object.fromEntries(
           Object.entries(state.threadPanelVisibilityByThreadKey).flatMap(
             ([threadKey, visibility]) =>
-              visibility.inlineOpen ? [] : [[threadKey, { inlineOpen: false, popoverOpen: false }]],
+              visibility.inlineOpen &&
+              !visibility.popoverOpen &&
+              !visibility.todoOpen &&
+              !visibility.specsOpen
+                ? []
+                : [[threadKey, visibility]],
           ),
         ),
       }),

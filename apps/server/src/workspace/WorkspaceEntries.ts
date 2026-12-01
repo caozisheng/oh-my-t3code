@@ -1,10 +1,12 @@
 // @effect-diagnostics nodeBuiltinImport:off
 import * as NodeFSP from "node:fs/promises";
+import { parse as parseYaml } from "yaml";
 
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
+import * as Exit from "effect/Exit";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
@@ -23,6 +25,8 @@ import type {
   ProjectSearchContentsResult,
   ProjectSearchEntriesInput,
   ProjectSearchEntriesResult,
+  ProjectSpecGraphInput,
+  ProjectSpecGraphResult,
 } from "@t3tools/contracts";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import { isExplicitRelativePath, isNetworkPath, isWindowsAbsolutePath } from "@t3tools/shared/path";
@@ -77,6 +81,11 @@ export class WorkspaceEntriesReadDirectoryError extends Schema.TaggedError<Works
   }
 }
 
+class WorkspaceSpecFrontmatterParseError extends Schema.TaggedError<WorkspaceSpecFrontmatterParseError>()(
+  "WorkspaceSpecFrontmatterParseError",
+  { cause: Schema.Defect() },
+) {}
+
 export const WorkspaceEntriesBrowseError = Schema.Union([
   WorkspaceEntriesWindowsPathUnsupportedError,
   WorkspaceEntriesCurrentProjectRequiredError,
@@ -105,6 +114,9 @@ export class WorkspaceEntries extends Context.Service<
     readonly list: (
       input: ProjectListEntriesInput,
     ) => Effect.Effect<ProjectListEntriesResult, WorkspaceEntriesError>;
+    readonly specGraph: (
+      input: ProjectSpecGraphInput,
+    ) => Effect.Effect<ProjectSpecGraphResult, WorkspaceEntriesError>;
     readonly search: (
       input: ProjectSearchEntriesInput,
     ) => Effect.Effect<ProjectSearchEntriesResult, WorkspaceEntriesError>;
@@ -605,6 +617,124 @@ export const make = Effect.gen(function* () {
     },
   );
 
+  const specGraph: WorkspaceEntries["Service"]["specGraph"] = Effect.fn(
+    "WorkspaceEntries.specGraph",
+  )(function* ({ cwd }) {
+    const root = yield* normalizeWorkspaceRoot(cwd);
+    const ignoredDirectories = new Set([
+      ".git",
+      ".worktrees",
+      "node_modules",
+      "dist",
+      "build",
+      "target",
+      ".next",
+      ".claude",
+      ".superpowers",
+      ".gsd",
+      ".mockups",
+      ".playwright-mcp",
+    ]);
+    const pendingDirectories = [""];
+    const nodes: Array<ProjectSpecGraphResult["nodes"][number]> = [];
+    let visitedDirectories = 0;
+    let visitedMarkdownFiles = 0;
+    let truncated = false;
+    for (
+      let cursor = 0;
+      cursor < pendingDirectories.length && visitedDirectories < 10_000;
+      cursor += 1
+    ) {
+      const relativeDirectory = pendingDirectories[cursor]!;
+      const absoluteDirectory = relativeDirectory ? path.join(root, relativeDirectory) : root;
+      const entriesExit = yield* Effect.exit(
+        Effect.promise(() => NodeFSP.readdir(absoluteDirectory, { withFileTypes: true })),
+      );
+      if (Exit.isFailure(entriesExit)) {
+        truncated = true;
+        continue;
+      }
+      const entries = entriesExit.value;
+      visitedDirectories += 1;
+      for (const entry of entries) {
+        if (entry.isSymbolicLink()) continue;
+        const relativePath = relativeDirectory ? `${relativeDirectory}/${entry.name}` : entry.name;
+        if (entry.isDirectory()) {
+          if (ignoredDirectories.has(entry.name.toLowerCase())) continue;
+          const nestedGit = yield* Effect.promise(() =>
+            NodeFSP.lstat(path.join(absoluteDirectory, entry.name, ".git")).then(
+              () => true,
+              () => false,
+            ),
+          );
+          if (!nestedGit) pendingDirectories.push(relativePath);
+          continue;
+        }
+        if (!entry.isFile() || !entry.name.toLowerCase().endsWith(".md")) continue;
+        if (visitedMarkdownFiles >= 2_000) {
+          truncated = true;
+          break;
+        }
+        visitedMarkdownFiles += 1;
+        if (nodes.length >= 1_000) {
+          truncated = true;
+          break;
+        }
+        const absolutePath = path.join(root, relativePath);
+        const contents = yield* Effect.promise(() =>
+          NodeFSP.readFile(absolutePath, "utf8").catch(() => null),
+        );
+        if (contents === null || Buffer.byteLength(contents) > 512 * 1024) continue;
+        const fenceLines = contents.replace(/^\uFEFF/u, "").split(/\r?\n/u);
+        if (fenceLines[0]?.trim() !== "---") continue;
+        const closingFence = fenceLines.indexOf("---", 1);
+        if (closingFence < 0) continue;
+        const frontmatterOption = yield* Effect.try({
+          try: () => parseYaml(fenceLines.slice(1, closingFence).join("\n")),
+          catch: (cause) => new WorkspaceSpecFrontmatterParseError({ cause }),
+        }).pipe(Effect.option);
+        if (Option.isNone(frontmatterOption)) continue;
+        const frontmatter = frontmatterOption.value;
+        if (frontmatter === null || typeof frontmatter !== "object" || Array.isArray(frontmatter))
+          continue;
+        const data = frontmatter as Record<string, unknown>;
+        const scalar = (key: string): string | undefined => {
+          const value = data[key];
+          return (typeof value === "string" || typeof value === "number") && String(value).trim()
+            ? String(value).trim()
+            : undefined;
+        };
+        const list = (key: string): string[] => {
+          const value = data[key];
+          return Array.isArray(value)
+            ? value.filter((item): item is string => typeof item === "string")
+            : typeof value === "string" && value.trim()
+              ? [value.trim()]
+              : [];
+        };
+        const id = scalar("id");
+        const type = scalar("type");
+        if (!id || !type) continue;
+        nodes.push({
+          id,
+          type,
+          title: scalar("title") ?? id,
+          path: relativePath,
+          ...(scalar("status") ? { status: scalar("status") } : {}),
+          ...(scalar("parent") ? { parent: scalar("parent") } : {}),
+          dependsOn: list("depends-on"),
+          references: list("references"),
+          implements: list("implements"),
+          tags: list("tags"),
+        });
+      }
+      if (truncated) break;
+    }
+    if (visitedDirectories >= 10_000 && pendingDirectories.length > visitedDirectories)
+      truncated = true;
+    return { nodes, truncated };
+  });
+
   const listIgnoredFiles: WorkspaceEntries["Service"]["listIgnoredFiles"] = Effect.fn(
     "WorkspaceEntries.listIgnoredFiles",
   )(function* (input) {
@@ -658,7 +788,15 @@ export const make = Effect.gen(function* () {
     };
   });
 
-  return WorkspaceEntries.of({ browse, list, listIgnoredFiles, refresh, search, searchContents });
+  return WorkspaceEntries.of({
+    browse,
+    list,
+    listIgnoredFiles,
+    refresh,
+    search,
+    searchContents,
+    specGraph,
+  });
 });
 
 export const layer = Layer.effect(WorkspaceEntries, make).pipe(
