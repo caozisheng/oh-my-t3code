@@ -8,6 +8,7 @@ T3 Code negotiates ACP v2 preview when supported and falls back to ACP v1 automa
 
 - **From the ACP Registry**: Open **Settings → Providers → Add provider → Show more**, search for an agent compatible with your server, click **Add**, and complete sign-in. Registry agents are third-party code—review an agent's source and license before adding it.
 - **Local ACP command**: Under **Show more → Local ACP command**, enter the executable path/name, literal arguments (one per row—no shell expansion; e.g., `dsh` with `--profile` and `acp`), and a display name.
+- **oh-my-pi**: Install and sign in to [oh-my-pi](https://github.com/can1357/oh-my-pi) on your T3 Code server, then choose **Show more → oh-my-pi**. The preset runs `omp acp`; you can edit the executable path and arguments before adding it. Once added, its models are available on web, desktop, and connected mobile clients.
 
 ## Installation and updates
 
