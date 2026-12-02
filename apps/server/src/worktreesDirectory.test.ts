@@ -2,6 +2,7 @@ import { describe, expect, it } from "@effect/vitest";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
+import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
 import * as ServerConfig from "./config.ts";
 import * as ServerSettings from "./serverSettings.ts";
@@ -71,8 +72,13 @@ it.effect("recognizes project-local worktrees after the option is disabled", () 
       false,
     );
   }).pipe(
-    Effect.provide(ServerSettings.layerTest({ worktreesInProjectDirectory: false })),
-    Effect.provide(ServerConfig.layerTest(process.cwd(), { prefix: "project-worktree-path-" })),
-    Effect.provide(NodeServices.layer),
+    Effect.provide(
+      ServerSettings.layerTest({ worktreesInProjectDirectory: false }).pipe(
+        Layer.provideMerge(
+          ServerConfig.layerTest(process.cwd(), { prefix: "project-worktree-path-" }),
+        ),
+        Layer.provideMerge(NodeServices.layer),
+      ),
+    ),
   ),
 );
