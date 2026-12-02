@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useGT } from "gt-react";
 import { ChevronDown, ChevronRight, FileText, ListTree, RefreshCw, X } from "lucide-react";
 import type { EnvironmentId } from "@t3tools/contracts";
@@ -27,11 +27,6 @@ export function SpecsPanel({
   );
   const nodes = (query.data?.nodes ?? []) as ReadonlyArray<SpecGraphNode>;
   const tree = buildSpecTree(nodes);
-  // A confirmed empty graph closes the surface; transient lookup errors remain visible and retryable.
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- closes the right-panel surface after an empty workspace query resolves
-  useEffect(() => {
-    if (query.data && !query.data.truncated && nodes.length === 0) onClose();
-  }, [query.data, nodes.length, onClose]);
 
   return (
     <section className="flex w-full min-w-0 min-h-0 flex-1 flex-col" aria-label={gt`Specs`}>
