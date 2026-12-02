@@ -18,12 +18,11 @@ import { ScrollArea } from "../ui/scroll-area";
 import { SidebarInset } from "../ui/sidebar";
 import { DashboardThreadCard } from "./DashboardThreadCard";
 import { DashboardThreadDetails } from "./DashboardThreadDetails";
+import { visibleDashboardThreads } from "./dashboardThreads.logic";
 
 export function DashboardPage() {
   const gt = useGT();
-  const threads = useQuietThreadShells()
-    .filter((thread) => thread.archivedAt === null)
-    .toSorted((a, b) => b.createdAt.localeCompare(a.createdAt));
+  const threads = visibleDashboardThreads(useQuietThreadShells());
 
   return (
     <SidebarInset
