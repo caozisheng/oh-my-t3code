@@ -19,9 +19,11 @@ const STATUS_LABEL = {
 export function ThreadDetailsTasks({
   plan,
   compact,
+  title,
 }: {
   readonly plan: TaskListPlan;
   readonly compact: boolean;
+  readonly title?: string;
 }) {
   const gt = useGT();
   const m = useMessages();
@@ -45,11 +47,11 @@ export function ThreadDetailsTasks({
     return (
       <ThreadDetailsSection
         headingId="thread-details-tasks-heading"
-        title={gt("Tasks")}
+        title={title ?? gt("Tasks")}
         showHeading={false}
       >
         <div className="flex h-6 min-w-0 items-center gap-2 px-2.5 text-xs">
-          <span className="shrink-0 text-muted-foreground">{gt("Tasks")}</span>
+          <span className="shrink-0 text-muted-foreground">{title ?? gt("Tasks")}</span>
           <span className="min-w-0 flex-1 truncate text-foreground/80">
             {current?.text ?? gt("All done")}
           </span>
@@ -62,7 +64,7 @@ export function ThreadDetailsTasks({
   return (
     <ThreadDetailsSection
       headingId="thread-details-tasks-heading"
-      title={gt("Tasks")}
+      title={title ?? gt("Tasks")}
       actions={
         <Button
           variant="ghost-muted"
