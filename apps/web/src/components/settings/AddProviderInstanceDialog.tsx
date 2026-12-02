@@ -3,7 +3,7 @@ import { m as resolveMessage } from "~/i18n/messages";
 import { ProviderInstanceIcon } from "../chat/ProviderInstanceIcon";
 
 import { Radio as RadioPrimitive } from "@base-ui/react/radio";
-import { CheckIcon, ChevronDownIcon } from "lucide-react";
+import { CheckIcon, ChevronDownIcon, TerminalIcon } from "lucide-react";
 import { useState } from "react";
 import { msg, T, useGT, useMessages, Var } from "gt-react";
 import type { MessageResolver } from "../../i18n/messages";
@@ -360,17 +360,25 @@ export function AddProviderInstanceDialog({
     setHasAttemptedSubmit(false);
   };
 
-  const handleLocalAcpConfiguration = () => {
+  const handleLocalAcpConfiguration = (preset?: {
+    readonly label: string;
+    readonly commandPath: string;
+    readonly commandArgs: ReadonlyArray<string>;
+  }) => {
     setDriver(ACP_REGISTRY_DRIVER_KIND);
     setSelectedAcp(null);
     setIsManualAcpConfiguration(true);
     setConfigByDriver((existing) => ({
       ...existing,
-      [ACP_REGISTRY_DRIVER_KIND]: { source: "local", commandArgs: [] },
+      [ACP_REGISTRY_DRIVER_KIND]: {
+        source: "local",
+        commandArgs: preset?.commandArgs ?? [],
+        ...(preset ? { commandPath: preset.commandPath } : {}),
+      },
     }));
     setIdentityByDriver((existing) =>
       updateProviderIdentityDraft(existing, ACP_REGISTRY_DRIVER_KIND, {
-        label: gt`Local ACP`,
+        label: preset?.label ?? gt`Local ACP`,
         instanceIdOverride: null,
       }),
     );
@@ -533,6 +541,25 @@ export function AddProviderInstanceDialog({
                         aria-label={gt`More providers`}
                       />
                       {!acpRegistryAllowed ? null : (
+                        <div className="grid grid-cols-1 sm:grid-cols-2">
+                          <Button
+                            variant="outline"
+                            size="lg"
+                            disabled={isPreparingRegistryAgent}
+                            onClick={() =>
+                              handleLocalAcpConfiguration({
+                                label: "oh-my-pi",
+                                commandPath: "omp",
+                                commandArgs: ["acp"],
+                              })
+                            }
+                          >
+                            <TerminalIcon />
+                            <span className="flex-1 text-left">oh-my-pi</span>
+                          </Button>
+                        </div>
+                      )}
+                      {!acpRegistryAllowed ? null : (
                         <div className="flex items-center gap-3 text-xs text-muted-foreground">
                           <div aria-hidden className="flex-1 border-t border-border/70" />
                           <span>
@@ -595,7 +622,7 @@ export function AddProviderInstanceDialog({
                             providerInstances={settings.providerInstances}
                             onPrepared={handleAcpPrepared}
                             onManualConfiguration={handleManualAcpConfiguration}
-                            onLocalConfiguration={handleLocalAcpConfiguration}
+                            onLocalConfiguration={() => handleLocalAcpConfiguration()}
                           />
                           {isAcpRegistry && hasAttemptedSubmit && acpSelectionError ? (
                             <p className="mt-2 text-2xs text-destructive">{acpSelectionError}</p>
