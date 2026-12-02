@@ -57,7 +57,7 @@ import { ThreadDetailsSection } from "./ThreadDetailsSection";
 
 interface ThreadDetailsPanelProps extends Pick<
   ComponentProps<typeof ThreadDetailsCard>,
-  "anchor" | "handle"
+  "anchor" | "handle" | "readOnly"
 > {
   forceNewWorktree?: boolean;
   environmentId: EnvironmentId;
@@ -165,6 +165,7 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
       threadRef={{ environmentId: props.environmentId, threadId: props.threadId }}
       anchor={props.anchor}
       handle={props.handle}
+      readOnly={props.readOnly ?? false}
       footer={
         visible.tasks ? (
           <div data-thread-todo-section>
