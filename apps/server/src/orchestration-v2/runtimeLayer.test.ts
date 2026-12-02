@@ -19,6 +19,7 @@ import { vi } from "vite-plus/test";
 import {
   type ApplicationStoredEvent,
   CheckpointId,
+  CheckpointScopeId,
   CheckpointRef,
   CommandId,
   ContextTransferId,
@@ -3706,6 +3707,93 @@ const writeHtmlRenderRun = Effect.fn("test.writeHtmlRenderRun")(function* (input
 });
 
 it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
+  it.effect("relocates shared worktrees without losing archived or deleted thread branches", () =>
+    Effect.gen(function* () {
+      const orchestrator = yield* Orchestrator.OrchestratorV2;
+      const eventSink = yield* EventSink.EventSinkV2;
+      const path = yield* Path.Path;
+      const sourceRoot = path.resolve("old-worktrees", "project", "feature");
+      const aliasRoot = path.resolve("aliased-worktrees", "project", "feature");
+      const targetRoot = path.resolve("new-worktrees", "project", "feature");
+      const threadId = ThreadId.make("relocation-owner");
+      const now = yield* DateTime.now;
+      yield* orchestrator.dispatch({
+        type: "thread.create",
+        commandId: CommandId.make("relocation-create"),
+        threadId,
+        projectId: ProjectId.make("relocation-project"),
+        createdBy: "user",
+        creationSource: "web",
+        title: "Relocate worktree",
+        modelSelection,
+        runtimeMode: "full-access",
+        interactionMode: "default",
+        branch: "feature/relocate",
+        worktreePath: sourceRoot,
+      });
+      const thread = (yield* orchestrator.getThreadProjection(threadId)).thread;
+      const archivedId = ThreadId.make("relocation-archived");
+      const deletedId = ThreadId.make("relocation-deleted");
+      yield* eventSink.write({
+        events: [
+          ...[archivedId, deletedId].map((id) => ({
+            id: EventId.make(`${id}-created`),
+            type: "thread.created" as const,
+            threadId: id,
+            occurredAt: now,
+            payload: {
+              ...thread,
+              id,
+              worktreePath: path.join(id === archivedId ? aliasRoot : sourceRoot, "nested"),
+              archivedAt: id === archivedId ? now : null,
+              deletedAt: id === deletedId ? now : null,
+            },
+          })),
+          {
+            id: EventId.make("relocation-scope-created"),
+            type: "checkpoint-scope.created",
+            threadId,
+            occurredAt: now,
+            payload: {
+              id: CheckpointScopeId.make("relocation-scope"),
+              threadId,
+              runId: null,
+              nodeId: NodeId.make("relocation-scope-node"),
+              parentScopeId: null,
+              providerThreadId: null,
+              kind: "manual",
+              ordinalWithinParent: 0,
+              advancesAppRunCount: false,
+              cwd: path.join(sourceRoot, "nested"),
+              createdAt: now,
+            },
+          },
+        ],
+      });
+      yield* orchestrator.dispatch({
+        type: "thread.worktree.relocate",
+        commandId: CommandId.make("relocation-commit"),
+        threadId,
+        sourceRoot,
+        sourceAliases: [aliasRoot],
+        targetRoot,
+        threadIds: [threadId, archivedId, deletedId],
+      });
+      for (const id of [threadId, archivedId, deletedId]) {
+        const projection = yield* orchestrator.getThreadProjection(id);
+        assert.equal(
+          projection.thread.worktreePath,
+          id === threadId ? targetRoot : path.join(targetRoot, "nested"),
+        );
+        assert.equal(projection.thread.branch, "feature/relocate");
+      }
+      assert.equal(
+        (yield* orchestrator.getThreadProjection(threadId)).checkpointScopes[0]?.cwd,
+        path.join(targetRoot, "nested"),
+      );
+    }).pipe(Effect.provide(NodeServices.layer)),
+  );
+
   it.effect("deleting a thread deletes its subagent threads", () =>
     Effect.gen(function* () {
       const orchestrator = yield* Orchestrator.OrchestratorV2;

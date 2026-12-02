@@ -56,7 +56,10 @@ import * as TerminalManager from "./Manager.ts";
 import * as GitWorkflowService from "../git/GitWorkflowService.ts";
 import { makePrepareTerminalLaunch } from "../workspace/restoreMissingWorktree.ts";
 import { layerNoTaskFolders } from "../orchestration-v2/ProviderTurnStartService.testkit.ts";
-import { withWorkspaceLease } from "../workspace/workspaceLease.ts";
+import {
+  withCheckpointRestoreReservation,
+  withWorkspaceLease,
+} from "../workspace/workspaceLease.ts";
 import { terminalOutputStream } from "./OutputProtocol.ts";
 import * as PtyAdapter from "@t3tools/shared/PtyAdapter";
 import packageJson from "../../package.json" with { type: "json" };
@@ -594,6 +597,43 @@ it.layer(
   ),
   { excludeTestServices: true },
 )("TerminalManager", (it) => {
+  it.effect("waits for an overlapping migration before opening a nested terminal", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const baseDir = yield* fs.realPath(yield* fs.makeTempDirectoryScoped());
+      const nested = path.join(baseDir, "nested");
+      yield* fs.makeDirectory(nested);
+      const entered = yield* Deferred.make<void>();
+      const release = yield* Deferred.make<void>();
+      const reservation = yield* withCheckpointRestoreReservation(
+        fs,
+        path,
+        baseDir,
+        Deferred.succeed(entered, undefined).pipe(Effect.andThen(Deferred.await(release))),
+      ).pipe(Effect.forkChild({ startImmediately: true }));
+      yield* Deferred.await(entered);
+      const probeEntered = yield* Deferred.make<void>();
+      const guardedFs = {
+        ...fs,
+        realPath: (target: string) =>
+          Effect.succeed(target).pipe(Effect.tap(() => Deferred.succeed(probeEntered, undefined))),
+      };
+      const { manager: guardedManager, ptyAdapter: guardedPty } = yield* createManager().pipe(
+        Effect.provideService(FileSystem.FileSystem, guardedFs),
+      );
+      const open = yield* guardedManager
+        .open(openInput({ cwd: nested, worktreePath: null }))
+        .pipe(Effect.forkChild({ startImmediately: true }));
+      yield* Deferred.await(probeEntered);
+      assert.equal(guardedPty.spawnInputs.length, 0);
+      yield* Deferred.succeed(release, undefined);
+      yield* Fiber.join(reservation);
+      yield* Fiber.join(open);
+      assert.equal(guardedPty.spawnInputs.length, 1);
+    }),
+  );
+
   it.effect.each([
     { method: "open", location: "managed" },
     { method: "attach", location: "managed" },

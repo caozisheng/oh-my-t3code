@@ -431,6 +431,7 @@ import {
 import { UsagePricing, UsageReadError, UsageSummary, UsageSummaryInput } from "./usage.ts";
 import {
   StorageCleanupReport,
+  WorktreeMigrationReport,
   DatabaseReclaimError,
   DatabaseStorageStatus,
   ServerSettings,
@@ -620,6 +621,8 @@ export const WS_METHODS = {
   serverRemoveKeybinding: "server.removeKeybinding",
   serverRunStorageCleanup: "server.runStorageCleanup",
   serverGetStorageCleanupReport: "server.getStorageCleanupReport",
+  serverRunWorktreeMigration: "server.runWorktreeMigration",
+  serverGetWorktreeMigrationReport: "server.getWorktreeMigrationReport",
   serverGetDatabaseStorage: "server.getDatabaseStorage",
   serverReclaimDatabaseSpace: "server.reclaimDatabaseSpace",
   peerLinksList: "peerLinks.list",
@@ -994,6 +997,21 @@ const WsServerGetStorageCleanupReportRpc = Rpc.make(WS_METHODS.serverGetStorageC
   stream: true,
   error: EnvironmentAuthorizationError,
 });
+
+const WsServerRunWorktreeMigrationRpc = Rpc.make(WS_METHODS.serverRunWorktreeMigration, {
+  payload: Schema.Struct({}),
+  success: WorktreeMigrationReport,
+  error: EnvironmentAuthorizationError,
+});
+const WsServerGetWorktreeMigrationReportRpc = Rpc.make(
+  WS_METHODS.serverGetWorktreeMigrationReport,
+  {
+    payload: Schema.Struct({}),
+    success: WorktreeMigrationReport,
+    stream: true,
+    error: EnvironmentAuthorizationError,
+  },
+);
 
 const WsServerGetDatabaseStorageRpc = Rpc.make(WS_METHODS.serverGetDatabaseStorage, {
   payload: Schema.Struct({}),
@@ -2657,6 +2675,8 @@ export const WsRpcGroup = RpcGroup.make(
   WsServerRemoveKeybindingRpc,
   WsServerRunStorageCleanupRpc,
   WsServerGetStorageCleanupReportRpc,
+  WsServerRunWorktreeMigrationRpc,
+  WsServerGetWorktreeMigrationReportRpc,
   WsServerGetDatabaseStorageRpc,
   WsServerGetSettingsRpc,
   WsServerReclaimDatabaseSpaceRpc,

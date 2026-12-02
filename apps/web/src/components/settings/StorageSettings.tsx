@@ -51,6 +51,7 @@ import {
 } from "./useScopedSettings";
 import { settingsScopeEnvironmentLabel } from "./settingsScopeAxis";
 import { ScopedSwitch } from "./ScopedSwitch";
+import { WorktreeMigrationStatus } from "./WorktreeMigrationStatus";
 
 export function WorktreesDirectoryRow() {
   const setting = useSearchableSetting();
@@ -71,12 +72,19 @@ export function WorktreesDirectoryRow() {
   )
     return null;
   const scopeKey = targets.map((target) => target.environmentId).join(",");
+  const migrates = connectedEnvironments.every(
+    (environment) => environment.serverConfig?.environment.capabilities.worktreeMigration === true,
+  );
 
   return (
     <>
       <SettingsRow
         {...setting("worktree-project-location")}
-        description={gt`Create new worktrees inside each project’s .worktrees folder. Existing worktrees stay where they are.`}
+        description={
+          migrates
+            ? gt`Keep worktrees inside each project’s .worktrees folder. Existing worktrees migrate automatically when their sessions and terminals close.`
+            : gt`Create new worktrees inside each project’s .worktrees folder. Existing worktrees stay where they are.`
+        }
         serverScoped
         settingKeys={["worktreesInProjectDirectory"]}
         resetAction={
@@ -101,7 +109,11 @@ export function WorktreesDirectoryRow() {
       {(!projectDirectory || mixedProjectDirectory) && (
         <SettingsRow
           {...setting("storage-worktrees-location")}
-          description={gt`Folder where new worktrees are created, on any drive, such as D:\\worktrees or ~/worktrees. Existing worktrees stay where they are. Leave empty to use the T3 home folder.`}
+          description={
+            migrates
+              ? gt`Folder for worktrees, on any drive, such as D:\\worktrees or ~/worktrees. Existing worktrees migrate automatically when their sessions and terminals close. Leave empty to use the T3 home folder.`
+              : gt`Folder where new worktrees are created, on any drive, such as D:\\worktrees or ~/worktrees. Existing worktrees stay where they are. Leave empty to use the T3 home folder.`
+          }
           serverScoped
           settingKeys={["worktreesDirectory"]}
           resetAction={
@@ -138,6 +150,7 @@ export function WorktreesDirectoryRow() {
           }
         />
       )}
+      <WorktreeMigrationStatus />
     </>
   );
 }
