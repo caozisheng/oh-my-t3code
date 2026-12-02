@@ -54,6 +54,7 @@ function Card({
   serverOverflowRows = 0,
   issueListRows = 0,
   footerRows = 0,
+  readOnly = false,
   onMeasure = () => {},
 }: {
   threadRef: ScopedThreadRef;
@@ -68,6 +69,7 @@ function Card({
   /** Rows of 100px that expanded linked issues add, which density ignores. */
   issueListRows?: number;
   footerRows?: number;
+  readOnly?: boolean;
   onMeasure?: (measurement: { fullContentHeight: number }) => void;
 }) {
   return (
@@ -91,6 +93,7 @@ function Card({
           anchor={fixture.anchor}
           handle={fixture.handle}
           contentKey={String(rows)}
+          readOnly={readOnly}
           footer={footerRows > 0 ? <div style={{ height: footerRows * 100 }}>Todo</div> : undefined}
         >
           {(density) => (
@@ -127,6 +130,23 @@ it("stays open once opened", async () => {
   await act(() => useRightPanelStore.getState().setThreadPanelOpen(threadB, "popover", true));
   await expect.element(page.getByText("Details for thread-b")).toBeVisible();
   expect(popoverOpen(threadB)).toBe(true);
+});
+
+it("shows full read-only details independently of chat panel visibility and skips their controls", async () => {
+  using fixture = setup();
+  const measure = vi.fn();
+  await using screen = await render(
+    <>
+      <Card threadRef={threadB} inline={false} fixture={fixture} readOnly onMeasure={measure} />
+      <button type="button">Next control</button>
+    </>,
+  );
+
+  await expect.element(page.getByText("Details for thread-b")).toBeVisible();
+  await userEvent.tab();
+  await expect.element(screen.getByRole("button", { name: "Next control" })).toHaveFocus();
+  expect(popoverOpen(threadB)).toBe(false);
+  expect(measure).not.toHaveBeenCalled();
 });
 
 it("includes the Todo footer when reporting card height to the preview canvas", async () => {

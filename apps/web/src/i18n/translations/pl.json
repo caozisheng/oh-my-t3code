@@ -23825,5 +23825,16 @@
   "8a7fde7c3ead39fc": "Przewodnik przeglądu gotowy",
   "6d7f7e9d1c304fbf": "Przewodnik przeglądu nie powiódł się",
   "3c0251c48f1b09b1": "Otwórz przewodnik",
-  "f105ebba00bd4f07": "Nie udało się rozpocząć przewodnika przeglądu"
+  "f105ebba00bd4f07": "Nie udało się rozpocząć przewodnika przeglądu",
+  "2a0d922f648c73b8": "Otwórz pulpit",
+  "86fb10c3c29624a0": "Pulpit",
+  "a9346ae6fb2973e6": "Sesje",
+  "f2b4af56025672c8": "Pulpit",
+  "6d80aa894deeb714": "Nie ma jeszcze sesji",
+  "7f8b1a5ee7c47d15": "Tutaj pojawią się sesje, które nie zostały zarchiwizowane.",
+  "6e7cfb209dbb8c91": ["Otwórz sesję ", ["title"]],
+  "17dc59dc82baadf2": "Kliknij dwukrotnie lub naciśnij Enter, aby otworzyć tę sesję.",
+  "489ebecc87799ca6": "Szczegóły sesji są niedostępne.",
+  "9d3d5337b74dced6": "Wczytywanie szczegółów sesji…",
+  "f685b6f885e3b148": "Wróć do czatu"
 }

@@ -22328,5 +22328,16 @@
   "8a7fde7c3ead39fc": "Guide de revue prêt",
   "6d7f7e9d1c304fbf": "Échec du guide de revue",
   "3c0251c48f1b09b1": "Ouvrir le guide",
-  "f105ebba00bd4f07": "Impossible de démarrer un guide de revue"
+  "f105ebba00bd4f07": "Impossible de démarrer un guide de revue",
+  "2a0d922f648c73b8": "Ouvrir le tableau de bord",
+  "86fb10c3c29624a0": "Tableau de bord",
+  "a9346ae6fb2973e6": "Sessions",
+  "f2b4af56025672c8": "Tableau de bord",
+  "6d80aa894deeb714": "Aucune session pour le moment",
+  "7f8b1a5ee7c47d15": "Vos sessions non archivées apparaîtront ici.",
+  "6e7cfb209dbb8c91": ["Ouvrir la session ", ["title"]],
+  "17dc59dc82baadf2": "Double-cliquez ou appuyez sur Entrée pour ouvrir cette session.",
+  "489ebecc87799ca6": "Les détails de la session sont indisponibles.",
+  "9d3d5337b74dced6": "Chargement des détails de la session…",
+  "f685b6f885e3b148": "Revenir à la conversation"
 }

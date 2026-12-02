@@ -22219,5 +22219,16 @@
   "8a7fde7c3ead39fc": "Guía de revisión lista",
   "6d7f7e9d1c304fbf": "Falló la guía de revisión",
   "3c0251c48f1b09b1": "Abrir guía",
-  "f105ebba00bd4f07": "No se pudo iniciar una guía de revisión"
+  "f105ebba00bd4f07": "No se pudo iniciar una guía de revisión",
+  "2a0d922f648c73b8": "Abrir panel",
+  "86fb10c3c29624a0": "Panel",
+  "a9346ae6fb2973e6": "Sesiones",
+  "f2b4af56025672c8": "Panel",
+  "6d80aa894deeb714": "Aún no hay sesiones",
+  "7f8b1a5ee7c47d15": "Tus sesiones sin archivar aparecerán aquí.",
+  "6e7cfb209dbb8c91": ["Abrir sesión ", ["title"]],
+  "17dc59dc82baadf2": "Haz doble clic o pulsa Intro para abrir esta sesión.",
+  "489ebecc87799ca6": "Los detalles de la sesión no están disponibles.",
+  "9d3d5337b74dced6": "Cargando detalles de la sesión…",
+  "f685b6f885e3b148": "Volver al chat"
 }

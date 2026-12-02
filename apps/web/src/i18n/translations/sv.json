@@ -22083,5 +22083,16 @@
   "8a7fde7c3ead39fc": "Granskningsguiden är klar",
   "6d7f7e9d1c304fbf": "Granskningsguiden misslyckades",
   "3c0251c48f1b09b1": "Öppna guiden",
-  "f105ebba00bd4f07": "Kunde inte starta en granskningsguide"
+  "f105ebba00bd4f07": "Kunde inte starta en granskningsguide",
+  "2a0d922f648c73b8": "Öppna översikten",
+  "86fb10c3c29624a0": "Översikt",
+  "a9346ae6fb2973e6": "Sessioner",
+  "f2b4af56025672c8": "Översikt",
+  "6d80aa894deeb714": "Inga sessioner ännu",
+  "7f8b1a5ee7c47d15": "Dina oarkiverade sessioner visas här.",
+  "6e7cfb209dbb8c91": ["Öppna sessionen ", ["title"]],
+  "17dc59dc82baadf2": "Dubbelklicka eller tryck på Enter för att öppna den här sessionen.",
+  "489ebecc87799ca6": "Sessionsinformationen är inte tillgänglig.",
+  "9d3d5337b74dced6": "Läser in sessionsinformation…",
+  "f685b6f885e3b148": "Tillbaka till chatten"
 }
