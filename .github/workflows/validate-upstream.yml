@@ -1,0 +1,60 @@
+name: Validate upstream merge
+
+on:
+  push:
+    branches:
+      - sync/upstream-pr-33
+  workflow_dispatch:
+    inputs:
+      base-ref:
+        description: Git ref to compare with the merged revision
+        type: string
+        default: HEAD^1
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: validate-upstream-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    name: Check changes and build desktop
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+          sparse-checkout: |
+            /*
+            !/.repos/
+            !/apps/mobile/modules/t3-terminal/Vendor/**/*.a
+          sparse-checkout-cone-mode: false
+
+      - name: Setup dependencies
+        id: setup
+        uses: ./.github/actions/setup-ci-deps
+        with:
+          install-args: --frozen-lockfile
+
+      - name: Install build and browser dependencies
+        id: runtime
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libsecret-1-dev pkg-config
+          node apps/web/node_modules/playwright/cli.js install --with-deps chromium
+          vp run --filter @t3tools/desktop ensure:electron
+
+      - name: Check and test changed files
+        env:
+          CHECK_BASE: ${{ inputs.base-ref || 'origin/main' }}
+        run: vp run check:changed "$CHECK_BASE" --concurrency 1
+
+      - name: Build web, server, and desktop
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' && steps.runtime.outcome == 'success' }}
+        run: vp run build:desktop
