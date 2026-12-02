@@ -172,15 +172,15 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
         visible.tasks ? (
           <div data-thread-todo-section>
             {props.taskList ? (
-              <ThreadDetailsTasks plan={props.taskList} compact={false} title={gt("Todo")} />
+              <ThreadDetailsTasks plan={props.taskList} compact={false} title={gt`Todo`} />
             ) : (
               <ThreadDetailsSection
                 headingId="thread-details-todo-heading"
-                title={gt("Todo")}
+                title={gt`Todo`}
                 separated={false}
               >
                 <p className="px-2.5 text-xs text-muted-foreground">
-                  {gt("No Todo list for this session yet.")}
+                  {gt`No Todo list for this session yet.`}
                 </p>
               </ThreadDetailsSection>
             )}

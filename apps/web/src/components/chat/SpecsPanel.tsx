@@ -29,15 +29,15 @@ export function SpecsPanel({
   const tree = buildSpecTree(nodes);
 
   return (
-    <section className="flex w-full min-w-0 min-h-0 flex-1 flex-col" aria-label={gt("Specs")}>
+    <section className="flex w-full min-w-0 min-h-0 flex-1 flex-col" aria-label={gt`Specs`}>
       <ThreadPanelCard className="flex-1" data-thread-specs-card>
         <header className="flex h-10 w-full min-w-0 shrink-0 items-center gap-1 overflow-hidden border-b px-2 text-sm font-medium">
           <ListTree className="size-4 shrink-0 text-muted-foreground" aria-hidden />
-          <span className="min-w-0 flex-1 truncate">{gt("Specs")}</span>
+          <span className="min-w-0 flex-1 truncate">{gt`Specs`}</span>
           <Button
             variant="ghost"
             size="icon-xs"
-            aria-label={gt("Refresh specs")}
+            aria-label={gt`Refresh specs`}
             onClick={query.refresh}
           >
             <RefreshCw aria-hidden />
@@ -45,7 +45,7 @@ export function SpecsPanel({
           <Button
             variant="ghost"
             size="icon-xs"
-            aria-label={gt("Close Specs panel")}
+            aria-label={gt`Close Specs panel`}
             onClick={onClose}
           >
             <X aria-hidden />
@@ -53,23 +53,23 @@ export function SpecsPanel({
         </header>
         <ScrollArea className="w-full min-w-0 min-h-0 flex-1">
           {query.isPending && query.data === null ? (
-            <p className="p-3 text-xs text-muted-foreground">{gt("Loading specs…")}</p>
+            <p className="p-3 text-xs text-muted-foreground">{gt`Loading specs…`}</p>
           ) : query.error && query.data === null ? (
             <div role="alert" className="flex items-center gap-2 p-3 text-xs text-destructive">
               <span className="min-w-0 flex-1">{query.error}</span>
               <Button variant="ghost" size="xs" onClick={query.refresh}>
-                {gt("Retry")}
+                {gt`Retry`}
               </Button>
             </div>
           ) : nodes.length === 0 ? (
             <div className="flex flex-col items-center gap-2 px-4 py-10 text-center text-xs text-muted-foreground">
               <FileText className="size-5 opacity-60" aria-hidden />
-              <p>{gt("No Thinkrail specs found in this project.")}</p>
+              <p>{gt`No Thinkrail specs found in this project.`}</p>
             </div>
           ) : (
             <ul
               role="tree"
-              aria-label={gt("Project spec graph")}
+              aria-label={gt`Project spec graph`}
               className="flex min-w-0 flex-col py-1"
             >
               {tree.map((item) => (
@@ -79,7 +79,7 @@ export function SpecsPanel({
           )}
           {query.data?.truncated ? (
             <p className="px-3 py-2 text-2xs text-muted-foreground">
-              {gt("Spec graph is truncated.")}
+              {gt`Spec graph is truncated.`}
             </p>
           ) : null}
         </ScrollArea>
@@ -112,8 +112,8 @@ function SpecTreeRow({
             size="icon-xs"
             aria-label={
               expanded
-                ? gt("Collapse {title}", { title: item.node.title })
-                : gt("Expand {title}", { title: item.node.title })
+                ? gt`Collapse ${{ title: item.node.title }}`
+                : gt`Expand ${{ title: item.node.title }}`
             }
             onClick={() => setExpanded((value) => !value)}
           >
