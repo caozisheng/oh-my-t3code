@@ -19,6 +19,7 @@ import {
 } from "./threadDetailsCardLayout";
 import { observeResize } from "../../lib/observeResize";
 import { requestWorkspaceFocus } from "../../lib/workspaceFocus";
+import { ThreadPanelCard } from "./ThreadPanelCard";
 
 export function ThreadDetailsCard({
   threadRef,
@@ -27,6 +28,7 @@ export function ThreadDetailsCard({
   contentKey,
   onContextMenu,
   standalone = false,
+  footer,
   children,
 }: {
   threadRef: ScopedThreadRef;
@@ -36,6 +38,7 @@ export function ThreadDetailsCard({
   contentKey: string;
   onContextMenu?: MouseEventHandler<HTMLDivElement>;
   standalone?: boolean;
+  footer?: ReactNode;
   children: (density: "full" | "compact" | "essential") => ReactNode;
 }) {
   const gt = useGT();
@@ -74,6 +77,7 @@ export function ThreadDetailsCard({
       useRightPanelStore.getState().setThreadPanelOpen(threadRef, "popover", false);
   }, [mode, popoverOpen, threadRef]);
   const [contentElement, setContentElement] = useState<HTMLDivElement | null>(null);
+  const [footerElement, setFooterElement] = useState<HTMLDivElement | null>(null);
   const { environmentId, threadId } = threadRef;
   // Re-measures when the density or measurement key changes, so each density's
   // height is measured once it renders.
@@ -83,7 +87,10 @@ export function ThreadDetailsCard({
     if (!element || density === "essential") return;
     const measure = () => {
       const frame = element.closest<HTMLElement>("[data-thread-details-card]");
-      const next = element.offsetHeight + (frame ? frame.offsetHeight - frame.clientHeight : 0);
+      const next =
+        element.offsetHeight +
+        (footerElement?.offsetHeight ?? 0) +
+        (frame ? frame.offsetHeight - frame.clientHeight : 0);
       // PR and issue lists, servers, repositories, tasks, lineage, side chats and automations scroll as they grow.
       // Counting them toward density would hide the section and workspace controls when the user asks to see more.
       const lists = element.querySelectorAll<HTMLElement>(
@@ -108,9 +115,15 @@ export function ThreadDetailsCard({
       }
     };
     measure();
-    return observeResize(element, measure);
+    const stopContent = observeResize(element, measure);
+    const stopFooter = footerElement ? observeResize(footerElement, measure) : undefined;
+    return () => {
+      stopContent();
+      stopFooter?.();
+    };
   }, [
     contentElement,
+    footerElement,
     density,
     measurementKey,
     cardWidth,
@@ -120,9 +133,9 @@ export function ThreadDetailsCard({
     threadId,
   ]);
   const card = (
-    <div
+    <ThreadPanelCard
       className={cn(
-        "dropdown-glass isolate contain-paint grid max-h-full grid-rows-[minmax(0,1fr)] overflow-hidden rounded-2xl",
+        standalone && "h-full",
         mode === "popover" &&
           "max-h-[min(calc(100dvh-6.5rem),calc(var(--available-height,100dvh)-1rem))]",
       )}
@@ -130,10 +143,19 @@ export function ThreadDetailsCard({
       onContextMenu={onContextMenu}
       data-thread-details-card
     >
-      <ScrollArea scrollFade className="min-h-0">
+      <ScrollArea scrollFade className="min-h-0 flex-1">
         <div ref={setContentElement}>{children(density)}</div>
       </ScrollArea>
-    </div>
+      {footer ? (
+        <div
+          ref={setFooterElement}
+          className="max-h-[33.333%] min-h-0 shrink-0 overflow-y-auto border-t border-border/65"
+          style={!standalone && height > 0 ? { maxHeight: height / 3 } : undefined}
+        >
+          {footer}
+        </div>
+      ) : null}
+    </ThreadPanelCard>
   );
   return (
     <Popover
