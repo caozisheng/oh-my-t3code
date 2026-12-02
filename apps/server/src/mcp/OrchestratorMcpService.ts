@@ -1194,7 +1194,7 @@ function turnItemText(item: OrchestrationV2TurnItem): string | null {
     case "proposed_plan":
       return item.markdown;
     case "todo_list":
-      return [item.explanation, ...item.steps.map((step) => `[${step.status}] ${step.text}`)]
+      return [item.explanation, formatTaskPlan(item.steps)]
         .filter((line): line is string => line !== undefined)
         .join("\n");
     case "user_input_request": {
@@ -4070,3 +4070,4 @@ export const layer: Layer.Layer<
   | ServerSettings.ServerSettingsService
   | RemoteDelegation.RemoteDelegation
 > = Layer.effect(OrchestratorMcpService, make);
+import { formatTaskPlan } from "@t3tools/shared/taskPlan";

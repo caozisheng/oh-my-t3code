@@ -12817,5 +12817,11 @@
   "0ee67c40e79362f8": "Falta la carpeta de trabajo",
   "2df76011417604dd": "Este hilo continuará en una carpeta vacía. La conversación se queda aquí.",
   "9ed416604a3e6a5f": "La conversación sigue en el hilo. Los archivos se quedan en su carpeta actual.",
-  "6837963e9a802a65": "Carpeta actual"
+  "6837963e9a802a65": "Carpeta actual",
+  "9f6da3c4955bdd3a": "Sin empezar",
+  "8e87a705b94895b2": "En curso",
+  "89ff0ce41685e2e8": ["Contraer tareas, ", ["done"], " de ", ["total"], " completadas"],
+  "fded5ecafb4a8e2c": ["Expandir tareas, ", ["done"], " de ", ["total"], " completadas"],
+  "429a1fa5dbfcad11": "Todo",
+  "4cfac1a091aae90a": "Todo listo"
 }

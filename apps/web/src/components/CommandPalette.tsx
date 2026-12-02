@@ -56,6 +56,7 @@ import {
   type FilesystemBrowseResult,
   SourceControlProviderKind,
   PRIMARY_LOCAL_ENVIRONMENT_ID,
+  type Project,
   resolveEnvironmentMachineKind,
   type ScopedProjectRef,
 } from "@t3tools/contracts";
@@ -74,6 +75,7 @@ import {
   FolderPlusIcon,
   MessageSquareDashedIcon,
   LinkIcon,
+  LayoutDashboardIcon,
   MessageSquareIcon,
   PaletteIcon,
   RotateCcwIcon,
@@ -671,11 +673,17 @@ function OpenCommandPaletteDialog(props: {
   };
   const openAddedProject = async (
     projectRef: ScopedProjectRef,
+    created: Project,
     projectOpen: ReturnType<typeof captureProjectOpen>,
   ): Promise<void> => {
-    // A moved draft is keyed from the project record, so wait for it to reach this client.
+    // Project defaults read the synced record, but a lagging shell must not strand the draft.
     const project =
-      addProjectDraftId === null ? null : await waitForProject(projectRef, 3_000).catch(() => null);
+      addProjectDraftId === null
+        ? null
+        : ((await waitForProject(projectRef, 3_000).catch(() => null)) ?? {
+            ...created,
+            environmentId: projectRef.environmentId,
+          });
     await openSyncedProject(projectRef, project, projectOpen);
   };
   const createNewProject = useNewProject();
@@ -1893,6 +1901,17 @@ function OpenCommandPaletteDialog(props: {
     },
   });
 
+  actionItems.push({
+    kind: "action",
+    value: "action:dashboard",
+    searchTerms: ["dashboard", "sessions", "overview", "grid"],
+    title: gt`Open dashboard`,
+    icon: <LayoutDashboardIcon className={ITEM_ICON_CLASS} />,
+    run: async () => {
+      await navigate({ to: "/dashboard" });
+    },
+  });
+
   for (const direction of [1, -1] as const) {
     const title =
       direction === 1 ? gt`Focus Next Workspace Area` : gt`Focus Previous Workspace Area`;
@@ -2214,7 +2233,11 @@ function OpenCommandPaletteDialog(props: {
     }
 
     const navigationResult = await settlePromise(() =>
-      openAddedProject(scopeProjectRef(input.environmentId, projectId), projectOpen),
+      openAddedProject(
+        scopeProjectRef(input.environmentId, projectId),
+        createResult.value,
+        projectOpen,
+      ),
     );
     if (navigationResult._tag === "Failure") {
       const error = squashAtomCommandFailure(navigationResult);

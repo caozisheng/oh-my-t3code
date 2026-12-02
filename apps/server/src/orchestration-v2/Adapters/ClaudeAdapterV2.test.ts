@@ -352,6 +352,24 @@ describe("ClaudeAdapterV2 native resume history", () => {
     assert.equal(ClaudeAdapterV2.claudeResumeSessionAt(messages), head);
   });
 
+  it("does not resume at a steer Claude absorbed mid-turn", () => {
+    // Claude stores the steer as a queued_command attachment, so the CLI cannot resume at its uuid.
+    const steer = {
+      ...entry("steer", "user", "Also tell me what 2+2 is."),
+      isQueuedCommand: true,
+    };
+    assert.equal(
+      ClaudeAdapterV2.claudeResumeSessionAt([
+        prompt,
+        call,
+        completed,
+        steer,
+        entry("stop", "user", [{ type: "text", text: "[Request interrupted by user]" }]),
+      ]),
+      "completed-tool",
+    );
+  });
+
   it("recognizes history that ends on a failed request", () => {
     const failed = {
       uuid: "failed",
@@ -14115,15 +14133,30 @@ describe("ClaudeAdapterV2 background wake turns", () => {
 
   const makeTaskToolHarness = makeTaskToolHarnessWithOptions();
 
-  const createTask = (id: string, subject: string): TaskToolCall => ({
+  const createTask = (id: string, subject: string, parentTaskId?: string): TaskToolCall => ({
     name: "TaskCreate",
-    input: { subject: `Requested ${subject}`, description: `Work on ${subject}.` },
-    output: { task: { id, subject } },
+    input: {
+      subject: `Requested ${subject}`,
+      description: `Work on ${subject}.`,
+      ...(parentTaskId === undefined ? {} : { metadata: { parentTaskId } }),
+    },
+    output: {
+      task: {
+        id,
+        subject,
+        ...(parentTaskId === undefined ? {} : { metadata: { parentTaskId } }),
+      },
+    },
   });
   const updateTask = (input: TaskUpdateInput, success = true): TaskToolCall => ({
     name: "TaskUpdate",
     input,
     output: { success, taskId: input.taskId, updatedFields: ["status"] },
+  });
+  const listTasks = (tasks: TaskListOutput["tasks"]): TaskToolCall => ({
+    name: "TaskList",
+    input: {},
+    output: { tasks },
   });
 
   it.effect("persists a todo_list from inline Claude task-tool frames", () =>
@@ -14165,6 +14198,15 @@ describe("ClaudeAdapterV2 background wake turns", () => {
           },
           ...[
             ...taskToolFrames(createTask("1", "Inspect"), nextUuid),
+            ...taskToolFrames(createTask("2", "Read the shared contract", "1"), nextUuid),
+            ...taskToolFrames(
+              updateTask({
+                taskId: "2",
+                status: "completed",
+                metadata: { result: "Schema checked" },
+              }),
+              nextUuid,
+            ),
             ...taskToolFrames(updateTask({ taskId: "1", status: "in_progress" }), nextUuid),
             makeResultFrame({ uuid: nextUuid(), result: "Task recorded." }),
           ].map((frame) => ({ type: "emit_inbound" as const, frame })),
@@ -14185,8 +14227,22 @@ describe("ClaudeAdapterV2 background wake turns", () => {
         const plans = projection.plans.filter((plan) => plan.kind === "todo_list");
         assert.lengthOf(plans, 1);
         assert.deepEqual(
-          plans[0]?.steps.map(({ id, text, status }) => ({ id, text, status })),
-          [{ id: "task-1", text: "Inspect", status: "running" }],
+          plans[0]?.steps.map(({ id, text, status, substeps }) => ({ id, text, status, substeps })),
+          [
+            {
+              id: "task-1",
+              text: "Inspect",
+              status: "running",
+              substeps: [
+                {
+                  id: "task-2",
+                  text: "Read the shared contract",
+                  status: "completed",
+                  result: "Schema checked",
+                },
+              ],
+            },
+          ],
         );
         assert.lengthOf(
           projection.turnItems.filter((item) => item.type === "todo_list"),
@@ -14207,16 +14263,34 @@ describe("ClaudeAdapterV2 background wake turns", () => {
         const harness = yield* makeTaskToolHarness;
         yield* harness.startTurn();
         yield* harness.call(createTask("1", "Inspect"));
-        yield* harness.call(createTask("2", "Implement"));
+        yield* harness.call(createTask("2", "Implement", "1"));
         yield* harness.call(updateTask({ taskId: "1", status: "in_progress" }));
+        yield* harness.call(
+          updateTask({
+            taskId: "2",
+            status: "completed",
+            metadata: { result: "Focused tests pass" },
+          }),
+        );
         yield* harness.finishTurn();
 
         const firstTurnPlans = harness.plans();
-        assert.lengthOf(firstTurnPlans, 3);
+        assert.lengthOf(firstTurnPlans, 4);
         assert.equal(new Set(firstTurnPlans.map((plan) => plan.id)).size, 1);
         assert.deepEqual(firstTurnPlans.at(-1)?.steps, [
-          { id: "task-1", text: "Inspect", status: "running" },
-          { id: "task-2", text: "Implement", status: "pending" },
+          {
+            id: "task-1",
+            text: "Inspect",
+            status: "running",
+            substeps: [
+              {
+                id: "task-2",
+                text: "Implement",
+                status: "completed",
+                result: "Focused tests pass",
+              },
+            ],
+          },
         ]);
         const firstPlan = firstTurnPlans.at(-1)!;
 
@@ -14232,8 +14306,19 @@ describe("ClaudeAdapterV2 background wake turns", () => {
         assert.notEqual(newPlan.id, firstPlan.id);
         assert.notEqual(newPlan.runId, firstPlan.runId);
         assert.deepEqual(newPlan.steps, [
-          { id: "task-1", text: "Inspected", status: "completed" },
-          { id: "task-2", text: "Implement", status: "pending" },
+          {
+            id: "task-1",
+            text: "Inspected",
+            status: "completed",
+            substeps: [
+              {
+                id: "task-2",
+                text: "Implement",
+                status: "completed",
+                result: "Focused tests pass",
+              },
+            ],
+          },
         ]);
       }).pipe(
         Effect.scoped,
@@ -14284,6 +14369,79 @@ describe("ClaudeAdapterV2 background wake turns", () => {
     ),
   );
 
+  it.effect(
+    "keeps task metadata through TaskList and can detach a child without losing its identity",
+    () =>
+      Effect.gen(function* () {
+        const harness = yield* makeTaskToolHarness;
+        yield* harness.startTurn();
+        yield* harness.call(createTask("1", "Update the shared contract"));
+        yield* harness.call(createTask("2", "Round-trip nested steps", "1"));
+        yield* harness.call(
+          updateTask({
+            taskId: "2",
+            status: "completed",
+            metadata: { result: "Contract tests pass" },
+          }),
+        );
+        yield* harness.call({
+          name: "TaskList",
+          input: {},
+          output: {
+            tasks: [
+              {
+                id: "1",
+                subject: "Update the shared contract",
+                status: "in_progress",
+                blockedBy: [],
+              },
+              { id: "2", subject: "Round-trip nested steps", status: "completed", blockedBy: [] },
+            ],
+          },
+        });
+        yield* harness.call(
+          listTasks([
+            {
+              id: "1",
+              subject: "Update the shared contract",
+              status: "in_progress",
+              blockedBy: [],
+            },
+            { id: "2", subject: "Round-trip nested steps", status: "completed", blockedBy: [] },
+          ]),
+        );
+        yield* harness.finishTurn();
+        assert.lengthOf(harness.plans(), 4);
+        assert.deepEqual(harness.plans().at(-1)?.steps[0]?.substeps, [
+          {
+            id: "task-2",
+            text: "Round-trip nested steps",
+            status: "completed",
+            result: "Contract tests pass",
+          },
+        ]);
+        yield* harness.startTurn();
+        yield* harness.call(
+          updateTask({ taskId: "2", metadata: { parentTaskId: null, result: null } }),
+        );
+        yield* harness.finishTurn();
+        assert.deepEqual(harness.plans().at(-1)?.steps, [
+          { id: "task-1", text: "Update the shared contract", status: "running" },
+          { id: "task-2", text: "Round-trip nested steps", status: "completed" },
+        ]);
+      }).pipe(
+        Effect.scoped,
+        Effect.provide(
+          Layer.mergeAll(
+            IdAllocator.layer,
+            McpProviderSessions.layer,
+            NodeServices.layer,
+            NodeCrypto.layer,
+          ),
+        ),
+      ),
+  );
+
   it.effect.each([
     {
       tool: updateTask({ taskId: "2", status: "completed" }),
@@ -14297,6 +14455,16 @@ describe("ClaudeAdapterV2 background wake turns", () => {
       directory: "list-ID",
       status: "pending",
     },
+    {
+      tool: listTasks([
+        { id: "1", subject: "Inspect", status: "completed", blockedBy: [] },
+        { id: "2", subject: "Implement", status: "in_progress", blockedBy: [] },
+        { id: "6", subject: "Verify the implementation", status: "completed", blockedBy: [] },
+      ]),
+      listId: undefined,
+      directory: WAKE_NATIVE_SESSION,
+      status: "running",
+    },
   ] as const)(
     "recovers persisted tasks on the first $tool.name after restart",
     ({ tool, listId, directory, status }) =>
@@ -14308,7 +14476,13 @@ describe("ClaudeAdapterV2 background wake turns", () => {
         // The native tool has already written its result before emitting the SDK frame.
         for (const task of [
           { id: "1", subject: "Inspect", status: "completed" },
-          { id: "2", subject: "Implement", status },
+          { id: "2", subject: "Implement", status: tool.name === "TaskList" ? "pending" : status },
+          {
+            id: "6",
+            subject: "Verify the implementation",
+            status: "completed",
+            metadata: { parentTaskId: "2", result: "Focused tests pass" },
+          },
           { id: "3", subject: "Internal", status: "pending", metadata: { _internal: true } },
         ]) {
           yield* fs.writeFileString(
@@ -14327,7 +14501,19 @@ describe("ClaudeAdapterV2 background wake turns", () => {
           [
             [
               { id: "task-1", text: "Inspect", status: "completed" },
-              { id: "task-2", text: "Implement", status },
+              {
+                id: "task-2",
+                text: "Implement",
+                status,
+                substeps: [
+                  {
+                    id: "task-6",
+                    text: "Verify the implementation",
+                    status: "completed",
+                    result: "Focused tests pass",
+                  },
+                ],
+              },
             ],
           ],
         );

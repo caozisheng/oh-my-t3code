@@ -223,6 +223,7 @@ import {
 } from "./ThreadComposer";
 import { ComposerPopoverHost } from "./ComposerPopoverHost";
 import { ThreadFeed, type ThreadFeedHistoryControls } from "./ThreadFeed";
+import { ThreadTasks } from "./ThreadTasks";
 import { WorkspaceMutationIdProvider } from "./WorkspaceMutationIdProvider";
 import { useThreadTurnSubagents } from "./ThreadAgentsSheet";
 import { ComposerQueuedEditBanner } from "./ComposerQueuedEdit";
@@ -1584,12 +1585,20 @@ function ThreadDetailBody(
                   pendingHandoff={props.pendingHandoff}
                   statusLines={statusLines}
                   footer={
-                    props.missingWorkspace ? (
-                      <MissingWorkspaceCard
-                        thread={props.selectedThread}
-                        workspace={props.missingWorkspace}
-                      />
-                    ) : null
+                    <>
+                      {props.selectedThreadDetailRef ? (
+                        <ThreadTasks
+                          key={selectedThreadKey}
+                          threadRef={props.selectedThreadDetailRef}
+                        />
+                      ) : null}
+                      {props.missingWorkspace ? (
+                        <MissingWorkspaceCard
+                          thread={props.selectedThread}
+                          workspace={props.missingWorkspace}
+                        />
+                      ) : null}
+                    </>
                   }
                   worktreeSetup={props.worktreeSetup}
                   preparingWorktree={

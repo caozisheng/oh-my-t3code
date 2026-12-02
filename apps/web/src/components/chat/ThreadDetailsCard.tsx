@@ -21,7 +21,35 @@ import { observeResize } from "../../lib/observeResize";
 import { requestWorkspaceFocus } from "../../lib/workspaceFocus";
 import { ThreadPanelCard } from "./ThreadPanelCard";
 
-export function ThreadDetailsCard({
+interface ThreadDetailsCardProps {
+  threadRef: ScopedThreadRef;
+  anchor: RefObject<Element | null>;
+  handle: ReturnType<typeof PopoverCreateHandle>;
+  /** Changes when the set of rendered items changes, so cached heights are measured again. */
+  contentKey: string;
+  onContextMenu?: MouseEventHandler<HTMLDivElement>;
+  readOnly?: boolean;
+  footer?: ReactNode;
+  children: (density: "full" | "compact" | "essential") => ReactNode;
+}
+
+export function ThreadDetailsCard(props: ThreadDetailsCardProps) {
+  if (props.readOnly) {
+    return (
+      <div className="flex h-full min-h-0 flex-col" data-thread-details-panel="dashboard">
+        <ScrollArea className="min-h-0 flex-1" viewportTabIndex={-1} chainVerticalScroll>
+          <div inert className="pointer-events-none" data-thread-details-card data-density="full">
+            {props.children("full")}
+            {props.footer ? <div className="border-t border-border/65">{props.footer}</div> : null}
+          </div>
+        </ScrollArea>
+      </div>
+    );
+  }
+  return <InteractiveThreadDetailsCard {...props} />;
+}
+
+function InteractiveThreadDetailsCard({
   threadRef,
   anchor,
   handle,
@@ -29,16 +57,7 @@ export function ThreadDetailsCard({
   onContextMenu,
   footer,
   children,
-}: {
-  threadRef: ScopedThreadRef;
-  anchor: RefObject<Element | null>;
-  handle: ReturnType<typeof PopoverCreateHandle>;
-  /** Changes when the set of rendered items changes, so cached heights are measured again. */
-  contentKey: string;
-  onContextMenu?: MouseEventHandler<HTMLDivElement>;
-  footer?: ReactNode;
-  children: (density: "full" | "compact" | "essential") => ReactNode;
-}) {
+}: ThreadDetailsCardProps) {
   const gt = useGT();
   const detailsArea = workspaceAreaProps("details", 3, gt`Thread details`);
   const canvas = useChatCanvas();

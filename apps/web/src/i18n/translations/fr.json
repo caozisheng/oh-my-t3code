@@ -11179,6 +11179,7 @@
   "5608ecc50b01947d": "Les machines mises de côté ne peuvent pas aller dans une réponse",
   "ef4cb923bcc27e45": "Les fichiers mis de côté appartiennent à un autre environnement",
   "accf62d0df299c53": "Restaurez ce prompt dans l’environnement qui a reçu ses fichiers.",
+  "0fd73b26bb7d56d5": "Restaurez ce prompt une fois ses images enregistrées.",
   "ba7c2c6a906261d5": "Le prompt restauré peut réapparaître dans la réserve",
   "8cab6f88570418eb": "Le stockage du navigateur a refusé la mise à jour ; cette entrée pourrait donc encore être là après un rechargement.",
   "441e8d3f2548ab3f": [
@@ -12367,6 +12368,7 @@
   "c721b2d1d3a71b6e": "Les aperçus de bases de données sont limités à 100 tables.",
   "1dee3d6aebe912dd": "Les aperçus de texte prennent en charge les fichiers jusqu’à 256 Mo.",
   "b32ba29fde7513d2": "Ce fichier contient des données binaires.",
+  "1739c231b22644c5": "Ce fichier n’est pas du texte UTF-8. Ouvrez-le dans une autre application pour afficher son contenu.",
   "6899ece6b5c96d88": "Une ligne ou un enregistrement dépasse la limite d’aperçu de 1 Mo.",
   "01747e7d54d77bcd": "Les aperçus de texte prennent en charge jusqu’à 5 millions de lignes.",
   "ff20cd8ef9ef937b": "Le téléchargement du fichier est incomplet. Fermez-le et réessayez.",
@@ -22340,5 +22342,16 @@
   "8a7fde7c3ead39fc": "Guide de revue prêt",
   "6d7f7e9d1c304fbf": "Échec du guide de revue",
   "3c0251c48f1b09b1": "Ouvrir le guide",
-  "f105ebba00bd4f07": "Impossible de démarrer un guide de revue"
+  "f105ebba00bd4f07": "Impossible de démarrer un guide de revue",
+  "2a0d922f648c73b8": "Ouvrir le tableau de bord",
+  "86fb10c3c29624a0": "Tableau de bord",
+  "a9346ae6fb2973e6": "Sessions",
+  "f2b4af56025672c8": "Tableau de bord",
+  "6d80aa894deeb714": "Aucune session pour le moment",
+  "7f8b1a5ee7c47d15": "Vos sessions non archivées apparaîtront ici.",
+  "6e7cfb209dbb8c91": ["Ouvrir la session ", ["title"]],
+  "17dc59dc82baadf2": "Double-cliquez ou appuyez sur Entrée pour ouvrir cette session.",
+  "489ebecc87799ca6": "Les détails de la session sont indisponibles.",
+  "9d3d5337b74dced6": "Chargement des détails de la session…",
+  "f685b6f885e3b148": "Revenir à la conversation"
 }

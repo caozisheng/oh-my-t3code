@@ -1638,12 +1638,21 @@ export const OrchestrationV2ConversationMessage = Schema.Struct({
 });
 export type OrchestrationV2ConversationMessage = typeof OrchestrationV2ConversationMessage.Type;
 
-export const OrchestrationV2PlanStep = Schema.Struct({
+export const OrchestrationV2PlanSubstep = Schema.Struct({
   id: TrimmedNonEmptyString,
   text: TrimmedNonEmptyString,
   status: Schema.Literals(["pending", "running", "completed"]),
+  result: Schema.optional(Schema.String.check(Schema.isMaxLength(2_000))),
   durationAnchorAt: Schema.optional(IsoDateTime),
   durationMs: Schema.optional(NonNegativeInt),
+});
+export type OrchestrationV2PlanSubstep = typeof OrchestrationV2PlanSubstep.Type;
+
+export const OrchestrationV2PlanStep = Schema.Struct({
+  ...OrchestrationV2PlanSubstep.fields,
+  substeps: Schema.optional(
+    Schema.Array(OrchestrationV2PlanSubstep).check(Schema.isMaxLength(100)),
+  ),
 });
 export type OrchestrationV2PlanStep = typeof OrchestrationV2PlanStep.Type;
 

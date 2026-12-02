@@ -11103,6 +11103,7 @@
   "5608ecc50b01947d": "Las máquinas del stash no pueden ir en una respuesta",
   "ef4cb923bcc27e45": "Los archivos del stash pertenecen a otro entorno",
   "accf62d0df299c53": "Restaura este prompt en el entorno que recibió sus archivos.",
+  "0fd73b26bb7d56d5": "Restaura este prompt cuando se hayan guardado sus imágenes.",
   "ba7c2c6a906261d5": "Puede que el prompt restaurado vuelva a aparecer en el stash",
   "8cab6f88570418eb": "El almacenamiento del navegador rechazó la actualización, así que esta entrada podría seguir ahí tras recargar.",
   "441e8d3f2548ab3f": [
@@ -12287,6 +12288,7 @@
   "c721b2d1d3a71b6e": "Las vistas previas de bases de datos están limitadas a 100 tablas.",
   "1dee3d6aebe912dd": "Las vistas previas de texto admiten archivos de hasta 256 MB.",
   "b32ba29fde7513d2": "Este archivo contiene datos binarios.",
+  "1739c231b22644c5": "Este archivo no es texto UTF-8. Ábrelo en otra aplicación para ver su contenido.",
   "6899ece6b5c96d88": "Una línea o registro supera el límite de vista previa de 1 MB.",
   "01747e7d54d77bcd": "Las vistas previas de texto admiten hasta 5 millones de filas.",
   "ff20cd8ef9ef937b": "La descarga del archivo quedó incompleta. Ciérralo y vuelve a intentarlo.",
@@ -22231,5 +22233,16 @@
   "8a7fde7c3ead39fc": "Guía de revisión lista",
   "6d7f7e9d1c304fbf": "Falló la guía de revisión",
   "3c0251c48f1b09b1": "Abrir guía",
-  "f105ebba00bd4f07": "No se pudo iniciar una guía de revisión"
+  "f105ebba00bd4f07": "No se pudo iniciar una guía de revisión",
+  "2a0d922f648c73b8": "Abrir panel",
+  "86fb10c3c29624a0": "Panel",
+  "a9346ae6fb2973e6": "Sesiones",
+  "f2b4af56025672c8": "Panel",
+  "6d80aa894deeb714": "Aún no hay sesiones",
+  "7f8b1a5ee7c47d15": "Tus sesiones sin archivar aparecerán aquí.",
+  "6e7cfb209dbb8c91": ["Abrir sesión ", ["title"]],
+  "17dc59dc82baadf2": "Haz doble clic o pulsa Intro para abrir esta sesión.",
+  "489ebecc87799ca6": "Los detalles de la sesión no están disponibles.",
+  "9d3d5337b74dced6": "Cargando detalles de la sesión…",
+  "f685b6f885e3b148": "Volver al chat"
 }
