@@ -291,6 +291,42 @@ describe("AddProviderInstanceDialog environment routing", () => {
     expect(signInStep()).toBeNull();
   });
 
+  it("creates an oh-my-pi ACP instance with editable launch settings on the selected environment", async () => {
+    setup();
+    await using _screen = await render(dialog());
+    await click("Show more");
+    await click("oh-my-pi");
+
+    expect(input("#add-provider-acpRegistry-manual-commandPath").value).toBe("omp");
+    expect(input('input[aria-label="Argument 1"]').value).toBe("acp");
+    await click("Next");
+    expect(input("#add-provider-label").value).toBe("oh-my-pi");
+    await click("Back");
+    await type("#add-provider-acpRegistry-manual-commandPath", "C:\\Program Files\\omp\\omp.exe");
+    await click("Add argument");
+    await type('input[aria-label="Argument 2"]', "--no-extensions");
+    await click("Next");
+    await click("Add instance");
+
+    expect(settingsHooks.useMutation).toHaveBeenCalledWith(remoteEnvironmentId);
+    expect(settingsHooks.mutate).toHaveBeenCalledWith({
+      operation: "create",
+      instanceId: "acpRegistry_oh_my_pi",
+      instance: {
+        driver: "acpRegistry",
+        enabled: true,
+        displayName: "oh-my-pi",
+        config: {
+          source: "local",
+          commandPath: "C:\\Program Files\\omp\\omp.exe",
+          commandArgs: ["acp", "--no-extensions"],
+        },
+      },
+    });
+    expect(actions.onOpenChange).toHaveBeenCalledWith(false);
+    expect(signInStep()).toBeNull();
+  });
+
   it("rejects a queued save after the provider grant is revoked", async () => {
     setup();
     await using screen = await prepareCodexInstance();
