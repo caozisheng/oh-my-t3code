@@ -4,7 +4,6 @@ import {
   SquareMenuIcon,
   Maximize2Icon,
   Minimize2Icon,
-  ListTree,
 } from "lucide-react";
 import { useGT } from "gt-react";
 import { memo, type ReactNode, useLayoutEffect, useRef } from "react";
@@ -36,12 +35,9 @@ export interface PanelLayoutControlsProps {
   rightPanelOpen: boolean;
   rightPanelShortcutLabel: string | null;
   rightPanelUnavailableLabel?: string;
-  specsPanelAvailable?: boolean;
-  specsPanelOpen?: boolean;
   onToggleTerminal: () => void;
   onToggleThreadPanel: () => void;
   onToggleRightPanel: () => void;
-  onToggleSpecsPanel?: () => void;
 }
 
 export const PanelLayoutControls = memo(function PanelLayoutControls({
@@ -59,12 +55,9 @@ export const PanelLayoutControls = memo(function PanelLayoutControls({
   rightPanelOpen,
   rightPanelShortcutLabel,
   rightPanelUnavailableLabel,
-  specsPanelAvailable = false,
-  specsPanelOpen = false,
   onToggleTerminal,
   onToggleThreadPanel,
   onToggleRightPanel,
-  onToggleSpecsPanel,
 }: PanelLayoutControlsProps) {
   const gt = useGT();
   const closeFromPanelByPointer = useRef(false);
@@ -164,24 +157,6 @@ export const PanelLayoutControls = memo(function PanelLayoutControls({
             disabled={!rightPanelAvailable}
           >
             <PanelRightIcon className="size-4" />
-          </Toggle>
-        </SharedTooltipTrigger>
-      ) : null}
-      {specsPanelAvailable ? (
-        <SharedTooltipTrigger
-          render={<span className="flex shrink-0" />}
-          label={gt`Toggle Specs panel`}
-          side="bottom"
-        >
-          <Toggle
-            className="shrink-0 [-webkit-app-region:no-drag]"
-            pressed={specsPanelOpen}
-            onPressedChange={() => onToggleSpecsPanel?.()}
-            aria-label={gt`Toggle Specs panel`}
-            variant="ghost"
-            size="sm"
-          >
-            <ListTree className="size-4" />
           </Toggle>
         </SharedTooltipTrigger>
       ) : null}

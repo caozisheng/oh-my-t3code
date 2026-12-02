@@ -41,6 +41,16 @@ async function reloadRightPanelStore() {
 }
 
 describe("rightPanelStore", () => {
+  it("opens Specs as a right-panel surface", () => {
+    useRightPanelStore.getState().open(refA, "specs");
+
+    expect(selectActiveRightPanelSurface(useRightPanelStore.getState().byThreadKey, refA)).toEqual({
+      id: "specs",
+      kind: "specs",
+    });
+    expect(selectActiveRightPanel(useRightPanelStore.getState().byThreadKey, refA)).toBe("specs");
+  });
+
   it("opens a hosted side chat's panel actions in its parent's panel until unhosted", () => {
     const store = useRightPanelStore.getState();
     const unhost = hostRightPanel(refB, refA);
@@ -828,7 +838,6 @@ describe("rightPanelStore", () => {
         "env-1:thread-A": {
           inlineOpen: false,
           popoverOpen: false,
-          specsOpen: true,
         },
       },
     });
@@ -843,7 +852,7 @@ describe("rightPanelStore", () => {
         useRightPanelStore.getState().threadPanelVisibilityByThreadKey,
         refA,
       ),
-    ).toEqual({ inlineOpen: true, popoverOpen: false, specsOpen: true });
+    ).toEqual({ inlineOpen: true, popoverOpen: false });
   });
 
   it("keeps an open popover visible by promoting it to inline when the real panel closes", () => {
@@ -858,51 +867,7 @@ describe("rightPanelStore", () => {
         useRightPanelStore.getState().threadPanelVisibilityByThreadKey,
         refA,
       ),
-    ).toEqual({ inlineOpen: true, popoverOpen: true, specsOpen: true });
-  });
-
-  it("toggles Specs visibility independently per session", async () => {
-    const store = useRightPanelStore.getState();
-    expect(
-      selectThreadPanelVisibility(store.threadPanelVisibilityByThreadKey, refA).specsOpen,
-    ).toBe(true);
-    store.toggleSpecsPanel(refA);
-    expect(
-      selectThreadPanelVisibility(
-        useRightPanelStore.getState().threadPanelVisibilityByThreadKey,
-        refA,
-      ),
-    ).toEqual({ inlineOpen: true, popoverOpen: false, specsOpen: false });
-
-    await reloadRightPanelStore();
-    expect(
-      selectThreadPanelVisibility(
-        useRightPanelStore.getState().threadPanelVisibilityByThreadKey,
-        refA,
-      ).specsOpen,
-    ).toBe(false);
-
-    expect(
-      selectThreadPanelVisibility(
-        useRightPanelStore.getState().threadPanelVisibilityByThreadKey,
-        refB,
-      ).specsOpen,
-    ).toBe(true);
-    expect(
-      migratePersistedRightPanelState({
-        threadPanelVisibilityByThreadKey: {
-          "env-1:thread-A": { inlineOpen: true, specsOpen: false },
-        },
-      }).threadPanelVisibilityByThreadKey["env-1:thread-A"]?.specsOpen,
-    ).toBe(false);
-
-    store.toggleSpecsPanel(refA);
-    expect(
-      selectThreadPanelVisibility(
-        useRightPanelStore.getState().threadPanelVisibilityByThreadKey,
-        refA,
-      ),
-    ).toEqual({ inlineOpen: true, popoverOpen: false, specsOpen: true });
+    ).toEqual({ inlineOpen: true, popoverOpen: true });
   });
 
   it("opens workspace-root links as the singleton files explorer", () => {

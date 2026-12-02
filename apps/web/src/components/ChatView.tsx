@@ -196,7 +196,6 @@ import {
   selectActiveRightPanel,
   selectActiveRightPanelSurface,
   selectThreadPanelOpen,
-  selectThreadPanelVisibility,
   selectThreadRightPanelState,
   useRightPanelStore,
 } from "../rightPanelStore";
@@ -353,7 +352,6 @@ import {
 } from "./chat/PanelLayoutControls";
 import type { ExpandedImagePreview } from "./chat/ExpandedImagePreview";
 import { ThreadDetailsPanel } from "./chat/ThreadDetailsPanel";
-import { SpecsPanel } from "./chat/SpecsPanel";
 import { NoActiveThreadState } from "./NoActiveThreadState";
 import {
   offersWorkspaceModes,
@@ -799,7 +797,6 @@ export default function ChatView(props: ChatViewProps) {
   // Focusing the composer without a tap raises the on-screen keyboard on touch devices.
   const isCoarsePointer = useMediaQuery({ pointer: "coarse" });
   const [workspaceLayoutElement, setWorkspaceLayoutElement] = useState<HTMLDivElement | null>(null);
-  const [threadDetailsPanelHost, setThreadDetailsPanelHost] = useState<HTMLDivElement | null>(null);
   const threadPanelPopoverAnchorRef = useRef<HTMLElement | null>(null);
   const [terminalUiLaunchContext, setTerminalUiLaunchContext] =
     useState<TerminalLaunchContext | null>(null);
@@ -2195,12 +2192,7 @@ export default function ChatView(props: ChatViewProps) {
         detailsCardInlineOpen: threadPanelInlineOpen,
       }).detailsCardMode,
   );
-  const specsPanelOpen = useRightPanelStore(
-    (state) =>
-      selectThreadPanelVisibility(state.threadPanelVisibilityByThreadKey, activeThreadRef)
-        .specsOpen,
-  );
-  const threadPanelPresentation = specsPanelOpen ? "inline" : canvasThreadPanelPresentation;
+  const threadPanelPresentation = canvasThreadPanelPresentation;
   const threadPanelOpen = useRightPanelStore((state) =>
     selectThreadPanelOpen(
       state.threadPanelVisibilityByThreadKey,
@@ -2640,7 +2632,7 @@ export default function ChatView(props: ChatViewProps) {
     toggleRightPanelMaximizedStable,
     toggleRightPanelStable,
     toggleThreadPanelStable,
-    toggleSpecsPanelStable,
+    addSpecsSurfaceStable,
     shortcuts: rightPanelShortcuts,
   } = useRightPanelActions({
     activeThreadRef,
@@ -3620,9 +3612,6 @@ export default function ChatView(props: ChatViewProps) {
     onToggleTerminal: toggleTerminalVisibilityStable,
     onToggleThreadPanel: toggleThreadPanelStable,
     onToggleRightPanel: toggleRightPanelStable,
-    specsPanelAvailable: activeProject !== null,
-    specsPanelOpen,
-    onToggleSpecsPanel: toggleSpecsPanelStable,
   } satisfies PanelLayoutControlsProps;
   const rightPanelMaximizeShortcutLabel = shortcutLabelForCommand(
     keybindings,
@@ -4265,9 +4254,6 @@ export default function ChatView(props: ChatViewProps) {
                 <ThreadDetailsPanel
                   anchor={threadPanelPopoverAnchorRef}
                   handle={threadPanelPopoverHandle}
-                  standaloneHost={
-                    specsPanelOpen && threadDetailsPanelHost ? threadDetailsPanelHost : null
-                  }
                   forceNewWorktree={multipleModelSelections !== null}
                   environmentId={activeThread.environmentId}
                   threadId={activeThread.id}
@@ -4366,36 +4352,6 @@ export default function ChatView(props: ChatViewProps) {
         )}
       </div>
 
-      <div
-        className={cn(
-          specsPanelOpen && activeThreadRef && !embedded
-            ? "mt-[var(--workspace-topbar-height)] flex h-[calc(100%-var(--workspace-topbar-height))] w-[280px] min-h-0 shrink-0 flex-col gap-2 p-2 max-sm:absolute max-sm:inset-y-0 max-sm:right-0 max-sm:z-30"
-            : "contents",
-        )}
-        data-thread-details-panel-host
-      >
-        <div
-          ref={setThreadDetailsPanelHost}
-          className={
-            specsPanelOpen
-              ? threadPanelOpen
-                ? "flex min-h-0 min-w-0 flex-1"
-                : "hidden"
-              : "contents"
-          }
-        />
-        {activeThreadRef && !embedded && specsPanelOpen && activeProject && activeWorkspaceRoot ? (
-          <div className="flex min-h-0 min-w-0 flex-1">
-            <SpecsPanel
-              environmentId={activeThreadRef.environmentId}
-              cwd={activeWorkspaceRoot}
-              onOpenFile={openFileSurfaceStable}
-              onClose={toggleSpecsPanelStable}
-            />
-          </div>
-        ) : null}
-      </div>
-
       {rightPanelPresent && activeThreadRef && !embedded ? (
         <ChatRightPanel
           ref={rightPanelTabsRef}
@@ -4452,6 +4408,8 @@ export default function ChatView(props: ChatViewProps) {
           onAddPullRequests={addPullRequestsSurfaceStable}
           onAddDevice={addDeviceSurfaceStable}
           onAddSideChat={sideChatsOffered ? openSideChatStable : undefined}
+          onAddSpecs={addSpecsSurfaceStable}
+          specsAvailable={activeProject !== null && activeWorkspaceRoot !== null}
           browserAvailable={canOperatePreview && browserAvailable}
           terminalAvailable={activeProject !== null && canOperateTerminal}
           diffAvailable={diffAvailable}

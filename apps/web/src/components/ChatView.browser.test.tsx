@@ -1067,7 +1067,7 @@ it("a shortcut conditioned on rightPanelOpen sees the thread's open right panel"
   await expect.element(toggle).toHaveAttribute("aria-pressed", "true");
 });
 
-it("keeps Todo inside thread details and Specs independently hideable", async () => {
+it("opens Specs from the right-panel surface menu without a separate toggle", async () => {
   await page.viewport(1280, 800);
   const style = document.createElement("style");
   style.textContent = stylesheet;
@@ -1076,14 +1076,26 @@ it("keeps Todo inside thread details and Specs independently hideable", async ()
   const thread = threadWithHistory("thread-stacked-details", 1);
   using _environment = installFakeEnvironment([thread]);
   using _specs = answerRpc(WS_METHODS.projectsSpecGraph, () =>
-    Effect.succeed({ nodes: [], truncated: false }),
+    Effect.succeed({
+      nodes: [
+        {
+          id: "root",
+          type: "goal-and-requirements",
+          title: "Root spec",
+          path: "specs.md",
+          dependsOn: [],
+          references: [],
+          implements: [],
+          tags: [],
+        },
+      ],
+      truncated: false,
+    }),
   );
   __setClientSettingsForTests({
     ...DEFAULT_CLIENT_SETTINGS,
     onboardingCompletedAt: "2026-01-01T00:00:00.000Z",
   });
-  const threadRef = scopeThreadRef(ENVIRONMENT_ID, thread.id);
-  useRightPanelStore.getState().setThreadPanelOpen(threadRef, "inline", true);
   const router = getRouter(
     createMemoryHistory({ initialEntries: [`/${ENVIRONMENT_ID}/${thread.id}`] }),
   );
@@ -1091,42 +1103,15 @@ it("keeps Todo inside thread details and Specs independently hideable", async ()
   // AppRoot provides its own router.
   await using _app = await render(<AppRoot router={router} />, { router: false });
 
+  expect(page.getByRole("button", { name: "Toggle Specs panel" }).query()).toBeNull();
+  await page.getByRole("button", { name: "Toggle right panel" }).click();
+  await page.getByRole("button", { name: "Add panel surface" }).click();
+  await page.getByRole("menuitem", { name: /Specs/ }).click();
+  await expect.element(page.getByRole("tree", { name: "Project spec graph" })).toBeVisible();
   await expect
-    .element(page.getByRole("button", { name: "Toggle Specs panel" }))
+    .element(page.getByRole("button", { name: "Toggle right panel" }))
     .toHaveAttribute("aria-pressed", "true");
-  for (const width of [1280, 900, 390]) {
-    await page.viewport(width, 800);
-    await vi.waitFor(() => {
-      const details = document.querySelector<HTMLElement>("[data-thread-details-card]")!;
-      const todo = document.querySelector<HTMLElement>("[data-thread-todo-section]")!;
-      const specs = document.querySelector<HTMLElement>("[data-thread-specs-card]")!;
-      expect(details.contains(todo)).toBe(true);
-      expect(todo.getBoundingClientRect().bottom).toBeLessThanOrEqual(
-        details.getBoundingClientRect().bottom,
-      );
-      expect(todo.getBoundingClientRect().height).toBeLessThanOrEqual(details.clientHeight / 3 + 1);
-      expect(details.getBoundingClientRect().bottom).toBeLessThan(
-        specs.getBoundingClientRect().top,
-      );
-      if (width === 390)
-        expect(
-          document.querySelector<HTMLElement>("[data-chat-column]")!.clientWidth,
-        ).toBeGreaterThanOrEqual(width - 32);
-    });
-    await page.getByRole("button", { name: "Toggle thread details panel", exact: true }).click();
-    await expect
-      .element(page.getByText("No Todo list for this session yet."))
-      .not.toBeInTheDocument();
-    await expect.element(page.getByRole("button", { name: "Close Specs panel" })).toBeVisible();
-    await page.getByRole("button", { name: "Toggle thread details panel", exact: true }).click();
-    await expect.element(page.getByText("No Todo list for this session yet.")).toBeVisible();
-  }
-  await page.getByRole("button", { name: "Close Specs panel" }).click();
-  await expect
-    .element(page.getByRole("button", { name: "Toggle Specs panel" }))
-    .toHaveAttribute("aria-pressed", "false");
-  await page.getByRole("button", { name: "Toggle Specs panel" }).click();
-  await expect.element(page.getByRole("button", { name: "Close Specs panel" })).toBeVisible();
+  expect(page.getByRole("button", { name: "Toggle Specs panel" }).query()).toBeNull();
 });
 
 it("Cmd+W closes the selected right-panel tabs together", async () => {

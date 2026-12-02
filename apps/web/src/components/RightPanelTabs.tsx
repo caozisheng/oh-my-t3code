@@ -54,6 +54,7 @@ import {
   FileDiff,
   Files,
   Globe2,
+  ListTree,
   MessagesSquare,
   Plus,
   TerminalSquare,
@@ -178,6 +179,8 @@ export interface RightPanelTabsProps {
   onAddDevice: () => void;
   /** Absent where side chats are not offered. */
   onAddSideChat?: (() => void) | undefined;
+  onAddSpecs?: (() => void) | undefined;
+  specsAvailable?: boolean;
   browserAvailable: boolean;
   terminalAvailable: boolean;
   diffAvailable: boolean;
@@ -362,6 +365,7 @@ function RightPanelEmptyState(props: {
   onAddDevice: () => void;
   /** Absent where side chats are not offered. */
   onAddSideChat?: (() => void) | undefined;
+  onAddSpecs: () => void;
   browserAvailable: boolean;
   terminalAvailable: boolean;
   diffAvailable: boolean;
@@ -371,6 +375,7 @@ function RightPanelEmptyState(props: {
   deviceAvailable: boolean;
   sideChatAvailable: boolean;
   sideChatDisabledReason: string | null;
+  specsAvailable: boolean;
 }) {
   const gt = useGT();
   const messages = useMessages();
@@ -448,6 +453,14 @@ function RightPanelEmptyState(props: {
           },
         ]
       : []),
+    {
+      label: msg("Specs"),
+      icon: ListTree,
+      shortcut: "G",
+      available: props.specsAvailable === true && props.onAddSpecs !== undefined,
+      disabledReason: messages(SURFACE_UNAVAILABLE_HINTS.files),
+      onClick: () => props.onAddSpecs?.(),
+    },
   ] as const;
 
   type SurfaceAction = (typeof actions)[number];
@@ -620,6 +633,8 @@ function surfaceTitle(
   resolve: MessageResolver = m,
 ): string {
   switch (surface.kind) {
+    case "specs":
+      return resolve(msg("Specs"));
     case "diff":
       return resolve(msg("Diff"));
     case "files":
@@ -710,6 +725,8 @@ function SurfaceIcon({
   pullRequestStatusSeed: PullRequestTabStatusSeed | undefined;
 }) {
   switch (surface.kind) {
+    case "specs":
+      return <ListTree className="size-3 shrink-0" />;
     case "preview":
       return <PreviewFavicon capturedUrl={previewCapturedUrl} url={previewUrl} />;
     case "diff":
@@ -1349,6 +1366,14 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
           },
         ]
       : []),
+    {
+      label: msg("Specs"),
+      icon: ListTree,
+      shortcut: "G",
+      available: props.specsAvailable === true && props.onAddSpecs !== undefined,
+      disabledReason: messages(SURFACE_DISABLED_REASONS.files),
+      onClick: () => props.onAddSpecs?.(),
+    },
   ] as const;
   const canAddSurface = addSurfaceActions.some((action) => action.available);
 
@@ -1852,6 +1877,8 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
             onAddPullRequests={props.onAddPullRequests}
             onAddDevice={props.onAddDevice}
             onAddSideChat={props.onAddSideChat}
+            onAddSpecs={props.onAddSpecs ?? (() => {})}
+            specsAvailable={props.specsAvailable === true}
             browserAvailable={props.browserAvailable}
             terminalAvailable={props.terminalAvailable}
             diffAvailable={props.diffAvailable}

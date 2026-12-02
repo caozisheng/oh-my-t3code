@@ -18,7 +18,6 @@ import GitActionsControl from "../GitActionsControl";
 import ProjectScriptsControl, { type ProjectScriptActionResult } from "../ProjectScriptsControl";
 import { T, useGT } from "gt-react";
 import { useState, type ComponentProps, type ReactNode } from "react";
-import { createPortal } from "react-dom";
 import { ThreadDetailsCard } from "./ThreadDetailsCard";
 import { OpenInPicker } from "./OpenInPicker";
 import { ThreadDetailsMachineLoad } from "./ThreadDetailsMachineLoad";
@@ -60,7 +59,6 @@ interface ThreadDetailsPanelProps extends Pick<
   ComponentProps<typeof ThreadDetailsCard>,
   "anchor" | "handle"
 > {
-  standaloneHost?: HTMLElement | null;
   forceNewWorktree?: boolean;
   environmentId: EnvironmentId;
   threadId: ThreadId;
@@ -167,7 +165,6 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
       threadRef={{ environmentId: props.environmentId, threadId: props.threadId }}
       anchor={props.anchor}
       handle={props.handle}
-      standalone={props.standaloneHost != null}
       footer={
         visible.tasks ? (
           <div data-thread-todo-section>
@@ -392,5 +389,5 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
       }}
     </ThreadDetailsCard>
   );
-  return props.standaloneHost ? createPortal(detailsCard, props.standaloneHost) : detailsCard;
+  return detailsCard;
 }
