@@ -8743,8 +8743,8 @@
   "408c27891222a45e": [["organization"], " turned off product usage data."],
   "004b2b37fbbf025e": ["Managed by ", ["organization"], "."],
   "32fc030f2962f0cf": "Connect to this server to check releases.",
-  "14cba9a2080ebbc9": "This server does not support registry lookups. Update it before switching tracks.",
-  "5d381e48fec89417": "Could not check this environment's npm registry. Check the connection and registry settings.",
+  "446e45aeea8c7ecf": "Update this server before checking releases.",
+  "381aebcc1491c015": "Could not check oh-my-t3code Releases. Check the connection and try again.",
   "86fc7cdafcf9b958": "Connect to a server to check releases.",
   "b7aedb07ed89a954": "Could not tell whether this environment runs on this computer.",
   "6f0b47519a5e3916": "Port forwarding needs the desktop app.",
@@ -18468,24 +18468,6 @@
   "93a0de7f3ff8287b": "Check for Updates",
   "68898ceffcc969e0": "Update available.",
   "074d225fd9ccdd66": "Current version of the application.",
-  "57c78e9c8d07f649": [
-    ["policy"],
-    " Nightly builds are not available; switch to Stable to keep getting updates."
-  ],
-  "ca076b96fd7c5815": [["policy"], " Nightly builds are not available."],
-  "26ce9e63ab01b36f": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " machine still runs ", ["track"], "."],
-        "other": [["count"], " machines still run ", ["track"], "."]
-      }
-    ]
-  ],
-  "f6e315143348a1ff": "Switches this app and every connected machine whose database the target release supports.",
-  "22ebda96e6e5d30b": "Update track",
-  "8e331bd08e2e005e": "Switches the hosted app release channel.",
   "660d62a2c17be79f": "Theme",
   "0acdabe0cc54abe7": "Follow system",
   "a0e2f0f6d62630a3": "Theme mix",
@@ -18668,9 +18650,6 @@
   "839480a750be0623": ["How we handle your data. ", ["telemetryOff"]],
   "54519fa37a8ba2b2": "Notices for dependencies, assets, and optional tools used by T3 Code.",
   "e39a57514be028e9": "Review",
-  "7c0512387c3a42ea": "Stable",
-  "3476687eaa175b32": "Nightly",
-  "0dde92a0e2d0258a": "Latest",
   "cbf6a6bbc17e75e1": "Show a toast when another thread finishes, fails, or needs input or approval while this app has focus.",
   "83ca942c7163904f": "Combine matching repositories across environments.",
   "609da998ca13521e": "Order of projects in the sidebar project picker and command palette.",
@@ -19026,7 +19005,6 @@
   "2446344cc0192553": "generated thread titles source control content default provider",
   "d503b7b5c884e329": "generated thread titles prompt custom style naming rename regenerate",
   "4a586e2689f2d497": "about check for updates download install upgrade release",
-  "44d8a71d6a8af6ff": "release channel stable latest nightly prerelease",
   "57e546f4a6e5972e": "t3 command",
   "53950e7deed2d40e": "cli terminal shell path install command line",
   "91b2507cf21becbe": "Mobile app",
@@ -20358,10 +20336,10 @@
     ". This only saves the track."
   ],
   "8e37da8f57090188": ["No machine can switch to ", ["label"], " now. This only saves the track."],
-  "f185179de4cad4e1": [
+  "85b1ff0bfb945bc7": [
     "Could not find the latest ",
     ["label"],
-    " release in this environment's npm registry."
+    " release in oh-my-t3code Releases."
   ],
   "6809d46f90948c8f": "Checking releases…",
   "9009d3dd5fa62bb6": ["Could not switch to ", ["label"]],

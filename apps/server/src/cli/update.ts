@@ -117,6 +117,11 @@ export const resolveNewestVersion = Effect.fn("cli.update.resolve_newest")(funct
 ) {
   const httpClient = yield* HttpClient.HttpClient;
   const environment = yield* HostProcess.Environment;
+  if (channel === "nightly") {
+    return yield* new CliUpdateError({
+      reason: "Nightly updates are disabled. Use stable oh-my-t3code Releases.",
+    });
+  }
   const githubToken = resolveGithubToken(explicitGithubToken, environment);
   for (let page = 1; page <= RELEASE_INDEX_MAX_PAGES; page += 1) {
     const request = HttpClientRequest.get(cliReleaseIndexPageUrl(page)).pipe(
@@ -312,9 +317,7 @@ export const findWindowsShim = Effect.fn("cli.update.find_windows_shim")(functio
 const updateFlags = {
   ...projectLocationFlags,
   channel: Flag.Literals("channel", CLI_RELEASE_CHANNELS).pipe(
-    Flag.withDescription(
-      "Release channel to follow. Defaults to the channel this t3 was published on.",
-    ),
+    Flag.withDescription("Release channel to follow. Defaults to stable oh-my-t3code Releases."),
     Flag.optional,
   ),
   allowDowngrade: Flag.Boolean("allow-downgrade").pipe(
@@ -445,13 +448,22 @@ export const runUpdate = Effect.fn("cli.update.run")(function* (input: {
   const githubToken = resolveGithubToken(input.githubToken, environment);
 
   const currentVersion = packageJson.version;
-  const channel = input.channel ?? cliReleaseChannelOf(currentVersion);
+  const channel = input.channel ?? "stable";
   const refusal = managedUpdateRefusal(
     policy.document,
     input.requestedVersion === undefined ? channel : cliReleaseChannelOf(input.requestedVersion),
   );
   if (refusal !== undefined) {
     return yield* new CliUpdateError({ reason: refusal });
+  }
+  if (
+    channel === "nightly" ||
+    (input.requestedVersion !== undefined &&
+      cliReleaseChannelOf(input.requestedVersion) === "nightly")
+  ) {
+    return yield* new CliUpdateError({
+      reason: "Nightly updates are disabled. Use stable oh-my-t3code Releases.",
+    });
   }
   if (input.requestedVersion !== undefined && !isExactServiceVersion(input.requestedVersion)) {
     return yield* new CliUpdateError({

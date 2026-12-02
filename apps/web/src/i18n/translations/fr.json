@@ -8948,8 +8948,8 @@
   "408c27891222a45e": [["organization"], " a désactivé les données d’utilisation du produit."],
   "004b2b37fbbf025e": ["Géré par ", ["organization"], "."],
   "32fc030f2962f0cf": "Connectez-vous à ce serveur pour vérifier les versions.",
-  "14cba9a2080ebbc9": "Ce serveur ne prend pas en charge les recherches dans le registre. Mettez-le à jour avant de changer de canal.",
-  "5d381e48fec89417": "Impossible de vérifier le registre npm de cet environnement. Vérifiez la connexion et les paramètres du registre.",
+  "446e45aeea8c7ecf": "Mettez ce serveur à jour avant de rechercher des versions.",
+  "381aebcc1491c015": "Impossible de consulter oh-my-t3code Releases. Vérifiez la connexion et réessayez.",
   "86fc7cdafcf9b958": "Connectez-vous à un serveur pour vérifier les versions.",
   "b7aedb07ed89a954": "Impossible de savoir si cet environnement tourne sur cet ordinateur.",
   "6f0b47519a5e3916": "La redirection de ports nécessite l’app de bureau.",
@@ -18796,24 +18796,6 @@
   "93a0de7f3ff8287b": "Rechercher des mises à jour",
   "68898ceffcc969e0": "Mise à jour disponible.",
   "074d225fd9ccdd66": "Version actuelle de l’application.",
-  "57c78e9c8d07f649": [
-    ["policy"],
-    " Les builds Nightly ne sont pas disponibles ; passez à Stable pour continuer à recevoir les mises à jour."
-  ],
-  "ca076b96fd7c5815": [["policy"], " Les builds Nightly ne sont pas disponibles."],
-  "26ce9e63ab01b36f": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " machine exécute encore ", ["track"], "."],
-        "other": [["count"], " machines exécutent encore ", ["track"], "."]
-      }
-    ]
-  ],
-  "f6e315143348a1ff": "Bascule cette app et chaque machine connectée dont la base de données est prise en charge par la version cible.",
-  "22ebda96e6e5d30b": "Canal de mise à jour",
-  "8e331bd08e2e005e": "Change le canal de version de l’app hébergée.",
   "660d62a2c17be79f": "Thème",
   "0acdabe0cc54abe7": "Suivre le système",
   "a0e2f0f6d62630a3": "Mélange du thème",
@@ -18996,9 +18978,6 @@
   "839480a750be0623": ["Comment nous traitons vos données. ", ["telemetryOff"]],
   "54519fa37a8ba2b2": "Mentions relatives aux dépendances, ressources et outils facultatifs utilisés par T3 Code.",
   "e39a57514be028e9": "Consulter",
-  "7c0512387c3a42ea": "Stable",
-  "3476687eaa175b32": "Nightly",
-  "0dde92a0e2d0258a": "Dernière",
   "cbf6a6bbc17e75e1": "Affiche une notification quand un autre fil se termine, échoue ou attend une réponse ou une approbation pendant que l’app est active.",
   "83ca942c7163904f": "Regroupe les dépôts identiques de tous les environnements.",
   "609da998ca13521e": "Ordre des projets dans le sélecteur de la barre latérale et dans la palette de commandes.",
@@ -19354,7 +19333,6 @@
   "2446344cc0192553": "titres de fils générés gestion de versions contenu fournisseur par défaut",
   "d503b7b5c884e329": "titres de fils générés prompt style personnalisé nommage renommer régénérer",
   "4a586e2689f2d497": "à propos rechercher des mises à jour télécharger installer mettre à niveau version",
-  "44d8a71d6a8af6ff": "canal de publication stable latest nightly préversion",
   "57e546f4a6e5972e": "Commande t3",
   "53950e7deed2d40e": "cli terminal shell chemin installer ligne de commande",
   "91b2507cf21becbe": "App mobile",
@@ -20723,10 +20701,10 @@
     ["label"],
     " pour l’instant. Seul le canal est enregistré."
   ],
-  "f185179de4cad4e1": [
-    "Impossible de trouver la dernière version ",
+  "85b1ff0bfb945bc7": [
+    "La dernière version ",
     ["label"],
-    " dans le registre npm de cet environnement."
+    " est introuvable dans oh-my-t3code Releases."
   ],
   "6809d46f90948c8f": "Vérification des versions…",
   "9009d3dd5fa62bb6": ["Impossible de passer à ", ["label"]],

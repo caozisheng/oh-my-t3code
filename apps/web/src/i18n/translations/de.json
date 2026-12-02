@@ -8975,8 +8975,8 @@
   "408c27891222a45e": [["organization"], " hat Produktnutzungsdaten deaktiviert."],
   "004b2b37fbbf025e": ["Verwaltet von ", ["organization"], "."],
   "32fc030f2962f0cf": "Verbinde dich mit diesem Server, um nach Releases zu suchen.",
-  "14cba9a2080ebbc9": "Dieser Server unterstützt keine Registry-Abfragen. Aktualisiere ihn, bevor du den Kanal wechselst.",
-  "5d381e48fec89417": "Die npm-Registry dieser Umgebung konnte nicht geprüft werden. Prüfe die Verbindung und die Registry-Einstellungen.",
+  "446e45aeea8c7ecf": "Aktualisiere diesen Server, bevor du nach Versionen suchst.",
+  "381aebcc1491c015": "oh-my-t3code Releases konnten nicht geprüft werden. Prüfe die Verbindung und versuche es erneut.",
   "86fc7cdafcf9b958": "Verbinde dich mit einem Server, um nach Releases zu suchen.",
   "b7aedb07ed89a954": "Es ließ sich nicht feststellen, ob diese Umgebung auf diesem Computer läuft.",
   "6f0b47519a5e3916": "Portweiterleitung braucht die Desktop-App.",
@@ -18751,24 +18751,6 @@
   "93a0de7f3ff8287b": "Nach Updates suchen",
   "68898ceffcc969e0": "Update verfügbar.",
   "074d225fd9ccdd66": "Aktuelle Version der Anwendung.",
-  "57c78e9c8d07f649": [
-    ["policy"],
-    " Nightly-Builds sind nicht verfügbar; wechsle zu Stable, um weiterhin Updates zu erhalten."
-  ],
-  "ca076b96fd7c5815": [["policy"], " Nightly-Builds sind nicht verfügbar."],
-  "26ce9e63ab01b36f": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " Rechner verwendet noch ", ["track"], "."],
-        "other": [["count"], " Rechner verwenden noch ", ["track"], "."]
-      }
-    ]
-  ],
-  "f6e315143348a1ff": "Stellt diese App und jeden verbundenen Rechner um, dessen Datenbank die Ziel-Version unterstützt.",
-  "22ebda96e6e5d30b": "Update-Kanal",
-  "8e331bd08e2e005e": "Stellt den Release-Kanal der gehosteten App um.",
   "660d62a2c17be79f": "Design",
   "0acdabe0cc54abe7": "System folgen",
   "a0e2f0f6d62630a3": "Design-Mischung",
@@ -18951,9 +18933,6 @@
   "839480a750be0623": ["Wie wir mit deinen Daten umgehen. ", ["telemetryOff"]],
   "54519fa37a8ba2b2": "Hinweise zu Abhängigkeiten, Assets und optionalen Tools, die T3 Code verwendet.",
   "e39a57514be028e9": "Review",
-  "7c0512387c3a42ea": "Stable",
-  "3476687eaa175b32": "Nightly",
-  "0dde92a0e2d0258a": "Neueste",
   "cbf6a6bbc17e75e1": "Einen Hinweis anzeigen, wenn ein anderer Thread fertig ist, fehlschlägt oder auf Eingabe oder Genehmigung wartet, während die App aktiv ist.",
   "83ca942c7163904f": "Gleiche Repositorys aus verschiedenen Umgebungen zusammenfassen.",
   "609da998ca13521e": "Reihenfolge der Projekte in der Projektauswahl der Seitenleiste und in der Befehlspalette.",
@@ -19309,7 +19288,6 @@
   "2446344cc0192553": "generierte thread-titel versionskontrolle inhalt standard anbieter",
   "d503b7b5c884e329": "generierte thread-titel prompt benutzerdefiniert stil benennung umbenennen neu generieren",
   "4a586e2689f2d497": "info nach updates suchen herunterladen installieren upgrade version",
-  "44d8a71d6a8af6ff": "release-kanal stabil latest nightly vorabversion",
   "57e546f4a6e5972e": "t3-Befehl",
   "53950e7deed2d40e": "cli terminal shell pfad installieren kommandozeile",
   "91b2507cf21becbe": "Mobile App",
@@ -20683,10 +20661,10 @@
     ["label"],
     " wechseln. Es wird nur der Kanal gespeichert."
   ],
-  "f185179de4cad4e1": [
-    "Die neueste Version von ",
+  "85b1ff0bfb945bc7": [
+    "Die neueste ",
     ["label"],
-    " wurde in der npm-Registry dieser Umgebung nicht gefunden."
+    "-Version wurde in oh-my-t3code Releases nicht gefunden."
   ],
   "6809d46f90948c8f": "Versionen werden geprüft…",
   "9009d3dd5fa62bb6": ["Wechsel zu ", ["label"], " nicht möglich"],

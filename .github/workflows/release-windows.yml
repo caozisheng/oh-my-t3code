@@ -2,6 +2,15 @@ name: Windows desktop release
 
 on:
   workflow_dispatch:
+    inputs:
+      version:
+        description: Stable version (blank increments the latest published version)
+        required: false
+        type: string
+
+concurrency:
+  group: windows-stable-release
+  cancel-in-progress: false
 
 permissions:
   contents: write
@@ -28,11 +37,27 @@ jobs:
 
       - name: Resolve build identity
         id: build
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REQUESTED_VERSION: ${{ inputs.version }}
         run: |
           $commit = (git rev-parse HEAD).Trim()
           if ($LASTEXITCODE -ne 0) { throw 'Could not resolve the main commit' }
           $version = (Get-Content apps/desktop/package.json -Raw | ConvertFrom-Json).version
+          $releases = gh release list --repo $env:GITHUB_REPOSITORY --limit 100 --json tagName,isDraft,isPrerelease | ConvertFrom-Json
+          if ($LASTEXITCODE -ne 0) { throw 'Could not check published releases' }
+          $published = $releases | Where-Object { -not $_.isDraft -and -not $_.isPrerelease } | ForEach-Object {
+            if ($_.tagName -match '^(?:v|oh-my-t3code-)(\d+\.\d+\.\d+)(?:-|$)') { [version]$Matches[1] }
+          } | Sort-Object -Descending | Select-Object -First 1
+          if ($env:REQUESTED_VERSION) {
+            $version = $env:REQUESTED_VERSION.Trim()
+          } elseif ($published -and $published -ge [version]$version) {
+            $version = "$($published.Major).$($published.Minor).$($published.Build + 1)"
+          }
+          if ($version -notmatch '^\d+\.\d+\.\d+$') { throw 'Only stable versions can be released' }
+          if ($published -and [version]$version -le $published) { throw 'Release version must be newer than the latest published version' }
           $name = "oh-my-t3code-$version-$($commit.Substring(0, 8))"
+          "tag=v$version" >> $env:GITHUB_OUTPUT
           "version=$version" >> $env:GITHUB_OUTPUT
           "commit=$commit" >> $env:GITHUB_OUTPUT
           "name=$name" >> $env:GITHUB_OUTPUT
@@ -65,19 +90,27 @@ jobs:
           BUILD_VERSION: ${{ steps.build.outputs.version }}
           BUILD_COMMIT: ${{ steps.build.outputs.commit }}
           INSTALLER_NAME: ${{ steps.build.outputs.name }}
+          RELEASE_TAG: ${{ steps.build.outputs.tag }}
         run: |
-          $tag = $env:INSTALLER_NAME
+          $tag = $env:RELEASE_TAG
           $title = "oh-my-t3code $env:BUILD_VERSION ($($env:BUILD_COMMIT.Substring(0, 8)))"
-
-          gh release view $tag --repo $env:GITHUB_REPOSITORY *> $null
-          if ($LASTEXITCODE -ne 0) {
-            gh release create $tag --repo $env:GITHUB_REPOSITORY --target $env:BUILD_COMMIT --title $title --notes 'Unsigned Windows x64 installer.'
-            if ($LASTEXITCODE -ne 0) { throw "Could not create GitHub Release $tag" }
-          }
-
-          $installer = "release/windows/$tag.exe"
-          gh release upload $tag $installer --repo $env:GITHUB_REPOSITORY --clobber
-          if ($LASTEXITCODE -ne 0) { throw "Could not upload $installer to GitHub Release $tag" }
+          $installer = "release/windows/$env:INSTALLER_NAME.exe"
+          $feed = 'release/windows/latest.yml'
+          if (-not (Test-Path $feed)) { throw 'The Windows updater manifest was not generated' }
+          $migration = Get-ChildItem apps/server/src/persistence/Migrations -Filter '*.ts' | ForEach-Object {
+            if ($_.Name -match '^(\d+)_') { [int]$Matches[1] }
+          } | Measure-Object -Maximum
+          if ($null -eq $migration.Maximum) { throw 'Could not resolve the database migration version' }
+          @{ version = $env:BUILD_VERSION; databaseMigration = [int]$migration.Maximum } |
+            ConvertTo-Json | Set-Content release/windows/release.json -Encoding utf8NoBOM
+          $assets = @($installer, $feed, 'release/windows/release.json')
+          $assets += @(Get-ChildItem release/windows -Filter '*.blockmap' | ForEach-Object { $_.FullName })
+          gh release create $tag --repo $env:GITHUB_REPOSITORY --target $env:BUILD_COMMIT --title $title --notes 'Unsigned Windows x64 installer.' --draft
+          if ($LASTEXITCODE -ne 0) { throw "Could not create draft GitHub Release $tag" }
+          gh release upload $tag @assets --repo $env:GITHUB_REPOSITORY
+          if ($LASTEXITCODE -ne 0) { throw "Could not upload update assets to GitHub Release $tag" }
+          gh release edit $tag --repo $env:GITHUB_REPOSITORY --draft=false --prerelease=false --latest
+          if ($LASTEXITCODE -ne 0) { throw "Could not publish GitHub Release $tag" }
 
           $releaseUrl = gh release view $tag --repo $env:GITHUB_REPOSITORY --json url --jq .url
           if ($LASTEXITCODE -ne 0) { throw "Could not resolve GitHub Release URL for $tag" }
