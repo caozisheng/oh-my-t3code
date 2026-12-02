@@ -972,6 +972,33 @@ it("a shortcut conditioned on rightPanelOpen sees the thread's open right panel"
   await expect.element(toggle).toHaveAttribute("aria-pressed", "true");
 });
 
+it("stacks Todo and Specs below thread details in the details sidebar", async () => {
+  await page.viewport(1280, 800);
+  const thread = threadWithHistory("thread-stacked-details", 1);
+  using _environment = installFakeEnvironment([thread]);
+  __setClientSettingsForTests({
+    ...DEFAULT_CLIENT_SETTINGS,
+    onboardingCompletedAt: "2026-01-01T00:00:00.000Z",
+  });
+  const threadRef = scopeThreadRef(ENVIRONMENT_ID, thread.id);
+  useRightPanelStore.getState().setThreadPanelOpen(threadRef, "inline", true);
+  useRightPanelStore.getState().toggleAuxiliaryPanel(threadRef, "todo");
+  useRightPanelStore.getState().toggleAuxiliaryPanel(threadRef, "specs");
+  const router = getRouter(
+    createMemoryHistory({ initialEntries: [`/${ENVIRONMENT_ID}/${thread.id}`] }),
+  );
+  await router.load();
+  await using _app = await render(<AppRoot router={router} />, { router: false });
+
+  const details = document.querySelector<HTMLElement>('[data-thread-details-panel="standalone"]')!;
+  const todo = document.querySelector<HTMLElement>("[data-thread-todo-panel]")!;
+  const specs = document.querySelector<HTMLElement>('[aria-label="Specs"]')!;
+  const host = document.querySelector<HTMLElement>("[data-thread-details-panel-host]")!;
+  expect(details.getBoundingClientRect().top).toBeLessThan(todo.getBoundingClientRect().top);
+  expect(todo.getBoundingClientRect().top).toBeLessThan(specs.getBoundingClientRect().top);
+  expect(todo.getBoundingClientRect().height).toBeLessThanOrEqual(host.clientHeight / 3 + 1);
+});
+
 it("Cmd+W closes the selected right-panel tabs together", async () => {
   await page.viewport(1280, 800);
   const thread = threadWithHistory("thread-close-selected-tabs", 1);

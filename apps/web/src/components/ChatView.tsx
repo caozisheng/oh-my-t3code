@@ -4309,7 +4309,35 @@ export default function ChatView(props: ChatViewProps) {
         )}
       </div>
 
-      <div ref={setThreadDetailsPanelHost} className="contents" data-thread-details-panel-host />
+      <div
+        className={cn(
+          (todoPanelOpen || specsPanelOpen) && activeThreadRef && !embedded
+            ? "mt-[var(--workspace-topbar-height)] flex h-[calc(100%-var(--workspace-topbar-height))] w-[280px] min-h-0 shrink-0 flex-col border-l bg-background"
+            : "contents",
+        )}
+        data-thread-details-panel-host
+      >
+        <div
+          ref={setThreadDetailsPanelHost}
+          className={todoPanelOpen || specsPanelOpen ? "flex min-h-0 min-w-0 flex-1" : "contents"}
+        />
+        {activeThreadRef && !embedded && todoPanelOpen ? (
+          <ThreadTodoPanel
+            plan={findLatestTaskList(serverProjection)}
+            onClose={toggleTodoPanelStable}
+          />
+        ) : null}
+        {activeThreadRef && !embedded && specsPanelOpen && activeProject && activeWorkspaceRoot ? (
+          <div className="flex min-h-0 min-w-0 flex-1">
+            <SpecsPanel
+              environmentId={activeThreadRef.environmentId}
+              cwd={activeWorkspaceRoot}
+              onOpenFile={openFileSurfaceStable}
+              onClose={toggleSpecsPanelStable}
+            />
+          </div>
+        ) : null}
+      </div>
 
       {rightPanelPresent && activeThreadRef && !embedded ? (
         <ChatRightPanel
@@ -4379,23 +4407,6 @@ export default function ChatView(props: ChatViewProps) {
         >
           {rightPanelContent}
         </ChatRightPanel>
-      ) : null}
-
-      {!embedded && todoPanelOpen && activeThreadRef ? (
-        <ThreadTodoPanel
-          plan={findLatestTaskList(serverProjection)}
-          onClose={toggleTodoPanelStable}
-        />
-      ) : null}
-      {!embedded && specsPanelOpen && activeProject && activeWorkspaceRoot && activeThreadRef ? (
-        <aside className="flex h-full w-[240px] min-w-0 min-h-0 shrink-0 border-l bg-background">
-          <SpecsPanel
-            environmentId={activeThreadRef.environmentId}
-            cwd={activeWorkspaceRoot}
-            onOpenFile={openFileSurfaceStable}
-            onClose={toggleSpecsPanelStable}
-          />
-        </aside>
       ) : null}
 
       <RevertConfirmHost

@@ -15,7 +15,7 @@ export function ThreadTodoPanel({
   const gt = useGT();
   return (
     <aside
-      className="flex h-full w-[240px] min-h-0 shrink-0 flex-col border-l bg-background"
+      className="flex h-1/3 max-h-[33.333%] min-h-0 w-full shrink-0 flex-col border-t bg-background"
       data-thread-todo-panel
     >
       <header className="flex h-10 shrink-0 items-center gap-2 border-b px-3 text-sm font-medium">
