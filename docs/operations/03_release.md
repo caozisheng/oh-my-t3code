@@ -41,6 +41,10 @@ Labeling a same-repo PR `relay:preview` deploys stage `pr-<number>` (cleaned up 
 
 ## Windows payload topology and update validation
 
+This fork's `.github/workflows/release-windows.yml` publishes stable releases to `caozisheng/oh-my-t3code`; nightly updates and the update-channel selector are disabled. Dispatch it on `main` with an optional stable version. Leaving the version blank advances past the latest published version so an installer built from newer code can actually be offered as an update.
+
+The workflow publishes the updater feed and compatibility metadata with the installer before marking the release latest. Publishing the installer alone does not make it available to the updater. Release version and database compatibility checks use GitHub Releases rather than the upstream npm package.
+
 Windows packages the bundled server and its unpacked native modules in `resources/server.asar` (+ `server.asar.unpacked`) and embeds the matching-architecture Linux CLI archive as `resources/wsl-runtime.tar.gz` + SHA-256 sidecar (passed via `--wsl-runtime`). Avoid whole-package smart unpacking (keeps unpacked file counts and NSIS differential blockmaps bounded). `scripts/build-desktop-artifact.ts` enforces all structural, native-load, and WSL archive checks at build time.
 
 ## One-time credentials setup

@@ -26,10 +26,17 @@ export function managedUpdateRefusal(
   targetChannel?: CliReleaseChannel,
 ): string | undefined {
   const updates = document?.limits?.updates;
-  if (document === undefined || updates === undefined) return undefined;
-  if (updates.mode === "off") return managedUpdatesMessage(document.organization);
-  if (updates.allowNightly === false && targetChannel !== undefined && targetChannel !== "stable") {
-    return managedNightlyDeniedMessage(document.organization);
+  if (document !== undefined && updates !== undefined) {
+    if (updates.mode === "off") return managedUpdatesMessage(document.organization);
+    if (
+      updates.allowNightly === false &&
+      targetChannel !== undefined &&
+      targetChannel !== "stable"
+    ) {
+      return managedNightlyDeniedMessage(document.organization);
+    }
   }
+  if (targetChannel === "nightly")
+    return "Nightly updates are disabled. Use stable oh-my-t3code Releases.";
   return undefined;
 }

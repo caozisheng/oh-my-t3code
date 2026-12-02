@@ -52,6 +52,20 @@ const unrelatedLsof = ProcessRunner.ProcessRunner.of({
 
 afterEach(() => vi.restoreAllMocks());
 
+it.effect("rejects nightly lookups before contacting any update source", () =>
+  Effect.gen(function* () {
+    const error = yield* resolveNewestVersion("nightly").pipe(
+      Effect.provideService(HostProcess.Environment, {}),
+      Effect.provideService(
+        HttpClient.HttpClient,
+        HttpClient.make(() => Effect.die("unexpected request")),
+      ),
+      Effect.flip,
+    );
+    assert.include(error.message, "Nightly updates are disabled");
+  }),
+);
+
 it.effect("authenticates each release page until the requested channel is found", () =>
   Effect.gen(function* () {
     const pages: string[] = [];
