@@ -2135,7 +2135,7 @@ export default function ChatView(props: ChatViewProps) {
   );
   // Selects only the mode, so canvas resizes rerender the chat view only when the
   // card switches presentation.
-  const threadPanelPresentation = useStore(
+  const canvasThreadPanelPresentation = useStore(
     chatCanvasStore,
     (state) =>
       resolveChatCanvasModel({
@@ -2146,17 +2146,18 @@ export default function ChatView(props: ChatViewProps) {
         detailsCardInlineOpen: threadPanelInlineOpen,
       }).detailsCardMode,
   );
+  const specsPanelOpen = useRightPanelStore(
+    (state) =>
+      selectThreadPanelVisibility(state.threadPanelVisibilityByThreadKey, activeThreadRef)
+        .specsOpen,
+  );
+  const threadPanelPresentation = specsPanelOpen ? "inline" : canvasThreadPanelPresentation;
   const threadPanelOpen = useRightPanelStore((state) =>
     selectThreadPanelOpen(
       state.threadPanelVisibilityByThreadKey,
       activeThreadRef,
       threadPanelPresentation,
     ),
-  );
-  const specsPanelOpen = useRightPanelStore(
-    (state) =>
-      selectThreadPanelVisibility(state.threadPanelVisibilityByThreadKey, activeThreadRef)
-        .specsOpen,
   );
   const supportsThreadPullRequests = serverConfig !== null;
   const visiblePullRequests = visibleThreadPullRequests(
@@ -4301,14 +4302,20 @@ export default function ChatView(props: ChatViewProps) {
       <div
         className={cn(
           specsPanelOpen && activeThreadRef && !embedded
-            ? "mt-[var(--workspace-topbar-height)] flex h-[calc(100%-var(--workspace-topbar-height))] w-[280px] min-h-0 shrink-0 flex-col border-l bg-background"
+            ? "mt-[var(--workspace-topbar-height)] flex h-[calc(100%-var(--workspace-topbar-height))] w-[280px] min-h-0 shrink-0 flex-col gap-2 p-2 max-sm:absolute max-sm:inset-y-0 max-sm:right-0 max-sm:z-30"
             : "contents",
         )}
         data-thread-details-panel-host
       >
         <div
           ref={setThreadDetailsPanelHost}
-          className={specsPanelOpen ? "flex min-h-0 min-w-0 flex-1" : "contents"}
+          className={
+            specsPanelOpen
+              ? threadPanelOpen
+                ? "flex min-h-0 min-w-0 flex-1"
+                : "hidden"
+              : "contents"
+          }
         />
         {activeThreadRef && !embedded && specsPanelOpen && activeProject && activeWorkspaceRoot ? (
           <div className="flex min-h-0 min-w-0 flex-1">

@@ -54,7 +54,7 @@ import {
   THREAD_DETAILS_PANEL_LABEL_CLASS,
 } from "./threadDetailsPanelStyles";
 import { Menu, MenuPopup } from "../ui/menu";
-import { ListChecks } from "lucide-react";
+import { ThreadDetailsSection } from "./ThreadDetailsSection";
 
 interface ThreadDetailsPanelProps extends Pick<
   ComponentProps<typeof ThreadDetailsCard>,
@@ -168,6 +168,25 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
       anchor={props.anchor}
       handle={props.handle}
       standalone={props.standaloneHost != null}
+      footer={
+        visible.tasks ? (
+          <div data-thread-todo-section>
+            {props.taskList ? (
+              <ThreadDetailsTasks plan={props.taskList} compact={false} title={gt("Todo")} />
+            ) : (
+              <ThreadDetailsSection
+                headingId="thread-details-todo-heading"
+                title={gt("Todo")}
+                separated={false}
+              >
+                <p className="px-2.5 text-xs text-muted-foreground">
+                  {gt("No Todo list for this session yet.")}
+                </p>
+              </ThreadDetailsSection>
+            )}
+          </div>
+        ) : null
+      }
       contentKey={`${order.join()}:${THREAD_DETAILS_ITEMS.filter((item) => visible[item.id])
         .map((item) => item.id)
         .join()}`}
@@ -312,10 +331,7 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
                 showSideChats={visible.sideChats}
               />
             ) : null,
-          tasks:
-            !props.standaloneHost && visible.tasks && props.taskList ? (
-              <ThreadDetailsTasks plan={props.taskList} compact={density !== "full"} />
-            ) : null,
+          tasks: null,
           usage: visible.usage ? (
             <ThreadDetailsUsage {...props.usage} environmentId={props.environmentId} />
           ) : null,
@@ -376,30 +392,5 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
       }}
     </ThreadDetailsCard>
   );
-  if (!props.standaloneHost) return detailsCard;
-  return createPortal(
-    <div className="flex h-full min-h-0 min-w-0 flex-1 flex-col">
-      {detailsCard}
-      <section
-        className="flex h-1/3 max-h-[33.333%] min-h-0 w-full shrink-0 flex-col bg-background"
-        data-thread-todo-section
-        aria-label={gt("Todo")}
-      >
-        <header className="flex h-10 shrink-0 items-center gap-2 border-t border-b px-3 text-sm font-medium">
-          <ListChecks className="size-4 shrink-0 text-muted-foreground" aria-hidden />
-          <span className="min-w-0 flex-1 truncate">{gt("Todo")}</span>
-        </header>
-        {props.taskList ? (
-          <div className="min-h-0 flex-1 overflow-y-auto p-2">
-            <ThreadDetailsTasks plan={props.taskList} compact={false} />
-          </div>
-        ) : (
-          <p className="p-4 text-sm text-muted-foreground">
-            {gt("No Todo list for this session yet.")}
-          </p>
-        )}
-      </section>
-    </div>,
-    props.standaloneHost,
-  );
+  return props.standaloneHost ? createPortal(detailsCard, props.standaloneHost) : detailsCard;
 }
