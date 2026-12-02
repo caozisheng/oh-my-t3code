@@ -347,7 +347,6 @@ import {
 } from "./chat/PanelLayoutControls";
 import type { ExpandedImagePreview } from "./chat/ExpandedImagePreview";
 import { ThreadDetailsPanel } from "./chat/ThreadDetailsPanel";
-import { ThreadTodoPanel } from "./chat/ThreadTodoPanel";
 import { SpecsPanel } from "./chat/SpecsPanel";
 import { NoActiveThreadState } from "./NoActiveThreadState";
 import {
@@ -2154,10 +2153,6 @@ export default function ChatView(props: ChatViewProps) {
       threadPanelPresentation,
     ),
   );
-  const todoPanelOpen = useRightPanelStore(
-    (state) =>
-      selectThreadPanelVisibility(state.threadPanelVisibilityByThreadKey, activeThreadRef).todoOpen,
-  );
   const specsPanelOpen = useRightPanelStore(
     (state) =>
       selectThreadPanelVisibility(state.threadPanelVisibilityByThreadKey, activeThreadRef)
@@ -2595,7 +2590,6 @@ export default function ChatView(props: ChatViewProps) {
     toggleRightPanelMaximizedStable,
     toggleRightPanelStable,
     toggleThreadPanelStable,
-    toggleTodoPanelStable,
     toggleSpecsPanelStable,
     shortcuts: rightPanelShortcuts,
   } = useRightPanelActions({
@@ -3568,11 +3562,8 @@ export default function ChatView(props: ChatViewProps) {
     onToggleTerminal: toggleTerminalVisibilityStable,
     onToggleThreadPanel: toggleThreadPanelStable,
     onToggleRightPanel: toggleRightPanelStable,
-    todoPanelAvailable: activeThreadRef !== null,
-    todoPanelOpen,
     specsPanelAvailable: activeProject !== null,
     specsPanelOpen,
-    onToggleTodoPanel: toggleTodoPanelStable,
     onToggleSpecsPanel: toggleSpecsPanelStable,
   } satisfies PanelLayoutControlsProps;
   const rightPanelMaximizeShortcutLabel = shortcutLabelForCommand(
@@ -4207,9 +4198,7 @@ export default function ChatView(props: ChatViewProps) {
                   anchor={threadPanelPopoverAnchorRef}
                   handle={threadPanelPopoverHandle}
                   standaloneHost={
-                    (todoPanelOpen || specsPanelOpen) && threadDetailsPanelHost
-                      ? threadDetailsPanelHost
-                      : null
+                    specsPanelOpen && threadDetailsPanelHost ? threadDetailsPanelHost : null
                   }
                   forceNewWorktree={multipleModelSelections !== null}
                   environmentId={activeThread.environmentId}
@@ -4311,7 +4300,7 @@ export default function ChatView(props: ChatViewProps) {
 
       <div
         className={cn(
-          (todoPanelOpen || specsPanelOpen) && activeThreadRef && !embedded
+          specsPanelOpen && activeThreadRef && !embedded
             ? "mt-[var(--workspace-topbar-height)] flex h-[calc(100%-var(--workspace-topbar-height))] w-[280px] min-h-0 shrink-0 flex-col border-l bg-background"
             : "contents",
         )}
@@ -4319,14 +4308,8 @@ export default function ChatView(props: ChatViewProps) {
       >
         <div
           ref={setThreadDetailsPanelHost}
-          className={todoPanelOpen || specsPanelOpen ? "flex min-h-0 min-w-0 flex-1" : "contents"}
+          className={specsPanelOpen ? "flex min-h-0 min-w-0 flex-1" : "contents"}
         />
-        {activeThreadRef && !embedded && todoPanelOpen ? (
-          <ThreadTodoPanel
-            plan={findLatestTaskList(serverProjection)}
-            onClose={toggleTodoPanelStable}
-          />
-        ) : null}
         {activeThreadRef && !embedded && specsPanelOpen && activeProject && activeWorkspaceRoot ? (
           <div className="flex min-h-0 min-w-0 flex-1">
             <SpecsPanel

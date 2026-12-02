@@ -828,7 +828,6 @@ describe("rightPanelStore", () => {
         "env-1:thread-A": {
           inlineOpen: false,
           popoverOpen: false,
-          todoOpen: false,
           specsOpen: false,
         },
       },
@@ -844,7 +843,7 @@ describe("rightPanelStore", () => {
         useRightPanelStore.getState().threadPanelVisibilityByThreadKey,
         refA,
       ),
-    ).toEqual({ inlineOpen: true, popoverOpen: false, todoOpen: false, specsOpen: false });
+    ).toEqual({ inlineOpen: true, popoverOpen: false, specsOpen: false });
   });
 
   it("keeps an open popover visible by promoting it to inline when the real panel closes", () => {
@@ -859,27 +858,26 @@ describe("rightPanelStore", () => {
         useRightPanelStore.getState().threadPanelVisibilityByThreadKey,
         refA,
       ),
-    ).toEqual({ inlineOpen: true, popoverOpen: true, todoOpen: false, specsOpen: false });
+    ).toEqual({ inlineOpen: true, popoverOpen: true, specsOpen: false });
   });
 
-  it("toggles Todo and Specs visibility independently per session", () => {
+  it("toggles Specs visibility independently per session", () => {
     const store = useRightPanelStore.getState();
-    store.toggleAuxiliaryPanel(refA, "todo");
-    store.toggleAuxiliaryPanel(refA, "specs");
+    store.toggleSpecsPanel(refA);
     expect(
       selectThreadPanelVisibility(
         useRightPanelStore.getState().threadPanelVisibilityByThreadKey,
         refA,
       ),
-    ).toEqual({ inlineOpen: true, popoverOpen: false, todoOpen: true, specsOpen: true });
+    ).toEqual({ inlineOpen: true, popoverOpen: false, specsOpen: true });
 
-    store.toggleAuxiliaryPanel(refA, "todo");
+    store.toggleSpecsPanel(refA);
     expect(
       selectThreadPanelVisibility(
         useRightPanelStore.getState().threadPanelVisibilityByThreadKey,
         refA,
       ),
-    ).toEqual({ inlineOpen: true, popoverOpen: false, todoOpen: false, specsOpen: true });
+    ).toEqual({ inlineOpen: true, popoverOpen: false, specsOpen: false });
   });
 
   it("opens workspace-root links as the singleton files explorer", () => {

@@ -168,7 +168,7 @@ export function ThreadDetailsCard({
         <aside
           {...detailsArea}
           data-workspace-focus-key={`details:${threadRef.environmentId}:${threadRef.threadId}`}
-          className="flex h-full min-h-0 w-full min-w-0 flex-1 flex-col border-b bg-background"
+          className="flex h-full min-h-0 w-full min-w-0 flex-1 flex-col bg-background"
           data-density={density}
           data-thread-details-panel="standalone"
         >

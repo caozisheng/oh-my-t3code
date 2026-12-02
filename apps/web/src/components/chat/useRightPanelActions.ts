@@ -156,12 +156,11 @@ export function useRightPanelActions(input: RightPanelActionsInput) {
     useRightPanelStore.getState().open(activeThreadRef, "files");
   };
   const addFilesSurfaceStable = useStableCallback(addFilesSurface);
-  const toggleAuxiliaryPanel = (panel: "todo" | "specs") => {
+  const toggleSpecsPanel = () => {
     if (!activeThreadRef) return;
-    useRightPanelStore.getState().toggleAuxiliaryPanel(activeThreadRef, panel);
+    useRightPanelStore.getState().toggleSpecsPanel(activeThreadRef);
   };
-  const toggleTodoPanelStable = useStableCallback(() => toggleAuxiliaryPanel("todo"));
-  const toggleSpecsPanelStable = useStableCallback(() => toggleAuxiliaryPanel("specs"));
+  const toggleSpecsPanelStable = useStableCallback(toggleSpecsPanel);
   const addPullRequestsSurface = () => {
     if (!activeThreadRef || !pullRequestsSurfaceAvailable) return;
     useRightPanelStore.getState().open(activeThreadRef, "pull-requests");
@@ -352,7 +351,6 @@ export function useRightPanelActions(input: RightPanelActionsInput) {
     addDeviceSurfaceStable,
     addDiffSurfaceStable,
     addFilesSurfaceStable,
-    toggleTodoPanelStable,
     toggleSpecsPanelStable,
     addPullRequestSurfaceStable,
     addPullRequestsSurfaceStable,

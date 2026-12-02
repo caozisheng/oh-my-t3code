@@ -982,8 +982,7 @@ it("stacks Todo and Specs below thread details in the details sidebar", async ()
   });
   const threadRef = scopeThreadRef(ENVIRONMENT_ID, thread.id);
   useRightPanelStore.getState().setThreadPanelOpen(threadRef, "inline", true);
-  useRightPanelStore.getState().toggleAuxiliaryPanel(threadRef, "todo");
-  useRightPanelStore.getState().toggleAuxiliaryPanel(threadRef, "specs");
+  useRightPanelStore.getState().toggleSpecsPanel(threadRef);
   const router = getRouter(
     createMemoryHistory({ initialEntries: [`/${ENVIRONMENT_ID}/${thread.id}`] }),
   );
@@ -991,7 +990,7 @@ it("stacks Todo and Specs below thread details in the details sidebar", async ()
   await using _app = await render(<AppRoot router={router} />, { router: false });
 
   const details = document.querySelector<HTMLElement>('[data-thread-details-panel="standalone"]')!;
-  const todo = document.querySelector<HTMLElement>("[data-thread-todo-panel]")!;
+  const todo = document.querySelector<HTMLElement>("[data-thread-todo-section]")!;
   const specs = document.querySelector<HTMLElement>('[aria-label="Specs"]')!;
   const host = document.querySelector<HTMLElement>("[data-thread-details-panel-host]")!;
   expect(details.getBoundingClientRect().top).toBeLessThan(todo.getBoundingClientRect().top);
