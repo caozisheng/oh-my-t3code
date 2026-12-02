@@ -6174,7 +6174,32 @@ function claudeTodoSteps(input: unknown): ReadonlyArray<OrchestrationV2PlanStep>
   });
 }
 
-type ClaudeTaskList = ReadonlyMap<string, Omit<OrchestrationV2PlanStep, "id">>;
+type ClaudeTask = {
+  readonly text: string;
+  readonly status: OrchestrationV2PlanStep["status"];
+  readonly parentTaskId?: string;
+  readonly result?: string;
+};
+type ClaudeTaskList = ReadonlyMap<string, ClaudeTask>;
+
+function claudeTaskMetadata(
+  value: unknown,
+  previous?: ClaudeTask,
+): Pick<ClaudeTask, "parentTaskId" | "result"> {
+  const metadata = claudeTaskField(value, "metadata");
+  const parentTaskId =
+    claudeTaskField(metadata, "parentTaskId") === null
+      ? undefined
+      : (claudeTaskString(metadata, "parentTaskId") ?? previous?.parentTaskId);
+  const taskResult =
+    claudeTaskField(metadata, "result") === null
+      ? undefined
+      : (claudeTaskString(metadata, "result") ?? previous?.result)?.slice(0, 2_000);
+  return {
+    ...(parentTaskId === undefined ? {} : { parentTaskId }),
+    ...(taskResult === undefined ? {} : { result: taskResult }),
+  };
+}
 
 function claudeTaskField(value: unknown, key: string): unknown {
   return typeof value === "object" && value !== null ? Reflect.get(value, key) : undefined;
@@ -6221,16 +6246,27 @@ function applyClaudeTaskTool(
   if (toolName === "TaskList") {
     const listed = claudeTaskField(result, "tasks");
     if (!Array.isArray(listed)) return undefined;
-    const next = new Map<string, Omit<OrchestrationV2PlanStep, "id">>();
+    const next = new Map<string, ClaudeTask>();
     for (const task of listed) {
       const id = claudeTaskString(task, "id");
       const text = claudeTaskString(task, "subject");
       const status = claudeTaskStatus(claudeTaskField(task, "status"));
       if (id !== undefined && text !== undefined && status !== undefined) {
-        next.set(id, { text, status });
+        next.set(id, { text, status, ...claudeTaskMetadata(task, tasks.get(id)) });
       }
     }
-    return next.size === 0 && tasks.size === 0 ? undefined : next;
+    const unchanged =
+      next.size === tasks.size &&
+      [...next].every(([id, task]) => {
+        const prior = tasks.get(id);
+        return (
+          prior?.text === task.text &&
+          prior.status === task.status &&
+          prior.parentTaskId === task.parentTaskId &&
+          prior.result === task.result
+        );
+      });
+    return unchanged ? undefined : next;
   }
   if (toolName === "TaskCreate") {
     const created = claudeTaskField(result, "task");
@@ -6241,7 +6277,13 @@ function applyClaudeTaskTool(
       fromText?.subject ??
       claudeTaskString(input, "subject");
     if (id === undefined || text === undefined) return undefined;
-    return new Map(tasks).set(id, { text, status: "pending" });
+    return new Map(tasks).set(id, {
+      text,
+      status: "pending",
+      ...claudeTaskMetadata({
+        metadata: claudeTaskField(created, "metadata") ?? claudeTaskField(input, "metadata"),
+      }),
+    });
   }
   if (
     toolName !== "TaskUpdate" ||
@@ -6261,8 +6303,21 @@ function applyClaudeTaskTool(
   }
   const text = claudeTaskString(input, "subject") ?? task.text;
   const status = claudeTaskStatus(nativeStatus) ?? task.status;
-  if (text === task.text && status === task.status) return undefined;
-  return new Map(tasks).set(id, { text, status });
+  const { parentTaskId, result: taskResult } = claudeTaskMetadata(input, task);
+  if (
+    text === task.text &&
+    status === task.status &&
+    parentTaskId === task.parentTaskId &&
+    taskResult === task.result
+  ) {
+    return undefined;
+  }
+  return new Map(tasks).set(id, {
+    text,
+    status,
+    ...(parentTaskId === undefined ? {} : { parentTaskId }),
+    ...(taskResult === undefined ? {} : { result: taskResult }),
+  });
 }
 
 // Subagent results carry no structured `tool_use_result`, only the text
@@ -6301,7 +6356,7 @@ const readClaudeTaskList = Effect.fnUntraced(
       : yield* resolveClaudeHomePath({ homePath: "" });
     const listId = input.environment.CLAUDE_CODE_TASK_LIST_ID?.trim() || input.nativeThreadId;
     const directory = path.join(configDir, "tasks", listId.replace(/[^a-zA-Z0-9_-]/g, "-"));
-    const tasks = new Map<string, Omit<OrchestrationV2PlanStep, "id">>();
+    const tasks = new Map<string, ClaudeTask>();
     const names = (yield* fileSystem.readDirectory(directory))
       .filter((name) => /^\d+\.json$/.test(name))
       .toSorted((left, right) => Number.parseInt(left, 10) - Number.parseInt(right, 10));
@@ -6314,6 +6369,7 @@ const readClaudeTaskList = Effect.fnUntraced(
       tasks.set(task.id, {
         text: task.subject,
         status: task.status === "in_progress" ? "running" : task.status,
+        ...claudeTaskMetadata(task),
       });
     }
     return tasks;
@@ -6322,7 +6378,38 @@ const readClaudeTaskList = Effect.fnUntraced(
 );
 
 function claudeTaskSteps(tasks: ClaudeTaskList): ReadonlyArray<OrchestrationV2PlanStep> {
-  return [...tasks].map(([id, task]) => ({ id: `task-${id}`, ...task }));
+  const childrenByParent = new Map<string, Array<readonly [string, ClaudeTask]>>();
+  const nestedIds = new Set<string>();
+  for (const entry of tasks) {
+    const [id, task] = entry;
+    const parentId = task.parentTaskId;
+    if (parentId === undefined) continue;
+    const parent = tasks.get(parentId);
+    if (parent === undefined || parent.parentTaskId !== undefined) continue;
+    const children = childrenByParent.get(parentId) ?? [];
+    if (children.length >= 100) continue;
+    children.push(entry);
+    nestedIds.add(id);
+    childrenByParent.set(parentId, children);
+  }
+
+  return [...tasks]
+    .filter(([id]) => !nestedIds.has(id))
+    .map(([id, task]) => {
+      const substeps = childrenByParent.get(id)?.map(([childId, child]) => ({
+        id: `task-${childId}`,
+        text: child.text,
+        status: child.status,
+        ...(child.result === undefined ? {} : { result: child.result }),
+      }));
+      return {
+        id: `task-${id}`,
+        text: task.text,
+        status: task.status,
+        ...(task.result === undefined ? {} : { result: task.result }),
+        ...(substeps === undefined || substeps.length === 0 ? {} : { substeps }),
+      };
+    });
 }
 
 function claudeProposedPlan(input: unknown): string | null {
@@ -9322,7 +9409,11 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
           };
           const ordinal = yield* resolveItemOrdinal(input.context, projectionNativeItemId);
           const steps = [...(input.steps ?? [])];
-          const todoStatus = steps.every((step) => step.status === "completed")
+          const todoStatus = steps.every(
+            (step) =>
+              step.status === "completed" &&
+              (step.substeps?.every((child) => child.status === "completed") ?? true),
+          )
             ? "completed"
             : "active";
           const plan: OrchestrationV2PlanArtifact =
@@ -13030,24 +13121,18 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
               const taskLists = yield* Ref.get(taskListsByNativeThread);
               const knownTaskList = taskLists.get(liveQuery.nativeThreadId);
               const outputValue = claudeNativeToolOutputValue(output);
-              // A structured TaskList already supplies a snapshot. Anything else, including
-              // a subagent's text-only TaskList, needs Claude's persisted list once;
-              // afterward the cache also records an unavailable store.
-              const storedTaskList =
-                !taskLists.has(liveQuery.nativeThreadId) &&
-                !(
-                  toolCall.toolName === "TaskList" &&
-                  Array.isArray(claudeTaskField(outputValue, "tasks"))
-                )
-                  ? yield* readClaudeTaskList({
-                      environment: adapterOptions.environment,
-                      cwd: context.input.runtimePolicy.cwd,
-                      nativeThreadId: liveQuery.nativeThreadId,
-                    }).pipe(
-                      Effect.provideService(FileSystem.FileSystem, fileSystem),
-                      Effect.provideService(Path.Path, path),
-                    )
-                  : undefined;
+              // TaskList summaries omit metadata. Read persisted tasks once to recover
+              // relationships and results; live tool output stays authoritative for IDs and state.
+              const storedTaskList = !taskLists.has(liveQuery.nativeThreadId)
+                ? yield* readClaudeTaskList({
+                    environment: adapterOptions.environment,
+                    cwd: context.input.runtimePolicy.cwd,
+                    nativeThreadId: liveQuery.nativeThreadId,
+                  }).pipe(
+                    Effect.provideService(FileSystem.FileSystem, fileSystem),
+                    Effect.provideService(Path.Path, path),
+                  )
+                : undefined;
               const taskList =
                 applyClaudeTaskTool(
                   knownTaskList ?? storedTaskList ?? new Map(),

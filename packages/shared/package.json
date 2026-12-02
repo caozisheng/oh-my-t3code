@@ -3,6 +3,10 @@
   "private": true,
   "type": "module",
   "exports": {
+    "./taskPlan": {
+      "types": "./src/taskPlan.ts",
+      "import": "./src/taskPlan.ts"
+    },
     "./png": {
       "types": "./src/png.ts",
       "import": "./src/png.ts"

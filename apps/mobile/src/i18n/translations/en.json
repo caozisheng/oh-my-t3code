@@ -12609,5 +12609,11 @@
   "0ee67c40e79362f8": "Workspace folder missing",
   "2df76011417604dd": "This thread will continue in an empty folder. Its conversation stays here.",
   "9ed416604a3e6a5f": "The conversation stays with the thread. Files stay in their current folder.",
-  "6837963e9a802a65": "Current folder"
+  "6837963e9a802a65": "Current folder",
+  "9f6da3c4955bdd3a": "Pending",
+  "8e87a705b94895b2": "Running",
+  "89ff0ce41685e2e8": ["Collapse tasks, ", ["done"], " of ", ["total"], " completed"],
+  "fded5ecafb4a8e2c": ["Expand tasks, ", ["done"], " of ", ["total"], " completed"],
+  "429a1fa5dbfcad11": "Todo",
+  "4cfac1a091aae90a": "All done"
 }

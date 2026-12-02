@@ -487,16 +487,8 @@ export const V2ItemInspector = memo(function V2ItemInspector(props: V2ItemInspec
       ) : null}
       {item.type === "system_notice" ? <StructuredValue value={item.message} /> : null}
       {item.type === "error" ? <StructuredValue value={item.failure.message} /> : null}
-      {item.type === "todo_list" ? (
-        <StructuredValue
-          value={item.steps
-            .map(
-              (step) =>
-                `${step.status === "completed" ? "✓" : step.status === "running" ? "◉" : "○"} ${step.text}`,
-            )
-            .join("\n")}
-        />
-      ) : null}
+      {item.type === "todo_list" ? <StructuredValue value={formatTaskPlan(item.steps)} /> : null}
     </div>
   );
 });
+import { formatTaskPlan } from "@t3tools/shared/taskPlan";

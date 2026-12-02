@@ -17,6 +17,7 @@ import {
   OrchestrationV2FileSearchResult,
   repositoryRewindCheckpoint,
   OrchestrationV2ProviderCapabilities,
+  OrchestrationV2PlanStep,
   OrchestrationV2ProviderThread,
   OrchestrationV2ProviderThreadJson,
   OrchestrationV2RpcSchemas,
@@ -48,6 +49,25 @@ const decodeOrchestrationV2ProviderCapabilities = Schema.decodeUnknownSync(
 );
 
 describe("orchestration V2 contracts", () => {
+  it("round-trips one level of task substeps and their completion evidence", () => {
+    const step = {
+      id: "implementation",
+      text: "Implement nested plan rendering",
+      status: "running",
+      substeps: [
+        {
+          id: "add-contract",
+          text: "Extend the shared plan contract",
+          status: "completed",
+          result: "Contract test passes",
+        },
+        { id: "render-ui", text: "Render child steps", status: "running" },
+      ],
+    } as const;
+    const codec = Schema.toCodecJson(OrchestrationV2PlanStep);
+    expect(Schema.decodeSync(codec)(Schema.encodeSync(codec)(step))).toEqual(step);
+  });
+
   it("preserves trailing spaces in file search result paths on the wire", () => {
     const codec = Schema.toCodecJson(OrchestrationV2FileSearchResult);
     const result = { fileName: "docs/Release notes.md ", line: 3 };
