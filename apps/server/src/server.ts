@@ -7,6 +7,8 @@ import * as AssetSigner from "./assets/AssetSigner.ts";
 import * as WorkspacePreviewRevisions from "./assets/WorkspacePreviewRevisions.ts";
 import * as DatabaseStorage from "./persistence/DatabaseStorage.ts";
 import * as StorageCleanup from "./storageCleanup.ts";
+import * as WorktreeMigration from "./workspace/WorktreeMigration.ts";
+import * as CommandReceiptStore from "./orchestration-v2/CommandReceiptStore.ts";
 import * as PullRequestSyncReactor from "./orchestration-v2/PullRequestSyncReactor.ts";
 import * as PullRequestWatchReactor from "./orchestration-v2/PullRequestWatchReactor.ts";
 import * as DelegatedTaskQuestionReactor from "./orchestration-v2/DelegatedTaskQuestionReactor.ts";
@@ -745,6 +747,17 @@ const layerRuntimeCoreDependenciesBase = Layer.mergeAll(
   layerThreadSettlementWorker,
   layerIdleCompactionWorker,
   StorageCleanup.layer.pipe(Layer.provide(ProjectionStoreV2.layer)),
+  Layer.effectDiscard(
+    Effect.flatMap(WorktreeMigration.WorktreeMigration, (migration) => migration.start()),
+  ).pipe(
+    Layer.provideMerge(
+      WorktreeMigration.layer.pipe(
+        Layer.provide(Layer.merge(ProjectionStoreV2.layer, TaskFolderStore.layer)),
+        Layer.provide(VcsProcess.layer),
+        Layer.provide(CommandReceiptStore.layerFromApplicationReceipts),
+      ),
+    ),
+  ),
   DatabaseStorage.layer.pipe(
     Layer.provide(ProjectionMaintenance.layer),
     Layer.provide(layerServerRestart),

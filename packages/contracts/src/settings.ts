@@ -1392,6 +1392,18 @@ export const StorageCleanupReport = Schema.Struct({
 });
 export type StorageCleanupReport = typeof StorageCleanupReport.Type;
 
+export const WorktreeMigrationReport = Schema.Struct({
+  entries: Schema.Array(
+    Schema.Struct({
+      source: Schema.String,
+      target: Schema.String,
+      outcome: Schema.Literals(["migrated", "pending", "failed"]),
+      reason: Schema.String,
+    }),
+  ),
+});
+export type WorktreeMigrationReport = typeof WorktreeMigrationReport.Type;
+
 export const StorageCleanupSettings = Schema.Struct({
   worktreeKeepWhen: WorktreeKeepWhen.pipe(
     Schema.withDecodingDefault(Effect.succeed("uncommitted-changes")),

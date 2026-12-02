@@ -15,6 +15,7 @@ import {
   usageLimitBlockedRun,
 } from "@t3tools/shared/orchestrationV2ThreadError";
 import { threadIssueKeysEqual } from "@t3tools/contracts";
+import { relocatePath } from "../workspace/relocatePath.ts";
 import { canonicalizeGitCafePullRequestUrl } from "@t3tools/source-control-definitions/registry";
 import { threadPullRequestsOf } from "../sourceControl/threadPullRequests.ts";
 import {
@@ -675,6 +676,7 @@ export function threadHasUnfinishedWork(records: {
 
 function commandThreadId(command: OrchestrationV2ServerCommand): ThreadId {
   switch (command.type) {
+    case "thread.worktree.relocate":
     case "thread.create":
     case "thread.archive":
     case "thread.unarchive":
@@ -4620,6 +4622,94 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     });
     return decided.success;
   });
+
+  const dispatchWorktreeRelocation = Effect.fn("orchestrationV2.dispatch.worktreeRelocation")(
+    function* (
+      command: Extract<
+        OrchestrationV2InternalCommand,
+        { readonly type: "thread.worktree.relocate" }
+      >,
+      events: Ref.Ref<Array<OrchestrationV2DomainEvent>>,
+    ) {
+      const rows = yield* projectionStore
+        .getThreadWorktreePaths({ includeArchived: true, includeDeleted: true })
+        .pipe(mapDispatchError(command));
+      const movedPath = (candidate: string) =>
+        [command.sourceRoot, ...command.sourceAliases]
+          .map((source) => relocatePath(path, source, command.targetRoot, candidate))
+          .find((target) => target !== null) ?? null;
+      const affected = rows.filter((row) => movedPath(row.worktreePath) !== null);
+      const expected = new Set(command.threadIds);
+      const reject = () =>
+        new OrchestratorDispatchError({
+          commandId: command.commandId,
+          commandType: command.type,
+          cause:
+            "The worktree is in use or its threads changed. Migration will retry when it is idle.",
+        });
+      if (affected.length !== expected.size || affected.some((row) => !expected.has(row.threadId)))
+        return yield* reject();
+      const now = yield* DateTime.now;
+      for (const row of affected) {
+        const records = yield* projectionStore
+          .getThreadRecords(row.threadId, [
+            "runs",
+            "runtimeRequests",
+            "checkpointScopes",
+            "providerSessions",
+          ])
+          .pipe(mapDispatchError(command));
+        const latest = latestStartedRun(records.runs);
+        if (
+          threadHasUnfinishedWork(records) ||
+          (latest !== undefined && (yield* awaitsCheckpointCapture(latest)))
+        )
+          return yield* reject();
+        for (const session of records.providerSessions) {
+          if (yield* providerSessions.isLive(session.id)) return yield* reject();
+        }
+        yield* emit(
+          events,
+          command,
+        )({
+          type: "thread.metadata-updated",
+          threadId: row.threadId,
+          providerInstanceId: records.thread.providerInstanceId,
+          occurredAt: now,
+          payload: {
+            ...records.thread,
+            worktreePath: movedPath(row.worktreePath)!,
+          },
+        });
+        for (const scope of records.checkpointScopes) {
+          const cwd = movedPath(scope.cwd);
+          if (cwd === null) continue;
+          yield* emit(
+            events,
+            command,
+          )({
+            type: "checkpoint-scope.created",
+            threadId: row.threadId,
+            occurredAt: now,
+            payload: { ...scope, cwd },
+          });
+        }
+        for (const session of records.providerSessions) {
+          const cwd = movedPath(session.cwd);
+          if (cwd === null) continue;
+          yield* emit(
+            events,
+            command,
+          )({
+            type: "provider-session.updated",
+            threadId: row.threadId,
+            occurredAt: now,
+            payload: { ...session, cwd },
+          });
+        }
+      }
+    },
+  );
 
   const dispatchThreadMutation = Effect.fn("orchestrationV2.dispatch.threadMutation")(function* (
     command: Extract<
@@ -16731,6 +16821,9 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       | undefined;
     let updateDelegatedCompletionOnlyRunId: RunId | undefined;
     switch (command.type) {
+      case "thread.worktree.relocate":
+        yield* dispatchWorktreeRelocation(command, events);
+        break;
       case "thread.create": {
         yield* dispatchThreadCreate(command, events);
         const initialMessage = threadCreateInitialMessage(command);
@@ -17609,6 +17702,24 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         command.dispatchMode.type === "queue_after_active")
     ) {
       yield* awaitLaunchWorktree(command.threadId);
+    }
+    if (command.type === "thread.worktree.relocate") {
+      const ordered = new Set<ThreadId>();
+      const visit = Effect.fnUntraced(function* (
+        id: ThreadId,
+      ): Effect.fn.Return<void, OrchestratorV2Error> {
+        if (ordered.has(id)) return;
+        const thread = yield* findThread(id);
+        if (thread?.lineage.parentThreadId != null) yield* visit(thread.lineage.parentThreadId);
+        ordered.add(id);
+      });
+      for (const id of [...command.threadIds].sort()) yield* visit(id);
+      return yield* threadDispatch.withDeletionLock(
+        [...ordered].reduceRight(
+          (locked, id) => threadDispatch.withLock(id, locked),
+          dispatchWithReceiptEffect(command),
+        ),
+      );
     }
     const dispatch = threadDispatch.withLock(
       commandThreadId(command),

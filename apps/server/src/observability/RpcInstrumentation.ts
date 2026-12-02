@@ -99,6 +99,8 @@ const RPC_AGGREGATES = {
   [WS_METHODS.serverDiscoverSourceControl]: "server",
   [WS_METHODS.serverCheckSecretSource]: "server",
   [WS_METHODS.serverGetTraceDiagnostics]: "server",
+  [WS_METHODS.serverRunWorktreeMigration]: "server",
+  [WS_METHODS.serverGetWorktreeMigrationReport]: "server",
   [WS_METHODS.serverGetProcessDiagnostics]: "server",
   [WS_METHODS.serverGetHostResources]: "server",
   [WS_METHODS.serverGetProcessResourceHistory]: "server",

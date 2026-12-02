@@ -3978,6 +3978,15 @@ export type OrchestrationV2Command = typeof OrchestrationV2Command.Type;
 
 // Excluded from dispatchCommand so only the server can send these.
 const OrchestrationV2InternalCommand = Schema.Union([
+  Schema.Struct({
+    type: Schema.Literal("thread.worktree.relocate"),
+    commandId: CommandId,
+    threadId: ThreadId,
+    threadIds: Schema.Array(ThreadId),
+    sourceRoot: TrimmedNonEmptyString,
+    sourceAliases: Schema.Array(TrimmedNonEmptyString),
+    targetRoot: TrimmedNonEmptyString,
+  }),
   // The server issues this after checking the value against the run's declared schema.
   Schema.Struct({
     type: Schema.Literal("run.output.submit"),

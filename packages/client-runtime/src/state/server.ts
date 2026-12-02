@@ -1595,6 +1595,16 @@ export function createServerEnvironmentAtoms<R, E>(
       tag: WS_METHODS.serverRunStorageCleanup,
       concurrency: { mode: "singleFlight", key: ({ environmentId }) => environmentId },
     }),
+    runWorktreeMigration: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:server:run-worktree-migration",
+      tag: WS_METHODS.serverRunWorktreeMigration,
+      concurrency: { mode: "singleFlight", key: ({ environmentId }) => environmentId },
+    }),
+    worktreeMigrationReport: createEnvironmentRpcSubscriptionAtomFamily(runtime, {
+      label: "environment-data:server:worktree-migration-report",
+      tag: WS_METHODS.serverGetWorktreeMigrationReport,
+      idleTtlMs: 0,
+    }),
     prepareTriage: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:server:prepare-triage",
       tag: WS_METHODS.serverPrepareTriage,
