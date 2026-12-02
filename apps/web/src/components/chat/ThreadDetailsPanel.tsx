@@ -16,7 +16,7 @@ import { type EnvMode, type EnvironmentOption } from "../BranchToolbar.logic";
 import { BranchToolbar } from "../BranchToolbar";
 import GitActionsControl from "../GitActionsControl";
 import ProjectScriptsControl, { type ProjectScriptActionResult } from "../ProjectScriptsControl";
-import { T } from "gt-react";
+import { T, useGT } from "gt-react";
 import { useState, type ComponentProps, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { ThreadDetailsCard } from "./ThreadDetailsCard";
@@ -54,6 +54,7 @@ import {
   THREAD_DETAILS_PANEL_LABEL_CLASS,
 } from "./threadDetailsPanelStyles";
 import { Menu, MenuPopup } from "../ui/menu";
+import { ListChecks } from "lucide-react";
 
 interface ThreadDetailsPanelProps extends Pick<
   ComponentProps<typeof ThreadDetailsCard>,
@@ -103,6 +104,7 @@ interface ThreadDetailsPanelProps extends Pick<
 }
 
 export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
+  const gt = useGT();
   const visible = useClientSettings(resolveThreadDetailsVisibility);
   const order = useClientSettings(resolveThreadDetailsOrder);
   const [menuPosition, setMenuPosition] = useState<{ x: number; y: number } | null>(null);
@@ -311,7 +313,7 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
               />
             ) : null,
           tasks:
-            visible.tasks && props.taskList ? (
+            !props.standaloneHost && visible.tasks && props.taskList ? (
               <ThreadDetailsTasks plan={props.taskList} compact={density !== "full"} />
             ) : null,
           usage: visible.usage ? (
@@ -374,5 +376,30 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
       }}
     </ThreadDetailsCard>
   );
-  return props.standaloneHost ? createPortal(detailsCard, props.standaloneHost) : detailsCard;
+  if (!props.standaloneHost) return detailsCard;
+  return createPortal(
+    <div className="flex h-full min-h-0 min-w-0 flex-1 flex-col">
+      {detailsCard}
+      <section
+        className="flex h-1/3 max-h-[33.333%] min-h-0 w-full shrink-0 flex-col bg-background"
+        data-thread-todo-section
+        aria-label={gt("Todo")}
+      >
+        <header className="flex h-10 shrink-0 items-center gap-2 border-t border-b px-3 text-sm font-medium">
+          <ListChecks className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+          <span className="min-w-0 flex-1 truncate">{gt("Todo")}</span>
+        </header>
+        {props.taskList ? (
+          <div className="min-h-0 flex-1 overflow-y-auto p-2">
+            <ThreadDetailsTasks plan={props.taskList} compact={false} />
+          </div>
+        ) : (
+          <p className="p-4 text-sm text-muted-foreground">
+            {gt("No Todo list for this session yet.")}
+          </p>
+        )}
+      </section>
+    </div>,
+    props.standaloneHost,
+  );
 }
