@@ -2,6 +2,14 @@
 
 The activity log shows what an agent is doing during a turn—shell commands, file edits, searches, and tool calls—as expandable summaries in the conversation.
 
+## Follow the task plan
+
+For complex work, ask the agent for concrete tasks with a checkable outcome, then have it update the plan as it works. Simple requests can stay short.
+
+Open **Todo** in thread details on web or desktop, or beneath the conversation on mobile. A collapsed plan shows the current work. Expand a task to see its execution steps, their status, and any brief results the agent recorded. Plan progress remains available after refreshing or reconnecting.
+
+Claude Code's Task tools can record one level of execution steps and completion evidence. Its older TodoWrite tool, Codex plans, Cursor, OpenCode, Muse, and ACP agents (including Grok, Kiro, fx, and Antigravity) keep their native flat plans. Pi does not currently publish a Todo list. T3 Code displays the plan the agent supplies; it does not manufacture child steps from task descriptions.
+
 ## Inspect tool calls
 
 - Expand a summary group on web and desktop to inspect commands, tool inputs, status, and exit codes.

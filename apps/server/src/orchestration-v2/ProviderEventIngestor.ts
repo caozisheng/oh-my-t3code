@@ -110,7 +110,21 @@ function withPlanStepDurations(
     ...plan,
     steps: plan.steps.map((step) => {
       const prior = previousStep(step);
-      const baseStep = { id: step.id, text: step.text, status: step.status };
+      const baseStep = {
+        id: step.id,
+        text: step.text,
+        status: step.status,
+        ...(step.result === undefined ? {} : { result: step.result }),
+        ...(step.substeps === undefined
+          ? {}
+          : {
+              substeps: withPlanStepDurations(
+                { ...plan, steps: step.substeps },
+                prior?.substeps === undefined ? undefined : { ...plan, steps: prior.substeps },
+                occurredAt,
+              ).steps,
+            }),
+      };
       if (step.status === "completed") {
         if (prior?.status === "completed") {
           return {
