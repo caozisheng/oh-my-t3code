@@ -620,7 +620,11 @@ export const make = Effect.gen(function* () {
   const specGraph: WorkspaceEntries["Service"]["specGraph"] = Effect.fn(
     "WorkspaceEntries.specGraph",
   )(function* ({ cwd }) {
-    const root = yield* normalizeWorkspaceRoot(cwd);
+    const root = yield* normalizeWorkspaceRoot(cwd).pipe(
+      // An agent can expose its project before it has created the workspace directory.
+      Effect.catchTags({ WorkspaceRootNotExistsError: () => Effect.succeed(null) }),
+    );
+    if (root === null) return { nodes: [], truncated: false };
     const ignoredDirectories = new Set([
       ".git",
       ".worktrees",
@@ -656,6 +660,14 @@ export const make = Effect.gen(function* () {
       }
       const entries = entriesExit.value;
       visitedDirectories += 1;
+      if (
+        relativeDirectory === "" &&
+        !entries.some(
+          (entry) => entry.isFile() && ["specs.md", "spec.md"].includes(entry.name.toLowerCase()),
+        )
+      ) {
+        return { nodes: [], truncated: false };
+      }
       for (const entry of entries) {
         if (entry.isSymbolicLink()) continue;
         const relativePath = relativeDirectory ? `${relativeDirectory}/${entry.name}` : entry.name;

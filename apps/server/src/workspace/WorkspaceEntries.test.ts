@@ -430,6 +430,36 @@ it.layer(layerTest, { excludeTestServices: true })("WorkspaceEntries", (it) => {
   });
 
   describe("specGraph", () => {
+    it.effect("returns no specs when the agent workspace has not been created", () =>
+      Effect.gen(function* () {
+        const fileSystem = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const cwd = yield* makeTempDir();
+        const missingRoot = path.join(cwd, "agent-not-started");
+        const workspaceEntries = yield* WorkspaceEntries.WorkspaceEntries;
+
+        expect(yield* workspaceEntries.specGraph({ cwd: missingRoot })).toEqual({
+          nodes: [],
+          truncated: false,
+        });
+        expect(yield* fileSystem.exists(missingRoot)).toBe(false);
+      }),
+    );
+
+    it.effect("returns no specs when the root specs marker is absent", () =>
+      Effect.gen(function* () {
+        const cwd = yield* makeTempDir();
+        yield* writeTextFile(
+          cwd,
+          "nested/SPEC.md",
+          "---\nid: nested\ntype: module-design\ntitle: Nested\n---\n",
+        );
+        const workspaceEntries = yield* WorkspaceEntries.WorkspaceEntries;
+
+        expect(yield* workspaceEntries.specGraph({ cwd })).toEqual({ nodes: [], truncated: false });
+      }),
+    );
+
     it.effect("returns linked Thinkrail SPEC.md files without traversing ignored folders", () =>
       Effect.gen(function* () {
         const cwd = yield* makeTempDir();

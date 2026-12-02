@@ -28,6 +28,7 @@ import { PullRequestDetailPanel } from "../pullRequest/PullRequestDetailPanel";
 import { PullRequestDetailGhost } from "../pullRequest/PullRequestGhosts";
 import { PullRequestsUnavailableState } from "../pullRequest/PullRequestsUnavailableState";
 import { ThreadPullRequestsPanel } from "../pullRequest/ThreadPullRequestsPanel";
+import { SpecsPanel } from "./SpecsPanel";
 
 const PreviewPanel = lazy(() =>
   import("../preview/PreviewPanel").then((module) => ({ default: module.PreviewPanel })),
@@ -91,6 +92,15 @@ export function RightPanelSurfaceContent(props: {
   const gt = useGT();
   if (surface === null) return null;
   switch (surface.kind) {
+    case "specs":
+      return props.files.workspaceRoot ? (
+        <SpecsPanel
+          environmentId={props.environmentId}
+          cwd={props.files.workspaceRoot}
+          onOpenFile={props.files.onOpenFile}
+          onClose={() => onCloseSurface(surface)}
+        />
+      ) : null;
     case "preview":
       return (
         <Suspense fallback={null}>
