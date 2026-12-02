@@ -174,7 +174,7 @@ export const make = Effect.fn("cloud.server_self_update.make")(function* () {
   )(function* (input, reportProgress = () => Effect.void, onHandoffAccepted = () => Effect.void) {
     const policyRefusal = managedUpdateRefusal(
       policy.document,
-      capability === "boot-service" ? cliReleaseChannelOf(input.targetVersion.trim()) : undefined,
+      input.channel === "nightly" ? "nightly" : cliReleaseChannelOf(input.targetVersion.trim()),
     );
     if (policyRefusal !== undefined) {
       return yield* failWith(policyRefusal);

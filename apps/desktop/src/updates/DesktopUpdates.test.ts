@@ -91,6 +91,28 @@ const nextPublishedState = (emit: () => void) =>
   });
 
 describe("DesktopUpdates", () => {
+  it.effect("uses fork Releases and refuses nightly under the shipping policy", () => {
+    const harness = makeHarness({
+      env: { T3CODE_DESKTOP_MOCK_UPDATES: "false" },
+      appUpdateYml: "provider: github\nowner: pingdotgg\nrepo: t3code\n",
+      policy: DesktopUpdatePolicy.unmanagedUpdatePolicy,
+    });
+    return Effect.scoped(
+      Effect.gen(function* () {
+        const updates = yield* DesktopUpdates.DesktopUpdates;
+        yield* updates.configure;
+        assert.isTrue((yield* updates.getState).enabled);
+        assert.deepEqual(harness.feedUrls(), [
+          { provider: "github", owner: "caozisheng", repo: "oh-my-t3code" },
+        ]);
+        const refused = yield* updates.setChannel("nightly").pipe(Effect.flip);
+        assert.equal(refused._tag, "DesktopUpdateChannelManagedError");
+        assert.equal((yield* updates.getState).channel, "latest");
+        assert.equal(harness.checkCount(), 0);
+      }),
+    ).pipe(Effect.provide(harness.layer));
+  });
+
   it.effect("updates Linux .deb installs and leaves other non-AppImage installs off", () =>
     Effect.gen(function* () {
       const linuxState = (packageType: string | undefined) =>

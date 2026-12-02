@@ -566,7 +566,7 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
     }).pipe(Effect.provide(ConfigProvider.layer(ConfigProvider.fromEnv({ env: {} })))),
   );
 
-  it.effect("preserves configured GitHub repositories and update channels", () =>
+  it.effect("uses the fork even when build environment variables point upstream", () =>
     Effect.gen(function* () {
       for (const channel of ["latest", "nightly"] as const) {
         for (const env of [
@@ -581,8 +581,8 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
           );
           assert.deepStrictEqual(publish, {
             provider: "github",
-            owner: env.T3CODE_DESKTOP_UPDATE_REPOSITORY ? "custom" : "another",
-            repo: env.T3CODE_DESKTOP_UPDATE_REPOSITORY ? "releases" : "fork",
+            owner: "caozisheng",
+            repo: "oh-my-t3code",
             releaseType: channel === "nightly" ? "prerelease" : "release",
             ...(channel === "nightly" ? { channel: "nightly" } : {}),
           });

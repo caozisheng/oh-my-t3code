@@ -383,7 +383,7 @@ describe("DesktopSettings", () => {
           serverExposureMode: "local-only",
           tailscaleServeEnabled: false,
           tailscaleServePort: 443,
-          updateChannel: "nightly",
+          updateChannel: "latest",
           updateChannelConfiguredByUser: false,
           wslBackendEnabled: false,
           wslOnly: false,
@@ -391,6 +391,22 @@ describe("DesktopSettings", () => {
         } satisfies DesktopAppSettings.DesktopSettings);
       }),
       { appVersion: "0.0.17-nightly.20260415.1" },
+    ),
+  );
+
+  it.effect("retires saved nightly preferences without resetting other settings", () =>
+    withSettings(
+      Effect.gen(function* () {
+        const settings = yield* DesktopAppSettings.DesktopAppSettings;
+        yield* writeSettingsPatch({
+          updateChannel: "nightly",
+          updateChannelConfiguredByUser: true,
+          wslBackendEnabled: true,
+        });
+        const loaded = yield* settings.load;
+        assert.equal(loaded.updateChannel, "latest");
+        assert.isTrue(loaded.wslBackendEnabled);
+      }),
     ),
   );
 

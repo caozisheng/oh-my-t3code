@@ -32,7 +32,7 @@ export class DesktopUpdatePolicy extends Context.Service<DesktopUpdatePolicy, Up
 export const unmanagedUpdatePolicy: UpdatePolicy = {
   mode: "auto",
   feedUrl: undefined,
-  allowNightly: true,
+  allowNightly: false,
   message: null,
 };
 
@@ -42,7 +42,7 @@ function resolveUpdatePolicy(document: ManagedPolicyDocument | undefined): Updat
   return {
     mode: updates.mode,
     feedUrl: updates.feedUrl,
-    allowNightly: updates.allowNightly ?? true,
+    allowNightly: false,
     message: managedUpdatesMessage(document.organization),
   };
 }
