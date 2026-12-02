@@ -286,7 +286,7 @@ const EMPTY_THREAD_STATE: ThreadRightPanelState = {
 const DEFAULT_THREAD_PANEL_VISIBILITY: ThreadPanelVisibility = {
   inlineOpen: true,
   popoverOpen: false,
-  specsOpen: false,
+  specsOpen: true,
 };
 
 const singletonSurface = (
@@ -460,7 +460,7 @@ const updateThreadPanelVisibilityMap = (
 ): Record<string, ThreadPanelVisibility> => {
   const current = byThreadKey[threadKey] ?? DEFAULT_THREAD_PANEL_VISIBILITY;
   const next = updater(current);
-  if (next.inlineOpen && !next.popoverOpen && !next.specsOpen) {
+  if (next.inlineOpen && !next.popoverOpen && next.specsOpen) {
     if (!(threadKey in byThreadKey)) return byThreadKey;
     const { [threadKey]: _removed, ...rest } = byThreadKey;
     return rest;
@@ -773,9 +773,9 @@ export function migratePersistedRightPanelState(persistedState: unknown): {
             const next = {
               inlineOpen: visibility.inlineOpen !== false,
               popoverOpen: false,
-              specsOpen: visibility.specsOpen === true,
+              specsOpen: visibility.specsOpen !== false,
             };
-            return next.inlineOpen && !next.popoverOpen && !next.specsOpen
+            return next.inlineOpen && !next.popoverOpen && next.specsOpen
               ? []
               : [[threadKey, next]];
           }),
@@ -1449,7 +1449,7 @@ export const useRightPanelStore = create<RightPanelStoreState>()(
         threadPanelVisibilityByThreadKey: Object.fromEntries(
           Object.entries(state.threadPanelVisibilityByThreadKey).flatMap(
             ([threadKey, visibility]) =>
-              visibility.inlineOpen && !visibility.popoverOpen && !visibility.specsOpen
+              visibility.inlineOpen && !visibility.popoverOpen && visibility.specsOpen
                 ? []
                 : [[threadKey, visibility]],
           ),

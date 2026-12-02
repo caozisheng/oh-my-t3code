@@ -53,6 +53,8 @@ function Card({
   automationRows = 0,
   serverOverflowRows = 0,
   issueListRows = 0,
+  footerRows = 0,
+  onMeasure = () => {},
 }: {
   threadRef: ScopedThreadRef;
   inline: boolean;
@@ -65,6 +67,8 @@ function Card({
   serverOverflowRows?: number;
   /** Rows of 100px that expanded linked issues add, which density ignores. */
   issueListRows?: number;
+  footerRows?: number;
+  onMeasure?: (measurement: { fullContentHeight: number }) => void;
 }) {
   return (
     // The web root renders in StrictMode, which re-runs ref callbacks on every mount.
@@ -76,7 +80,7 @@ function Card({
           layout: resolveChatCanvasLayout({ container, preview: null }),
           previewKey: null,
           registerTimeline: () => {},
-          measureDetailsCard: () => {},
+          measureDetailsCard: onMeasure,
           detailsCardTopInset: 0,
           preferredDetailsCard: placement,
           detailsCardPlacement: inline ? placement : null,
@@ -87,6 +91,7 @@ function Card({
           anchor={fixture.anchor}
           handle={fixture.handle}
           contentKey={String(rows)}
+          footer={footerRows > 0 ? <div style={{ height: footerRows * 100 }}>Todo</div> : undefined}
         >
           {(density) => (
             <>
@@ -122,6 +127,21 @@ it("stays open once opened", async () => {
   await act(() => useRightPanelStore.getState().setThreadPanelOpen(threadB, "popover", true));
   await expect.element(page.getByText("Details for thread-b")).toBeVisible();
   expect(popoverOpen(threadB)).toBe(true);
+});
+
+it("includes the Todo footer when reporting card height to the preview canvas", async () => {
+  using fixture = setup();
+  const measure = vi.fn();
+  await using screen = await render(
+    <Card threadRef={threadB} inline fixture={fixture} footerRows={1} onMeasure={measure} />,
+  );
+  await vi.waitFor(() =>
+    expect(measure.mock.lastCall?.[0].fullContentHeight).toBeGreaterThanOrEqual(200),
+  );
+  await screen.rerender(
+    <Card threadRef={threadB} inline fixture={fixture} footerRows={2} onMeasure={measure} />,
+  );
+  await vi.waitFor(() => expect(measure.mock.lastCall?.[0].fullContentHeight).toBeGreaterThan(200));
 });
 
 it("closes a popup left open when the card switches inline, and reopens from the flag", async () => {
