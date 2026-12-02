@@ -74,6 +74,7 @@ import {
   FolderPlusIcon,
   MessageSquareDashedIcon,
   LinkIcon,
+  LayoutDashboardIcon,
   MessageSquareIcon,
   PaletteIcon,
   RotateCcwIcon,
@@ -1890,6 +1891,17 @@ function OpenCommandPaletteDialog(props: {
     shortcutCommand: "usage.open",
     run: async () => {
       await navigate({ to: "/usage" });
+    },
+  });
+
+  actionItems.push({
+    kind: "action",
+    value: "action:dashboard",
+    searchTerms: ["dashboard", "sessions", "overview", "grid"],
+    title: gt`Open dashboard`,
+    icon: <LayoutDashboardIcon className={ITEM_ICON_CLASS} />,
+    run: async () => {
+      await navigate({ to: "/dashboard" });
     },
   });
 

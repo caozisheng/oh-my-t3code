@@ -1,4 +1,10 @@
-import { ArrowLeftIcon, ArrowRightIcon, ChartNoAxesColumnIcon, SettingsIcon } from "lucide-react";
+import {
+  ArrowLeftIcon,
+  ArrowRightIcon,
+  ChartNoAxesColumnIcon,
+  LayoutDashboardIcon,
+  SettingsIcon,
+} from "lucide-react";
 import type { ReactNode } from "react";
 import { T, useGT } from "gt-react";
 import { memo } from "react";
@@ -206,16 +212,24 @@ function SidebarUtilityItem({
   icon,
   label,
   onClick,
+  active,
 }: {
   icon: ReactNode;
   label: string;
   onClick: () => void;
+  active?: boolean;
 }) {
   return (
     <SidebarMenuItem className="shrink-0">
       <SharedTooltipTrigger
         render={
-          <SidebarMenuButton aria-label={label} onClick={onClick} size="icon">
+          <SidebarMenuButton
+            aria-label={label}
+            aria-pressed={active}
+            isActive={active ?? false}
+            onClick={onClick}
+            size="icon"
+          >
             {icon}
           </SidebarMenuButton>
         }
@@ -231,8 +245,10 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
   const gt = useGT();
   const { isMobile, setOpenMobile } = useSidebarMobile();
   const isOnUtilityPage = useLocation({
-    select: (location) => isSidebarUtilityPage(location.pathname),
+    select: (location) =>
+      isSidebarUtilityPage(location.pathname) && location.pathname !== "/dashboard",
   });
+  const dashboardOpen = useLocation({ select: (location) => location.pathname === "/dashboard" });
   const pullRequestsSupported = usePullRequestsSupported();
   const issuesSupported = useIssuesSupported();
   const closeMobileSidebar = () => {
@@ -267,6 +283,11 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
     closeMobileSidebar();
     void navigateToMainApp();
   };
+  const handleDashboardClick = () => {
+    closeMobileSidebar();
+    if (dashboardOpen) void navigateToMainApp();
+    else void navigate({ to: "/dashboard" });
+  };
 
   return (
     <SidebarMenu className="flex-row items-center">
@@ -285,6 +306,12 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
             icon={<SettingsIcon />}
             label={gt`Settings`}
             onClick={handleSettingsClick}
+          />
+          <SidebarUtilityItem
+            icon={<LayoutDashboardIcon />}
+            label={dashboardOpen ? gt`Back to chat` : gt`Dashboard`}
+            active={dashboardOpen}
+            onClick={handleDashboardClick}
           />
           {pullRequestsSupported ? (
             <SidebarUtilityItem
