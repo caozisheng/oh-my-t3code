@@ -156,11 +156,11 @@ export function useRightPanelActions(input: RightPanelActionsInput) {
     useRightPanelStore.getState().open(activeThreadRef, "files");
   };
   const addFilesSurfaceStable = useStableCallback(addFilesSurface);
-  const toggleSpecsPanel = () => {
-    if (!activeThreadRef) return;
-    useRightPanelStore.getState().toggleSpecsPanel(activeThreadRef);
+  const addSpecsSurface = () => {
+    if (!activeThreadRef || !activeProject) return;
+    useRightPanelStore.getState().open(activeThreadRef, "specs");
   };
-  const toggleSpecsPanelStable = useStableCallback(toggleSpecsPanel);
+  const addSpecsSurfaceStable = useStableCallback(addSpecsSurface);
   const addPullRequestsSurface = () => {
     if (!activeThreadRef || !pullRequestsSurfaceAvailable) return;
     useRightPanelStore.getState().open(activeThreadRef, "pull-requests");
@@ -351,7 +351,7 @@ export function useRightPanelActions(input: RightPanelActionsInput) {
     addDeviceSurfaceStable,
     addDiffSurfaceStable,
     addFilesSurfaceStable,
-    toggleSpecsPanelStable,
+    addSpecsSurfaceStable,
     addPullRequestSurfaceStable,
     addPullRequestsSurfaceStable,
     closePreviewPanelStable,

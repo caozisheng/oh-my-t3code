@@ -33,6 +33,7 @@ const RIGHT_PANEL_KINDS = [
   "thread",
   "linked-thread",
   "workflow-run",
+  "specs",
 ] as const;
 export type RightPanelKind = (typeof RIGHT_PANEL_KINDS)[number];
 
@@ -89,6 +90,7 @@ export type RightPanelSurface =
       detailTab?: PullRequestDetailTab;
     }
   | { id: "pull-requests"; kind: "pull-requests" }
+  | { id: "specs"; kind: "specs" }
   /**
    * An issue opened in the issues list's shared panel, or beside a thread. Like `pull-request`,
    * the reference lives in the id so several issues can stay open as peer tabs.
@@ -179,7 +181,6 @@ export interface ThreadRightPanelState {
 export interface ThreadPanelVisibility {
   inlineOpen: boolean;
   popoverOpen: boolean;
-  specsOpen: boolean;
 }
 
 interface RightPanelStoreState {
@@ -298,7 +299,6 @@ interface RightPanelStoreState {
     open: boolean,
   ) => void;
   toggleThreadPanel: (ref: ScopedThreadRef, presentation: ThreadPanelPresentation) => void;
-  toggleSpecsPanel: (ref: ScopedThreadRef) => void;
   removeThread: (ref: ScopedThreadRef) => void;
 }
 
@@ -311,7 +311,6 @@ const EMPTY_THREAD_STATE: ThreadRightPanelState = {
 const DEFAULT_THREAD_PANEL_VISIBILITY: ThreadPanelVisibility = {
   inlineOpen: true,
   popoverOpen: false,
-  specsOpen: true,
 };
 
 const singletonSurface = (
@@ -334,6 +333,8 @@ const singletonSurface = (
       return { id: "files", kind };
     case "pull-requests":
       return { id: "pull-requests", kind };
+    case "specs":
+      return { id: "specs", kind };
     case "device":
       return { id: "device", kind };
   }
@@ -492,7 +493,7 @@ const updateThreadPanelVisibilityMap = (
 ): Record<string, ThreadPanelVisibility> => {
   const current = byThreadKey[threadKey] ?? DEFAULT_THREAD_PANEL_VISIBILITY;
   const next = updater(current);
-  if (next.inlineOpen && !next.popoverOpen && next.specsOpen) {
+  if (next.inlineOpen && !next.popoverOpen) {
     if (!(threadKey in byThreadKey)) return byThreadKey;
     const { [threadKey]: _removed, ...rest } = byThreadKey;
     return rest;
@@ -805,11 +806,8 @@ export function migratePersistedRightPanelState(persistedState: unknown): {
             const next = {
               inlineOpen: visibility.inlineOpen !== false,
               popoverOpen: false,
-              specsOpen: visibility.specsOpen !== false,
             };
-            return next.inlineOpen && !next.popoverOpen && next.specsOpen
-              ? []
-              : [[threadKey, next]];
+            return next.inlineOpen && !next.popoverOpen ? [] : [[threadKey, next]];
           }),
         )
       : {};
@@ -1450,14 +1448,6 @@ export const useRightPanelStore = create<RightPanelStoreState>()(
                 : { ...visibility, popoverOpen: !visibility.popoverOpen },
           ),
         })),
-      toggleSpecsPanel: (ref) =>
-        set((state) => ({
-          threadPanelVisibilityByThreadKey: updateThreadPanelVisibilityMap(
-            state.threadPanelVisibilityByThreadKey,
-            scopedThreadKey(ref),
-            (visibility) => ({ ...visibility, specsOpen: !visibility.specsOpen }),
-          ),
-        })),
       removeThread: (ref) =>
         set((state) => {
           const threadKey = scopedThreadKey(ref);
@@ -1506,9 +1496,7 @@ export const useRightPanelStore = create<RightPanelStoreState>()(
         threadPanelVisibilityByThreadKey: Object.fromEntries(
           Object.entries(state.threadPanelVisibilityByThreadKey).flatMap(
             ([threadKey, visibility]) =>
-              visibility.inlineOpen && !visibility.popoverOpen && visibility.specsOpen
-                ? []
-                : [[threadKey, visibility]],
+              visibility.inlineOpen && !visibility.popoverOpen ? [] : [[threadKey, visibility]],
           ),
         ),
       }),

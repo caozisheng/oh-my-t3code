@@ -27,7 +27,6 @@ export function ThreadDetailsCard({
   handle,
   contentKey,
   onContextMenu,
-  standalone = false,
   footer,
   children,
 }: {
@@ -37,7 +36,6 @@ export function ThreadDetailsCard({
   /** Changes when the set of rendered items changes, so cached heights are measured again. */
   contentKey: string;
   onContextMenu?: MouseEventHandler<HTMLDivElement>;
-  standalone?: boolean;
   footer?: ReactNode;
   children: (density: "full" | "compact" | "essential") => ReactNode;
 }) {
@@ -46,7 +44,7 @@ export function ThreadDetailsCard({
   const canvas = useChatCanvas();
   const preferredPlacement = canvas?.preferredDetailsCard ?? null;
   const placement = canvas?.detailsCardPlacement ?? null;
-  const mode = standalone || placement ? "inline" : "popover";
+  const mode = placement ? "inline" : "popover";
   const topInset = canvas?.detailsCardTopInset ?? 0;
   const inlineOpen = useRightPanelStore((state) =>
     selectThreadPanelOpen(state.threadPanelVisibilityByThreadKey, threadRef, "inline"),
@@ -61,9 +59,7 @@ export function ThreadDetailsCard({
   });
   const contentHeights =
     measurements.key === measurementKey ? measurements.heights : { full: 0, compact: 0 };
-  const height = standalone
-    ? (canvas?.container.height ?? 0)
-    : (placement?.height ?? Math.max(0, (canvas?.container.height ?? 0) - 52));
+  const height = placement?.height ?? Math.max(0, (canvas?.container.height ?? 0) - 52);
   const density = resolveThreadDetailsCardDensity(height, contentHeights);
   const measureDetailsCard = canvas?.measureDetailsCard;
   const cardWidth = preferredPlacement?.width;
@@ -106,7 +102,7 @@ export function ThreadDetailsCard({
       });
       // Only the laid-out DOM knows the full card height, and the canvas keeps preview
       // frames clear of it, so it is reported from this measure effect.
-      if (!standalone && density === "full" && cardWidth !== undefined) {
+      if (density === "full" && cardWidth !== undefined) {
         measureDetailsCard?.({
           threadRef: { environmentId, threadId },
           width: cardWidth,
@@ -127,7 +123,6 @@ export function ThreadDetailsCard({
     density,
     measurementKey,
     cardWidth,
-    standalone,
     measureDetailsCard,
     environmentId,
     threadId,
@@ -135,7 +130,6 @@ export function ThreadDetailsCard({
   const card = (
     <ThreadPanelCard
       className={cn(
-        standalone && "h-full",
         mode === "popover" &&
           "max-h-[min(calc(100dvh-6.5rem),calc(var(--available-height,100dvh)-1rem))]",
       )}
@@ -150,7 +144,7 @@ export function ThreadDetailsCard({
         <div
           ref={setFooterElement}
           className="max-h-[33.333%] min-h-0 shrink-0 overflow-y-auto border-t border-border/65"
-          style={!standalone && height > 0 ? { maxHeight: height / 3 } : undefined}
+          style={height > 0 ? { maxHeight: height / 3 } : undefined}
         >
           {footer}
         </div>
@@ -186,17 +180,7 @@ export function ThreadDetailsCard({
         useRightPanelStore.getState().setThreadPanelOpen(threadRef, "popover", open);
       }}
     >
-      {standalone && inlineOpen ? (
-        <aside
-          {...detailsArea}
-          data-workspace-focus-key={`details:${threadRef.environmentId}:${threadRef.threadId}`}
-          className="flex h-full min-h-0 w-full min-w-0 flex-1 flex-col bg-background"
-          data-density={density}
-          data-thread-details-panel="standalone"
-        >
-          {card}
-        </aside>
-      ) : placement && inlineOpen ? (
+      {placement && inlineOpen ? (
         <aside
           {...detailsArea}
           data-workspace-focus-key={`details:${threadRef.environmentId}:${threadRef.threadId}`}

@@ -442,6 +442,36 @@ async function pressModT() {
 }
 
 describe("add surface launcher", () => {
+  it("offers Specs directly below Side chat and opens it from the right-panel menu", async () => {
+    const onAddSpecs = vi.fn();
+    await using screen = await render(
+      <RightPanelTabs
+        {...(panel(DIFF_SURFACE).props as RightPanelTabsProps)}
+        open
+        keybindings={DEFAULT_RESOLVED_KEYBINDINGS}
+        browserAvailable={false}
+        terminalAvailable={false}
+        diffAvailable={false}
+        filesAvailable={false}
+        pullRequestAvailable={false}
+        pullRequestsAvailable={false}
+        deviceAvailable={false}
+        onAddSideChat={() => {}}
+        sideChatAvailable
+        onAddSpecs={onAddSpecs}
+        specsAvailable
+      >
+        {null}
+      </RightPanelTabs>,
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Add panel surface" }));
+    const menu = document.querySelector<HTMLElement>('[role="menu"]')!;
+    const menuText = menu.textContent ?? "";
+    expect(menuText.indexOf("Side chat")).toBeLessThan(menuText.indexOf("Specs"));
+    await userEvent.click(page.getByRole("menuitem", { name: /Specs/ }));
+    expect(onAddSpecs).toHaveBeenCalledOnce();
+  });
+
   it("hides the button, closes the open menu and stops taking Mod+T and the desktop menu action once no surface can be added", async () => {
     const menuListeners = new Set<(action: string) => void>();
     using _bridge = stubGlobal("desktopBridge", {
