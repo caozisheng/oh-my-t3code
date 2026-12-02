@@ -383,11 +383,11 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
       <section
         className="flex h-1/3 max-h-[33.333%] min-h-0 w-full shrink-0 flex-col bg-background"
         data-thread-todo-section
-        aria-label={gt("Todo")}
+        aria-label={gt`Todo`}
       >
         <header className="flex h-10 shrink-0 items-center gap-2 border-t border-b px-3 text-sm font-medium">
           <ListChecks className="size-4 shrink-0 text-muted-foreground" aria-hidden />
-          <span className="min-w-0 flex-1 truncate">{gt("Todo")}</span>
+          <span className="min-w-0 flex-1 truncate">{gt`Todo`}</span>
         </header>
         {props.taskList ? (
           <div className="min-h-0 flex-1 overflow-y-auto p-2">
@@ -395,7 +395,7 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
           </div>
         ) : (
           <p className="p-4 text-sm text-muted-foreground">
-            {gt("No Todo list for this session yet.")}
+            {gt`No Todo list for this session yet.`}
           </p>
         )}
       </section>
