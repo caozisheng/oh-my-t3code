@@ -33,6 +33,7 @@ jobs:
       test_server: ${{ steps.detect.outputs.test_server }}
       rust: ${{ steps.detect.outputs.rust }}
       release_smoke: ${{ steps.detect.outputs.release_smoke }}
+      android_build: ${{ steps.detect.outputs.android_build }}
     steps:
       # Only the package manifests the script reads to build the dependency graph.
       # Depth 2 brings the base commit the change is diffed against.
@@ -554,6 +555,50 @@ jobs:
             cargo test --locked --manifest-path "native/$crate/Cargo.toml"
           done
 
+  android_build:
+    permissions:
+      contents: read
+    name: Android Build
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.android_build != 'false' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          sparse-checkout: |
+            /*
+            !/.repos/
+            !/apps/mobile/modules/t3-terminal/Vendor/**/*.a
+          sparse-checkout-cone-mode: false
+
+      - name: Setup Vite+ and mobile dependencies
+        uses: ./.github/actions/setup-ci-deps
+        with:
+          install-args: --filter=@t3tools/mobile...
+
+      - name: Generate Android project
+        env:
+          APP_VARIANT: production
+          EXPO_NO_GIT_STATUS: "1"
+        run: vp exec --filter @t3tools/mobile -- expo prebuild --platform android --no-install
+
+      - name: Setup Java
+        uses: actions/setup-java@dded0888837ed1f317902acf8a20df0ad188d165 # v4.5.0
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: gradle
+
+      - name: Build Android release bundle
+        working-directory: apps/mobile/android
+        env:
+          APP_VARIANT: production
+          NODE_OPTIONS: --max-old-space-size=4096
+          ORG_GRADLE_PROJECT_reactNativeArchitectures: armeabi-v7a,arm64-v8a
+        run: ./gradlew :app:bundleRelease -x lintVitalAnalyzeRelease -x lintVitalRelease
+
   release_smoke:
     permissions:
       contents: read
@@ -586,7 +631,7 @@ jobs:
   check:
     name: Check
     if: ${{ always() }}
-    needs: [changes, lint, build, test, test_web, test_server, rust, release_smoke]
+    needs: [changes, lint, build, test, test_web, test_server, rust, release_smoke, android_build]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:

@@ -23,5 +23,6 @@ export function decide(
     test_server: boolean;
     rust: boolean;
     release_smoke: boolean;
+    android_build: boolean;
   };
 };
