@@ -59,7 +59,7 @@ it("opens a session on double-click or keyboard activation, while a single click
   expect(open).toHaveBeenCalledTimes(3);
 });
 
-it("marks running sessions for an animated border but leaves idle sessions unmarked", async () => {
+it("marks running sessions for a breathing gold border but leaves idle sessions unmarked", async () => {
   const status = {
     label: "Working",
     colorClass: "text-sky-600",
@@ -80,10 +80,15 @@ it("marks running sessions for an animated border but leaves idle sessions unmar
     .getByRole("button", { name: "Open session Running session" })
     .element();
   expect(runningCard.className).toContain("dashboard-session-running");
-  expect(getComputedStyle(runningCard, "::before").backgroundImage).toContain("conic-gradient");
+  expect(getComputedStyle(runningCard, "::before").backgroundColor).toBe("rgb(245, 158, 11)");
   expect(getComputedStyle(runningCard, "::before").animationName).toBe(
-    "dashboard-session-border-spin",
+    "dashboard-session-border-breathe",
   );
+  const breathingKeyframes = Array.from(document.styleSheets)
+    .flatMap((sheet) => Array.from(sheet.cssRules))
+    .find((rule) => rule.cssText.includes("@keyframes dashboard-session-border-breathe"));
+  expect(breathingKeyframes?.cssText).toContain("opacity");
+  expect(breathingKeyframes?.cssText).not.toContain("transform");
   const runningBorderRule = Array.from(document.styleSheets)
     .flatMap((sheet) => Array.from(sheet.cssRules))
     .find((rule) => rule.cssText.includes(".dashboard-session-running"));
