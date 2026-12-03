@@ -36,8 +36,21 @@ export function DashboardThreadCard({
       tabIndex={0}
       aria-label={gt`Open session ${{ title }}`}
       aria-description={gt`Double-click or press Enter to open this session.`}
-      className="h-[32rem] cursor-default outline-hidden ring-1 ring-inset ring-border/65 hover:ring-ring/50 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
-      onDoubleClick={onOpen}
+      className={cn(
+        "h-[32rem] cursor-default outline-hidden ring-1 ring-inset ring-border/65 hover:ring-ring/50 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+        status?.pulse && "dashboard-session-running",
+      )}
+      onDoubleClick={(event) => {
+        const target = event.target;
+        const control =
+          target instanceof Element
+            ? target.closest(
+                'button, a[href], input, select, textarea, summary, [role="button"], [role="link"], [contenteditable="true"]',
+              )
+            : null;
+        if (control !== null && control !== event.currentTarget) return;
+        onOpen();
+      }}
       onKeyDown={(event) => {
         if (event.target !== event.currentTarget || (event.key !== "Enter" && event.key !== " "))
           return;

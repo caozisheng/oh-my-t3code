@@ -9,26 +9,93 @@ import { DashboardThreadCard } from "./DashboardThreadCard";
 
 it("opens a session on double-click or keyboard activation, while a single click stays on the dashboard", async () => {
   const open = vi.fn();
+  const detailsAction = vi.fn();
+  const status = {
+    label: "Working",
+    colorClass: "text-sky-600",
+    dotClass: "bg-sky-500",
+    pulse: true,
+  };
   await using screen = await render(
     <DashboardThreadCard
       title="Session one"
       subtitle="Project · Machine"
-      status={null}
+      status={status}
       onOpen={open}
     >
-      <p>Session details</p>
+      <button onClick={detailsAction}>Details action</button>
+      <details>
+        <summary>Task details</summary>
+        <p>Subtasks</p>
+      </details>
     </DashboardThreadCard>,
   );
   const card = screen.getByRole("button", { name: "Open session Session one" });
+  const detailsButton = screen.getByRole("button", { name: "Details action" });
   await userEvent.click(card);
   expect(open).not.toHaveBeenCalled();
   await userEvent.dblClick(card);
+  expect(open).toHaveBeenCalledTimes(1);
+  await userEvent.click(detailsButton);
+  expect(detailsAction).toHaveBeenCalledTimes(1);
+  await userEvent.dblClick(detailsButton);
+  expect(detailsAction).toHaveBeenCalledTimes(3);
+  expect(open).toHaveBeenCalledTimes(1);
+  const taskSummary = screen.getByText("Task details");
+  await userEvent.click(taskSummary);
+  expect(taskSummary.element().closest("details")).toHaveProperty("open", true);
+  await userEvent.dblClick(taskSummary);
   expect(open).toHaveBeenCalledTimes(1);
   card.element().focus();
   await userEvent.keyboard("{Enter}");
   expect(open).toHaveBeenCalledTimes(2);
   await userEvent.keyboard(" ");
   expect(open).toHaveBeenCalledTimes(3);
+});
+
+it("marks running sessions for an animated border but leaves idle sessions unmarked", async () => {
+  const status = {
+    label: "Working",
+    colorClass: "text-sky-600",
+    dotClass: "bg-sky-500",
+    pulse: true,
+  };
+  await using running = await render(
+    <DashboardThreadCard
+      title="Running session"
+      subtitle="Project · Machine"
+      status={status}
+      onOpen={() => {}}
+    >
+      <p>Running details</p>
+    </DashboardThreadCard>,
+  );
+  const runningCard = running
+    .getByRole("button", { name: "Open session Running session" })
+    .element();
+  expect(runningCard.className).toContain("dashboard-session-running");
+  expect(getComputedStyle(runningCard, "::before").backgroundImage).toContain("conic-gradient");
+  expect(getComputedStyle(runningCard, "::before").animationName).toBe(
+    "dashboard-session-border-spin",
+  );
+  const runningBorderRule = Array.from(document.styleSheets)
+    .flatMap((sheet) => Array.from(sheet.cssRules))
+    .find((rule) => rule.cssText.includes(".dashboard-session-running"));
+  expect(runningBorderRule?.cssText).toContain("prefers-reduced-motion: no-preference");
+
+  await using idle = await render(
+    <DashboardThreadCard
+      title="Idle session"
+      subtitle="Project · Machine"
+      status={null}
+      onOpen={() => {}}
+    >
+      <p>Idle details</p>
+    </DashboardThreadCard>,
+  );
+  expect(
+    idle.getByRole("button", { name: "Open session Idle session" }).element().className,
+  ).not.toContain("dashboard-session-running");
 });
 
 it("loads only nearby session details and releases them as the grid scrolls", async () => {

@@ -38,7 +38,7 @@ export function ThreadDetailsCard(props: ThreadDetailsCardProps) {
     return (
       <div className="flex h-full min-h-0 flex-col" data-thread-details-panel="dashboard">
         <ScrollArea className="min-h-0 flex-1" viewportTabIndex={-1} chainVerticalScroll>
-          <div inert className="pointer-events-none" data-thread-details-card data-density="full">
+          <div data-thread-details-card data-density="full">
             {props.children("full")}
             {props.footer ? <div className="border-t border-border/65">{props.footer}</div> : null}
           </div>
