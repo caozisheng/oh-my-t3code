@@ -186,6 +186,7 @@ function decide(files, packages, full) {
       rust: everything || rust,
       release_smoke: scriptsChanged,
       mobile_native: files === null || files.some((file) => MOBILE_NATIVE.test(file)),
+      android_build: has("@t3tools/mobile"),
     },
   };
 }
