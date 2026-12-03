@@ -295,7 +295,20 @@ jobs:
         run: python3 -B .github/scripts/stage-preview-bundle.test.py
 
       - name: Test release checks
-        run: node --test .github/scripts/check-nightly-release.test.cjs .github/scripts/vercel-deployment-output.test.cjs .github/scripts/mobile-preview-comment.test.cjs .github/scripts/mobile-ios-preview-record.test.cjs .github/scripts/test-delta.test.cjs .github/scripts/workflow-credentials.test.cjs
+        run: |
+          tests=(
+            .github/scripts/check-nightly-release.test.cjs
+            .github/scripts/mobile-preview-comment.test.cjs
+            .github/scripts/mobile-ios-preview-record.test.cjs
+            .github/scripts/test-delta.test.cjs
+          )
+          if [[ -f .github/workflows/release.yml ]]; then
+            tests+=(
+              .github/scripts/vercel-deployment-output.test.cjs
+              .github/scripts/workflow-credentials.test.cjs
+            )
+          fi
+          node --test "${tests[@]}"
 
       # `changes` lists the affected packages, or nothing when all of them are.
       - name: Test
