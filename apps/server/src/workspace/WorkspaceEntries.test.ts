@@ -446,14 +446,52 @@ it.layer(layerTest, { excludeTestServices: true })("WorkspaceEntries", (it) => {
       }),
     );
 
-    it.effect("returns no specs when the root specs marker is absent", () =>
+    it.effect("discovers root and nested specs without a root SPEC.md marker", () =>
       Effect.gen(function* () {
         const cwd = yield* makeTempDir();
         yield* writeTextFile(
           cwd,
-          "nested/SPEC.md",
-          "---\nid: nested\ntype: module-design\ntitle: Nested\n---\n",
+          "goal-and-requirements.md",
+          "---\nid: product\ntype: goal-and-requirements\ntitle: Product\n---\n",
         );
+        yield* writeTextFile(
+          cwd,
+          "architecture.md",
+          "---\nid: architecture\ntype: architecture-design\nparent: product\n---\n",
+        );
+        yield* writeTextFile(
+          cwd,
+          "nested/SPEC.md",
+          "---\nid: nested\ntype: module-design\ntitle: Nested\nparent: architecture\n---\n",
+        );
+        const workspaceEntries = yield* WorkspaceEntries.WorkspaceEntries;
+
+        const result = yield* workspaceEntries.specGraph({ cwd });
+        expect(result.truncated).toBe(false);
+        expect(result.nodes).toHaveLength(3);
+        expect(result.nodes).toEqual(
+          expect.arrayContaining([
+            expect.objectContaining({ id: "product", path: "goal-and-requirements.md" }),
+            expect.objectContaining({
+              id: "architecture",
+              parent: "product",
+              path: "architecture.md",
+            }),
+            expect.objectContaining({
+              id: "nested",
+              parent: "architecture",
+              path: "nested/SPEC.md",
+            }),
+          ]),
+        );
+      }),
+    );
+
+    it.effect("returns no specs when the workspace contains only ordinary markdown", () =>
+      Effect.gen(function* () {
+        const cwd = yield* makeTempDir();
+        yield* writeTextFile(cwd, "README.md", "# Project\n");
+        yield* writeTextFile(cwd, "docs/guide.md", "---\ntitle: Guide\n---\n# Guide\n");
         const workspaceEntries = yield* WorkspaceEntries.WorkspaceEntries;
 
         expect(yield* workspaceEntries.specGraph({ cwd })).toEqual({ nodes: [], truncated: false });

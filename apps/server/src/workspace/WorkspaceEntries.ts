@@ -660,14 +660,6 @@ export const make = Effect.gen(function* () {
       }
       const entries = entriesExit.value;
       visitedDirectories += 1;
-      if (
-        relativeDirectory === "" &&
-        !entries.some(
-          (entry) => entry.isFile() && ["specs.md", "spec.md"].includes(entry.name.toLowerCase()),
-        )
-      ) {
-        return { nodes: [], truncated: false };
-      }
       for (const entry of entries) {
         if (entry.isSymbolicLink()) continue;
         const relativePath = relativeDirectory ? `${relativeDirectory}/${entry.name}` : entry.name;
