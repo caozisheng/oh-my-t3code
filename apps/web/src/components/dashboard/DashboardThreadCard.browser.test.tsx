@@ -24,6 +24,9 @@ it("opens a session on double-click or keyboard activation, while a single click
       onOpen={open}
     >
       <button onClick={detailsAction}>Details action</button>
+      <div role="switch" tabIndex={0} onClick={detailsAction}>
+        Details switch
+      </div>
       <details>
         <summary>Task details</summary>
         <p>Subtasks</p>
@@ -40,6 +43,9 @@ it("opens a session on double-click or keyboard activation, while a single click
   expect(detailsAction).toHaveBeenCalledTimes(1);
   await userEvent.dblClick(detailsButton);
   expect(detailsAction).toHaveBeenCalledTimes(3);
+  const detailsSwitch = screen.getByRole("switch", { name: "Details switch" });
+  await userEvent.dblClick(detailsSwitch);
+  expect(detailsAction).toHaveBeenCalledTimes(5);
   expect(open).toHaveBeenCalledTimes(1);
   const taskSummary = screen.getByText("Task details");
   await userEvent.click(taskSummary);

@@ -45,7 +45,7 @@ export function DashboardThreadCard({
         const control =
           target instanceof Element
             ? target.closest(
-                'button, a[href], input, select, textarea, summary, [role="button"], [role="link"], [contenteditable="true"]',
+                'button, a[href], input, select, textarea, summary, [role="button"], [role="link"], [role="checkbox"], [role="radio"], [role="switch"], [role="tab"], [role="menuitem"], [role="option"], [contenteditable="true"]',
               )
             : null;
         if (control !== null && control !== event.currentTarget) return;

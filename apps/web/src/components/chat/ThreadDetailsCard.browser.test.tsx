@@ -96,7 +96,15 @@ function Card({
           handle={fixture.handle}
           contentKey={String(rows)}
           readOnly={readOnly}
-          footer={footerRows > 0 ? <div style={{ height: footerRows * 100 }}>Todo</div> : undefined}
+          footer={
+            footerRows > 0 ? (
+              <div style={{ height: footerRows * 100 }}>
+                <button type="button" onClick={onControl}>
+                  Todo action
+                </button>
+              </div>
+            ) : undefined
+          }
         >
           {(density) => (
             <>
@@ -139,7 +147,7 @@ it("stays open once opened", async () => {
   expect(popoverOpen(threadB)).toBe(true);
 });
 
-it("shows full read-only details independently of chat panel visibility and keeps controls interactive", async () => {
+it("keeps read-only details inert while allowing footer controls", async () => {
   using fixture = setup();
   const measure = vi.fn();
   const onControl = vi.fn();
@@ -150,21 +158,19 @@ it("shows full read-only details independently of chat panel visibility and keep
         inline={false}
         fixture={fixture}
         readOnly
+        footerRows={1}
         onControl={onControl}
         onMeasure={measure}
       />
-      <button type="button">Next control</button>
     </>,
   );
 
   await expect.element(page.getByText("Details for thread-b")).toBeVisible();
-  const control = screen.getByRole("button", { name: "Grip" });
-  await userEvent.tab();
-  await expect.element(control).toHaveFocus();
+  expect(screen.getByRole("button", { name: "Grip" }).element().closest("[inert]")).not.toBeNull();
+  const control = screen.getByRole("button", { name: "Todo action" });
+  expect(control.element().closest("[inert]")).toBeNull();
   await userEvent.click(control);
   expect(onControl).toHaveBeenCalledTimes(1);
-  await userEvent.tab();
-  await expect.element(screen.getByRole("button", { name: "Next control" })).toHaveFocus();
   expect(popoverOpen(threadB)).toBe(false);
   expect(measure).not.toHaveBeenCalled();
 });
