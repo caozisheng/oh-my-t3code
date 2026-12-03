@@ -9,6 +9,7 @@ import type {
 
 import { scopeProjectRef } from "@t3tools/client-runtime/environment";
 import { isScratchProject } from "@t3tools/client-runtime/state/projects";
+import { revisionedQuery } from "@t3tools/client-runtime/state/revisionedQuery";
 
 import type { ComposerThreadTarget, DraftId } from "../../composerDraftStore";
 import { useT3ProjectFileState } from "../../hooks/useT3ProjectFileScripts";
@@ -43,10 +44,12 @@ import { ThreadDetailsBlocks } from "./ThreadDetailsBlocks";
 import { useClientSettings } from "../../hooks/useSettings";
 import { useProject, useServerConfigs } from "../../state/entities";
 import { filesystemEnvironment } from "../../state/filesystem";
+import { projectEnvironment } from "../../state/projects";
 import { useEnvironmentQuery } from "../../state/query";
+import { useRightPanelStore } from "../../rightPanelStore";
 import { ThreadDetailsThreadPrRows } from "./ThreadDetailsPrRows";
 import { cn } from "../../lib/utils";
-import { SlidersHorizontalIcon } from "lucide-react";
+import { ListTreeIcon, SlidersHorizontalIcon } from "lucide-react";
 import { ThreadDetailsControl } from "./ThreadDetailsControl";
 import {
   THREAD_DETAILS_PANEL_ICON_CLASS,
@@ -111,6 +114,18 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
     props.activeProjectScripts && visible.scripts ? props.gitCwd : null,
   );
   const activeThreadRef = { environmentId: props.environmentId, threadId: props.threadId };
+  const specsQuery = useEnvironmentQuery(
+    props.isServerThread && !props.draftId && !props.readOnly && props.worktreePath !== null
+      ? revisionedQuery(
+          projectEnvironment.specGraph({
+            environmentId: props.environmentId,
+            input: { cwd: props.worktreePath },
+          }),
+          props.workspaceMutationId,
+        )
+      : null,
+  );
+  const hasSpecs = (specsQuery.data?.nodes.length ?? 0) > 0;
   const project = useProject(scopeProjectRef(props.environmentId, props.projectId));
   const serverConfig = useServerConfigs().get(props.environmentId);
   const tracksFolders = (project?.trackedFolders?.length ?? 0) > 0;
@@ -167,25 +182,41 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
       handle={props.handle}
       readOnly={props.readOnly ?? false}
       footer={
-        visible.tasks ? (
-          <div data-thread-todo-section>
-            {props.taskList ? (
-              <ThreadDetailsTasks plan={props.taskList} compact={false} title={gt`Todo`} />
-            ) : (
-              <ThreadDetailsSection
-                headingId="thread-details-todo-heading"
-                title={gt`Todo`}
-                separated={false}
-              >
-                <p className="px-2.5 text-xs text-muted-foreground">
-                  {gt`No Todo list for this session yet.`}
-                </p>
-              </ThreadDetailsSection>
-            )}
-          </div>
+        visible.tasks || hasSpecs ? (
+          <>
+            {visible.tasks ? (
+              <div data-thread-todo-section>
+                {props.taskList ? (
+                  <ThreadDetailsTasks plan={props.taskList} compact={false} title={gt`Todo`} />
+                ) : (
+                  <ThreadDetailsSection
+                    headingId="thread-details-todo-heading"
+                    title={gt`Todo`}
+                    separated={false}
+                  >
+                    <p className="px-2.5 text-xs text-muted-foreground">
+                      {gt`No Todo list for this session yet.`}
+                    </p>
+                  </ThreadDetailsSection>
+                )}
+              </div>
+            ) : null}
+            {hasSpecs ? (
+              <div className="p-2">
+                <ThreadDetailsControl
+                  onClick={() => useRightPanelStore.getState().open(activeThreadRef, "specs")}
+                >
+                  <ListTreeIcon className={THREAD_DETAILS_PANEL_ICON_CLASS} aria-hidden />
+                  <span className={THREAD_DETAILS_PANEL_LABEL_CLASS}>{gt`Specs`}</span>
+                </ThreadDetailsControl>
+              </div>
+            ) : null}
+          </>
         ) : null
       }
-      contentKey={`${order.join()}:${THREAD_DETAILS_ITEMS.filter((item) => visible[item.id])
+      contentKey={`${hasSpecs}:${order.join()}:${THREAD_DETAILS_ITEMS.filter(
+        (item) => visible[item.id],
+      )
         .map((item) => item.id)
         .join()}`}
       onContextMenu={(event) => {
