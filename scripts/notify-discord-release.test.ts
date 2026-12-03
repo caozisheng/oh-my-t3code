@@ -1,3 +1,7 @@
+// @effect-diagnostics nodeBuiltinImport:off - Skip workflow-specific tests when the fork removes release workflows.
+import * as NodeFS from "node:fs";
+import * as NodePath from "node:path";
+
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
 import * as Cause from "effect/Cause";
@@ -332,7 +336,9 @@ function workflowRun(workflow: string, stepName: string) {
 }
 
 it.layer(NodeServices.layer)("Discord release CLI and workflow", (it) => {
-  it.effect("passes the published nightly body from the workflow to ordered sends", () =>
+  it.effect.skipIf(
+    !NodeFS.existsSync(NodePath.resolve(import.meta.dirname, "../.github/workflows/release.yml")),
+  )("passes the published nightly body from the workflow to ordered sends", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
       const path = yield* Path.Path;
