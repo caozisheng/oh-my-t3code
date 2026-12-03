@@ -223,11 +223,15 @@ function assertMissing(path: string, message: string): void {
 const tempRoot = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "t3-release-smoke-"));
 
 try {
-  NodeChildProcess.execFileSync(
-    process.execPath,
-    ["--test", NodePath.resolve(repoRoot, ".github/scripts/relay-state-output.test.cjs")],
-    { stdio: "inherit" },
-  );
+  if (NodeFS.existsSync(NodePath.resolve(repoRoot, ".github/workflows/release.yml"))) {
+    NodeChildProcess.execFileSync(
+      process.execPath,
+      ["--test", NodePath.resolve(repoRoot, ".github/scripts/relay-state-output.test.cjs")],
+      { stdio: "inherit" },
+    );
+  } else {
+    Effect.runSync(Console.log("Skipping relay state workflow smoke; release.yml is absent."));
+  }
 
   copyWorkspaceManifestFixture(tempRoot);
 

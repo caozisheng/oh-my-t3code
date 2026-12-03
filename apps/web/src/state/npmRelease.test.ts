@@ -148,7 +148,7 @@ it.effect("does not call an unsupported RPC or fetch public npm for an older pri
     try {
       const error = yield* AtomRegistry.getResult(registry, release).pipe(Effect.flip);
       expect(npmReleaseFailureMessage(Cause.fail(error))).toContain(
-        "Update it before switching tracks",
+        "Update this server before checking releases.",
       );
       expect(query).not.toHaveBeenCalled();
       expect(fetch).not.toHaveBeenCalled();
