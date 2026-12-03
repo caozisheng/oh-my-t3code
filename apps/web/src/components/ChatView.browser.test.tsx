@@ -1177,6 +1177,79 @@ it("opens Specs from the right-panel surface menu without a separate toggle", as
   expect(page.getByRole("button", { name: "Toggle Specs panel" }).query()).toBeNull();
 });
 
+it("opens Specs from session details only for a worktree with specs", async () => {
+  await page.viewport(2400, 1000);
+  const style = document.createElement("style");
+  style.textContent = stylesheet;
+  document.head.append(style);
+  using _style = { [Symbol.dispose]: () => style.remove() };
+  const thread = {
+    ...threadWithHistory("thread-details-specs", 1),
+    worktreePath: "/workspace/with-specs",
+  };
+  const empty = {
+    ...threadWithHistory("thread-details-no-specs", 1),
+    worktreePath: "/workspace/without-specs",
+  };
+  const local = threadWithHistory("thread-details-local-specs", 1);
+  using _environment = installFakeEnvironment([thread, empty, local]);
+  const discovered: string[] = [];
+  using _specs = answerRpc(WS_METHODS.projectsSpecGraph, ({ cwd }: { cwd: string }) => {
+    discovered.push(cwd);
+    return Effect.succeed({
+      nodes:
+        cwd === empty.worktreePath
+          ? []
+          : [
+              {
+                id: "details-spec",
+                type: "goal-and-requirements",
+                title: "Worktree spec",
+                path: "specs.md",
+                dependsOn: [],
+                references: [],
+                implements: [],
+                tags: [],
+              },
+            ],
+      truncated: false,
+    });
+  });
+  __setClientSettingsForTests({
+    ...DEFAULT_CLIENT_SETTINGS,
+    onboardingCompletedAt: "2026-01-01T00:00:00.000Z",
+    threadDetailsItems: { tasks: false },
+  });
+  const router = getRouter(
+    createMemoryHistory({ initialEntries: [`/${ENVIRONMENT_ID}/${thread.id}`] }),
+  );
+  await router.load();
+  // AppRoot provides its own router.
+  await using _app = await render(<AppRoot router={router} />, { router: false });
+  const specsLink = page
+    .getByRole("region", { name: "Thread details" })
+    .getByRole("button", { name: "Specs", exact: true });
+  await expect.element(specsLink).toBeVisible();
+  expect(new Set(discovered)).toEqual(new Set([thread.worktreePath]));
+  await specsLink.click();
+  await expect.element(page.getByRole("tree", { name: "Project spec graph" })).toBeVisible();
+  await specsLink.click();
+  await expect.element(page.getByRole("tree", { name: "Project spec graph" })).toBeVisible();
+  expect(page.getByRole("button", { name: "Close Specs panel" }).elements()).toHaveLength(1);
+  await page.getByRole("button", { name: "Close Specs panel" }).click();
+  await expect
+    .element(page.getByRole("region", { name: "Specs", exact: true }))
+    .not.toBeInTheDocument();
+
+  await router.navigate({ to: `/${ENVIRONMENT_ID}/${empty.id}` });
+  await vi.waitFor(() => expect(discovered).toContain(empty.worktreePath));
+  await expect.element(specsLink).not.toBeInTheDocument();
+  await router.navigate({ to: `/${ENVIRONMENT_ID}/${local.id}` });
+  await expect.element(page.getByTestId("composer-editor")).toBeVisible();
+  await expect.element(specsLink).not.toBeInTheDocument();
+  expect(new Set(discovered)).toEqual(new Set([thread.worktreePath, empty.worktreePath]));
+});
+
 it("Cmd+W closes the selected right-panel tabs together", async () => {
   await page.viewport(1280, 800);
   const thread = threadWithHistory("thread-close-selected-tabs", 1);
