@@ -1,9 +1,10 @@
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { m as resolveMessage } from "~/i18n/messages";
 import { ProviderInstanceIcon } from "../chat/ProviderInstanceIcon";
+import { OhMyPiIcon } from "../Icons";
 
 import { Radio as RadioPrimitive } from "@base-ui/react/radio";
-import { CheckIcon, ChevronDownIcon, TerminalIcon } from "lucide-react";
+import { CheckIcon, ChevronDownIcon } from "lucide-react";
 import { useState } from "react";
 import { msg, T, useGT, useMessages, Var } from "gt-react";
 import type { MessageResolver } from "../../i18n/messages";
@@ -554,7 +555,7 @@ export function AddProviderInstanceDialog({
                               })
                             }
                           >
-                            <TerminalIcon />
+                            <OhMyPiIcon className="size-4" />
                             <span className="flex-1 text-left">oh-my-pi</span>
                           </Button>
                         </div>
