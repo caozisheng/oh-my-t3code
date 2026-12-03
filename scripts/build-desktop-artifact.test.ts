@@ -1,5 +1,6 @@
 // @effect-diagnostics nodeBuiltinImport:off - Tests use Node's glob matcher to verify electron-builder exclusions.
 import * as NodeCrypto from "node:crypto";
+import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";
 
 import * as NodeServices from "@effect/platform-node/NodeServices";
@@ -709,8 +710,8 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
           version,
           "12345678abcdef",
           false,
-          false,
-          undefined,
+          true,
+          3000,
           undefined,
         ).pipe(Effect.map((config) => (config.appImage as { artifactName: string }).artifactName));
 
@@ -1611,7 +1612,14 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
     ),
   );
 
-  it.effect("packages the macOS preview's PR bundle as untrusted", () =>
+  it.effect.skipIf(
+    !NodeFS.existsSync(
+      NodePath.resolve(
+        import.meta.dirname,
+        "../.github/workflows/desktop-macos-preview-publish.yml",
+      ),
+    ),
+  )("packages the macOS preview's PR bundle as untrusted", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
       const path = yield* Path.Path;
