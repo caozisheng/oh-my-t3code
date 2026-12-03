@@ -6102,6 +6102,14 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
                 context.messagePhases.set(payload.item.id, payload.item.phase);
               if (payload.item.delivery === "async") context.asyncMessageIds.add(payload.item.id);
               if (payload.item.phase == null || payload.item.phase === "final_answer") {
+                const retried = context.retriedFinalAnswers;
+                if (retried !== undefined) {
+                  for (const [id, state] of retried) {
+                    if (id !== payload.item.id && state === "awaiting-replacement") {
+                      retried.set(id, "superseded");
+                    }
+                  }
+                }
                 context.retriedFinalAnswers?.delete(payload.item.id);
                 yield* Ref.update(finalAnswerItemIdsByTurn, (current) => {
                   const updated = new Map(current);
