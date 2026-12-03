@@ -79,6 +79,40 @@ it("refines unknown GitLab remotes with mixed-case provider hosts", () => {
   });
 });
 
+it.effect("preserves HTTP for a self-hosted GitLab at an internal IP", () =>
+  Effect.gen(function* () {
+    const provider = yield* makeProvider({});
+    let resolvedBaseUrl: string | undefined;
+    const identity = {
+      canonicalKey: "192.168.110.77/group/project",
+      locator: {
+        source: "git-remote" as const,
+        remoteName: "origin",
+        remoteUrl: "http://192.168.110.77/group/project.git",
+      },
+      rootPath: "/repo",
+      provider: SourceControlProviderKind.make("unknown"),
+    };
+
+    const refined = yield* provider.refineRepositoryIdentity!({
+      identity,
+      resolveContext: (input) => {
+        resolvedBaseUrl = input.context.provider.baseUrl;
+        return Effect.succeed({
+          ...input.context,
+          provider: {
+            ...input.context.provider,
+            kind: SourceControlProviderKind.make("gitlab"),
+          },
+        });
+      },
+    });
+
+    assert.strictEqual(resolvedBaseUrl, "http://192.168.110.77");
+    assert.strictEqual(refined.provider, SourceControlProviderKind.make("gitlab"));
+  }),
+);
+
 it("tells a host glab has no login for apart from output that cannot say", () => {
   const refine = (stderr: string) =>
     GitLabSourceControlProvider.discovery.refineUnknownRemote?.({
@@ -220,6 +254,35 @@ it.effect(
         { headSelectors: ["feature"], limit: 100 },
       );
     }),
+);
+
+it.effect("passes an HTTP GitLab remote through to the CLI", () =>
+  Effect.gen(function* () {
+    let cliHost: string | undefined;
+    const provider = yield* makeProvider({
+      listMergeRequests: (input) => {
+        cliHost = input.host;
+        return Effect.succeed([]);
+      },
+    });
+
+    yield* provider.listChangeRequests({
+      cwd: "/repo",
+      context: {
+        provider: {
+          kind: SourceControlProviderKind.make("gitlab"),
+          name: "192.168.110.77",
+          baseUrl: "http://192.168.110.77",
+        },
+        remoteName: "origin",
+        remoteUrl: "http://192.168.110.77/group/project.git",
+      },
+      headSelector: "feature",
+      state: "open",
+    });
+
+    assert.strictEqual(cliHost, "http://192.168.110.77/group/project.git");
+  }),
 );
 
 it.effect.each(["merge_requests", "issues"])(

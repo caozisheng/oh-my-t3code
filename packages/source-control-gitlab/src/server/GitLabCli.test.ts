@@ -360,12 +360,27 @@ layer("GitLabCli.layer", (it) => {
       repository: "https://gitlab.example.com:8443/group/sub/project.git",
       args: ["api", "--hostname", "gitlab.example.com:8443", "projects/group%2Fsub%2Fproject"],
       // The environment token is the default host's login, not this host's.
-      env: { GITLAB_TOKEN: "", GITLAB_ACCESS_TOKEN: "", OAUTH_TOKEN: "" },
+      env: {
+        GLAB_API_PROTOCOL: "https",
+        GITLAB_TOKEN: "",
+        GITLAB_ACCESS_TOKEN: "",
+        OAUTH_TOKEN: "",
+      },
     },
     {
       repository: "https://gitlab.com/group/project/-/tree/main",
       args: ["api", "--hostname", "gitlab.com", "projects/group%2Fproject"],
-      env: {},
+      env: { GLAB_API_PROTOCOL: "https" },
+    },
+    {
+      repository: "http://192.168.110.77/group/project.git",
+      args: ["api", "--hostname", "192.168.110.77", "projects/group%2Fproject"],
+      env: {
+        GLAB_API_PROTOCOL: "http",
+        GITLAB_TOKEN: "",
+        GITLAB_ACCESS_TOKEN: "",
+        OAUTH_TOKEN: "",
+      },
     },
   ])("looks up $repository by its project path", ({ repository, args, env }) =>
     Effect.gen(function* () {
@@ -387,6 +402,31 @@ layer("GitLabCli.layer", (it) => {
 
       expect(mockedRun).toHaveBeenCalledWith(
         expect.objectContaining({ command: "glab", args, env }),
+      );
+    }),
+  );
+
+  it.effect("uses the HTTP protocol for a named self-hosted IP host", () =>
+    Effect.gen(function* () {
+      mockedRun.mockReturnValueOnce(Effect.succeed(processOutput("{}")));
+
+      const glab = yield* GitLabCli.GitLabCli;
+      yield* glab.execute({
+        cwd: "/repo",
+        host: "http://user:password@192.168.110.77/group/project.git",
+        args: ["api", "user"],
+      });
+
+      expect(mockedRun).toHaveBeenCalledWith(
+        expect.objectContaining({
+          env: {
+            GITLAB_HOST: "192.168.110.77",
+            GLAB_API_PROTOCOL: "http",
+            GITLAB_TOKEN: "",
+            GITLAB_ACCESS_TOKEN: "",
+            OAUTH_TOKEN: "",
+          },
+        }),
       );
     }),
   );
@@ -427,7 +467,12 @@ layer("GitLabCli.layer", (it) => {
     {
       remote: "git@gitlab.com:group/project.git",
       reference: "https://gitlab.example.com/group/project/-/merge_requests/42",
-      withheld: { GITLAB_TOKEN: "", GITLAB_ACCESS_TOKEN: "", OAUTH_TOKEN: "" },
+      withheld: {
+        GLAB_API_PROTOCOL: "https",
+        GITLAB_TOKEN: "",
+        GITLAB_ACCESS_TOKEN: "",
+        OAUTH_TOKEN: "",
+      },
     },
   ])(
     "keeps the environment token from the host glab picks for $reference in a $remote checkout",
