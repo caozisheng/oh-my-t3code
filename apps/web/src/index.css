@@ -618,6 +618,46 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
   will-change: var(--visible-animation-will-change, auto);
 }
 
+@keyframes dashboard-session-border-spin {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+@utility dashboard-session-running {
+  position: relative;
+
+  &::before {
+    position: absolute;
+    z-index: 1;
+    pointer-events: none;
+    content: "";
+    inset: 0;
+    padding: 1px;
+    border-radius: inherit;
+    background: conic-gradient(
+      transparent 0deg 285deg,
+      #f59e0b 318deg,
+      #fde68a 340deg,
+      transparent 360deg
+    );
+    -webkit-mask:
+      linear-gradient(#fff 0 0) content-box,
+      linear-gradient(#fff 0 0);
+    -webkit-mask-composite: xor;
+    mask:
+      linear-gradient(#fff 0 0) content-box,
+      linear-gradient(#fff 0 0);
+    mask-composite: exclude;
+  }
+
+  @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+    &::before {
+      animation: dashboard-session-border-spin 4s linear infinite;
+    }
+  }
+}
+
 @keyframes live-activity-focus {
   from {
     transform: translateX(0);

@@ -115,7 +115,7 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
   );
   const activeThreadRef = { environmentId: props.environmentId, threadId: props.threadId };
   const specsQuery = useEnvironmentQuery(
-    props.isServerThread && !props.draftId && !props.readOnly && props.worktreePath !== null
+    props.isServerThread && !props.draftId && props.worktreePath !== null
       ? revisionedQuery(
           projectEnvironment.specGraph({
             environmentId: props.environmentId,

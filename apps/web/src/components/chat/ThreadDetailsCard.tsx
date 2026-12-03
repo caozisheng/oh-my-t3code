@@ -40,8 +40,10 @@ export function ThreadDetailsCard(props: ThreadDetailsCardProps) {
         <ScrollArea className="min-h-0 flex-1" viewportTabIndex={-1} chainVerticalScroll>
           <div inert className="pointer-events-none" data-thread-details-card data-density="full">
             {props.children("full")}
-            {props.footer ? <div className="border-t border-border/65">{props.footer}</div> : null}
           </div>
+          {props.footer ? (
+            <div className="pointer-events-auto border-t border-border/65">{props.footer}</div>
+          ) : null}
         </ScrollArea>
       </div>
     );
