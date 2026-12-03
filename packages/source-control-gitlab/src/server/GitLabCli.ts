@@ -1,4 +1,6 @@
 import * as Context from "effect/Context";
+import * as Cache from "effect/Cache";
+import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as FileSystem from "effect/FileSystem";
@@ -308,6 +310,7 @@ export class GitLabCli extends Context.Service<
       readonly cwd: string;
       readonly host?: string | undefined;
       readonly apiProtocol?: "http" | "https" | undefined;
+      readonly inferApiProtocolFromRemote?: boolean | undefined;
       /** A host named in the arguments instead of through `host`. See `ENVIRONMENT_TOKEN_VARIABLES`. */
       readonly callerNamedHost?: string | undefined;
       readonly args: ReadonlyArray<string>;
@@ -544,6 +547,8 @@ export const hostOf = (value: string) => {
   return trimmed.toLowerCase().replace(/\/.*$/, "");
 };
 
+const remoteProtocolCacheKey = (cwd: string, host: string) => `${cwd}\0${host}`;
+
 /** @public */
 export const make = Effect.gen(function* () {
   const { process } = yield* SourceControlHost.SourceControlHost;
@@ -551,6 +556,37 @@ export const make = Effect.gen(function* () {
   const environment = yield* HostProcess.Environment;
   const defaultGitLabHost = defaultHost(environment);
   const defaultHostname = defaultGitLabHost.replace(/:\d+$/, "");
+  const remoteApiProtocols = yield* Cache.makeWith(
+    (key: string) => {
+      const separator = key.indexOf("\0");
+      const cwd = key.slice(0, separator);
+      const host = key.slice(separator + 1);
+      return process
+        .run({
+          operation: "GitLabCli.remoteProtocol",
+          command: "git",
+          args: ["remote", "-v"],
+          cwd,
+          allowNonZeroExit: true,
+          timeoutMs: 3_000,
+          maxOutputBytes: 16_000,
+        })
+        .pipe(
+          Effect.map((result) => {
+            for (const line of result.stdout.split("\n")) {
+              const remoteUrl = line.trim().split(/\s+/)[1] ?? "";
+              const remote = parseGitRemoteHost(remoteUrl);
+              if (remote?.host !== host) continue;
+              const protocol = apiProtocolOf(remoteUrl);
+              if (protocol !== undefined) return protocol;
+            }
+            return null;
+          }),
+          Effect.orElseSucceed(() => null),
+        );
+    },
+    { capacity: 256, timeToLive: () => Duration.minutes(5) },
+  );
 
   // With no host named, glab picks one from the checkout's remotes.
   const checkoutHasOtherHost = (cwd: string) =>
@@ -579,7 +615,15 @@ export const make = Effect.gen(function* () {
   ) {
     const namedHosts = [input.host, input.callerNamedHost].filter((host) => host !== undefined);
     const apiProtocol =
-      input.apiProtocol ?? apiProtocolOf(input.host) ?? apiProtocolOf(input.callerNamedHost);
+      input.apiProtocol ??
+      apiProtocolOf(input.host) ??
+      apiProtocolOf(input.callerNamedHost) ??
+      (input.inferApiProtocolFromRemote === true && input.host !== undefined
+        ? yield* Cache.get(
+            remoteApiProtocols,
+            remoteProtocolCacheKey(input.cwd, hostOf(input.host)),
+          )
+        : null);
     const withholdToken =
       namedHosts.length > 0
         ? namedHosts.some((host) => hostOf(host) !== defaultGitLabHost)
@@ -593,7 +637,7 @@ export const make = Effect.gen(function* () {
         env: {
           // glab may otherwise prefer a different checkout remote.
           ...(input.host === undefined ? {} : { GITLAB_HOST: hostOf(input.host) }),
-          ...(apiProtocol === undefined ? {} : { GLAB_API_PROTOCOL: apiProtocol }),
+          ...(apiProtocol == null ? {} : { GLAB_API_PROTOCOL: apiProtocol }),
           ...(withholdToken ? WITHOUT_ENVIRONMENT_TOKEN : {}),
         },
         classifyFailure: classifyGlabFailure,
