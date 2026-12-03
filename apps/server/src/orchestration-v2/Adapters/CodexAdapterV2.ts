@@ -4500,7 +4500,7 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
           emit:
             /* Provider events include streaming deltas; avoid a span for each update. */
             Effect.fnUntraced(function* (update) {
-              if (update.text.trim().length === 0) return;
+              if (update.text.trim().length === 0 && !update.discarded) return;
               const context = yield* awaitActiveTurn(update.turnId);
               if (context === undefined) {
                 return;
