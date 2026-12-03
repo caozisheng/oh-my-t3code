@@ -7591,9 +7591,13 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
                 });
               }
               const retried = input.context.retriedFinalAnswers;
+              const incompleteFinalAnswers = (yield* Ref.get(finalAnswerItemIdsByTurn)).get(
+                input.nativeTurnId,
+              );
               const discardRetriedAnswer =
-                input.status === "completed" && retried?.size
+                input.status === "completed" && (retried?.size || incompleteFinalAnswers?.size)
                   ? (id: string) =>
+                      (retried?.has(id) === true || incompleteFinalAnswers?.has(id) === true) &&
                       !input.reportedAgentItemIds?.has(id)
                   : undefined;
               yield* agentMessageDeltas.flushTurn(input.nativeTurnId, discardRetriedAnswer);
