@@ -6,7 +6,7 @@ import { render } from "../../../test/render";
 import { ThreadDetailsTasks } from "./ThreadDetailsTasks";
 import type { TaskListPlan } from "@t3tools/shared/taskPlan";
 
-it("expands task steps by keyboard and preserves the open task through progress updates", async () => {
+it("shows all tasks by default and preserves user collapse through progress updates", async () => {
   const plan: TaskListPlan = {
     id: PlanId.make("plan-tasks"),
     threadId: ThreadId.make("thread-tasks"),
@@ -29,13 +29,16 @@ it("expands task steps by keyboard and preserves the open task through progress 
           { id: "ui", text: "Render child progress", status: "running" },
         ],
       },
+      { id: "verify", text: "Verify the rendered tasks", status: "pending" },
     ],
   };
   await using screen = await render(<ThreadDetailsTasks plan={plan} compact={false} />);
+  expect(document.querySelectorAll("[data-thread-details-task-list] > li")).toHaveLength(2);
   await expect
     .element(page.getByText("Render child progress", { exact: true }).first())
     .toBeVisible();
   await expect.element(page.getByText("Schema round-trip passes")).not.toBeVisible();
+
   const summary = document.querySelector<HTMLElement>("summary")!;
   summary.focus();
   await userEvent.keyboard("{Enter}");

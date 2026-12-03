@@ -27,7 +27,7 @@ export function ThreadDetailsTasks({
   readonly title?: string;
 }) {
   const gt = useGT();
-  const [expanded, setExpanded] = useState(false);
+  const [expanded, setExpanded] = useState(true);
   const done = plan.steps.filter(taskIsCompleted).length;
   const current = currentPlanTask(plan.steps);
   const count = (
