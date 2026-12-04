@@ -103,6 +103,7 @@ layer("GitLabCli.layer", (it) => {
         ),
         "authentication",
       );
+      assert.strictEqual(classifyFailure?.('{"message":"401 Unauthorized"}'), "authentication");
     }),
   );
 
@@ -358,10 +359,12 @@ layer("GitLabCli.layer", (it) => {
     { repository: "group/project", args: ["api", "projects/group%2Fproject"], env: {} },
     {
       repository: "https://gitlab.example.com:8443/group/sub/project.git",
-      args: ["api", "--hostname", "gitlab.example.com:8443", "projects/group%2Fsub%2Fproject"],
+      args: ["api", "--hostname", "gitlab.example.com", "projects/group%2Fsub%2Fproject"],
       // The environment token is the default host's login, not this host's.
       env: {
-        GLAB_API_PROTOCOL: "https",
+        API_PROTOCOL: "https",
+        GITLAB_API_HOST: "gitlab.example.com:8443",
+        GITLAB_HOST: "gitlab.example.com",
         GITLAB_TOKEN: "",
         GITLAB_ACCESS_TOKEN: "",
         OAUTH_TOKEN: "",
@@ -370,13 +373,19 @@ layer("GitLabCli.layer", (it) => {
     {
       repository: "https://gitlab.com/group/project/-/tree/main",
       args: ["api", "--hostname", "gitlab.com", "projects/group%2Fproject"],
-      env: { GLAB_API_PROTOCOL: "https" },
+      env: {
+        API_PROTOCOL: "https",
+        GITLAB_API_HOST: "gitlab.com",
+        GITLAB_HOST: "gitlab.com",
+      },
     },
     {
-      repository: "http://192.168.110.77/group/project.git",
+      repository: "http://192.168.110.77:8929/group/project.git",
       args: ["api", "--hostname", "192.168.110.77", "projects/group%2Fproject"],
       env: {
-        GLAB_API_PROTOCOL: "http",
+        GITLAB_API_HOST: "192.168.110.77:8929",
+        GITLAB_HOST: "192.168.110.77",
+        API_PROTOCOL: "http",
         GITLAB_TOKEN: "",
         GITLAB_ACCESS_TOKEN: "",
         OAUTH_TOKEN: "",
@@ -421,7 +430,44 @@ layer("GitLabCli.layer", (it) => {
         expect.objectContaining({
           env: {
             GITLAB_HOST: "192.168.110.77",
-            GLAB_API_PROTOCOL: "http",
+            GITLAB_API_HOST: "192.168.110.77",
+            API_PROTOCOL: "http",
+            GITLAB_TOKEN: "",
+            GITLAB_ACCESS_TOKEN: "",
+            OAUTH_TOKEN: "",
+          },
+        }),
+      );
+    }),
+  );
+
+  it.effect("uses a matching HTTP remote when the named host has no scheme", () =>
+    Effect.gen(function* () {
+      mockedRun.mockImplementation((input) =>
+        Effect.succeed(
+          processOutput(
+            input.command === "git"
+              ? "origin\thttp://192.168.110.77:8929/rimelynx/platform/cyclehub.git (fetch)\n"
+              : "{}",
+          ),
+        ),
+      );
+
+      const glab = yield* GitLabCli.GitLabCli;
+      yield* glab.execute({
+        cwd: "/repo",
+        host: "192.168.110.77",
+        inferApiProtocolFromRemote: true,
+        args: ["api", "user"],
+      });
+
+      expect(mockedRun).toHaveBeenCalledWith(
+        expect.objectContaining({
+          command: "glab",
+          env: {
+            GITLAB_HOST: "192.168.110.77",
+            GITLAB_API_HOST: "192.168.110.77:8929",
+            API_PROTOCOL: "http",
             GITLAB_TOKEN: "",
             GITLAB_ACCESS_TOKEN: "",
             OAUTH_TOKEN: "",
@@ -447,7 +493,9 @@ layer("GitLabCli.layer", (it) => {
         yield* glab.execute({ cwd: "/repo", host, args: ["api", "user"] });
 
         expect(mockedRun).toHaveBeenCalledWith(
-          expect.objectContaining({ env: { GITLAB_HOST: host, ...withheld } }),
+          expect.objectContaining({
+            env: { GITLAB_HOST: host, GITLAB_API_HOST: host, ...withheld },
+          }),
         );
       }),
   );
@@ -468,7 +516,9 @@ layer("GitLabCli.layer", (it) => {
       remote: "git@gitlab.com:group/project.git",
       reference: "https://gitlab.example.com/group/project/-/merge_requests/42",
       withheld: {
-        GLAB_API_PROTOCOL: "https",
+        GITLAB_HOST: "gitlab.example.com",
+        GITLAB_API_HOST: "gitlab.example.com",
+        API_PROTOCOL: "https",
         GITLAB_TOKEN: "",
         GITLAB_ACCESS_TOKEN: "",
         OAUTH_TOKEN: "",

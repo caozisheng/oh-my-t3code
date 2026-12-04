@@ -1,4 +1,6 @@
 import * as Context from "effect/Context";
+import * as Cache from "effect/Cache";
+import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as FileSystem from "effect/FileSystem";
@@ -308,6 +310,7 @@ export class GitLabCli extends Context.Service<
       readonly cwd: string;
       readonly host?: string | undefined;
       readonly apiProtocol?: "http" | "https" | undefined;
+      readonly inferApiProtocolFromRemote?: boolean | undefined;
       /** A host named in the arguments instead of through `host`. See `ENVIRONMENT_TOKEN_VARIABLES`. */
       readonly callerNamedHost?: string | undefined;
       readonly args: ReadonlyArray<string>;
@@ -503,11 +506,24 @@ const apiProtocolOf = (value: string | undefined): "http" | "https" | undefined 
   }
 };
 
+const hostPartsOf = (value: string) => {
+  const authority = hostOf(value);
+  const remote = parseGitRemoteHost(`https://${authority}`);
+  return remote === null
+    ? { hostname: authority, authority }
+    : { hostname: remote.hostname, authority: remote.host };
+};
+
 // glab prints a missing project or merge request as a bare 404, and an expired
 // OAuth login as an `invalid_grant` refresh failure without suggesting `glab auth login`.
 const classifyGlabFailure = (stderr: string): VcsProcessExitFailureKind | null => {
   const normalized = stderr.toLowerCase();
-  if (normalized.includes("glab auth login") || normalized.includes("invalid_grant")) {
+  if (
+    normalized.includes("glab auth login") ||
+    normalized.includes("invalid_grant") ||
+    normalized.includes("401") ||
+    normalized.includes("unauthorized")
+  ) {
     return "authentication";
   }
 
@@ -544,6 +560,8 @@ export const hostOf = (value: string) => {
   return trimmed.toLowerCase().replace(/\/.*$/, "");
 };
 
+const remoteProtocolCacheKey = (cwd: string, host: string) => `${cwd}\0${host}`;
+
 /** @public */
 export const make = Effect.gen(function* () {
   const { process } = yield* SourceControlHost.SourceControlHost;
@@ -551,6 +569,38 @@ export const make = Effect.gen(function* () {
   const environment = yield* HostProcess.Environment;
   const defaultGitLabHost = defaultHost(environment);
   const defaultHostname = defaultGitLabHost.replace(/:\d+$/, "");
+  const remoteApiProtocols = yield* Cache.makeWith(
+    (key: string) => {
+      const separator = key.indexOf("\0");
+      const cwd = key.slice(0, separator);
+      const host = key.slice(separator + 1);
+      const hostname = parseGitRemoteHost(`https://${host}`)?.hostname ?? host;
+      return process
+        .run({
+          operation: "GitLabCli.remoteProtocol",
+          command: "git",
+          args: ["remote", "-v"],
+          cwd,
+          allowNonZeroExit: true,
+          timeoutMs: 3_000,
+          maxOutputBytes: 16_000,
+        })
+        .pipe(
+          Effect.map((result) => {
+            for (const line of result.stdout.split("\n")) {
+              const remoteUrl = line.trim().split(/\s+/)[1] ?? "";
+              const remote = parseGitRemoteHost(remoteUrl);
+              if (remote?.hostname !== hostname) continue;
+              const protocol = apiProtocolOf(remoteUrl);
+              if (protocol !== undefined) return { host: remote.host, protocol };
+            }
+            return null;
+          }),
+          Effect.orElseSucceed(() => null),
+        );
+    },
+    { capacity: 256, timeToLive: () => Duration.minutes(5) },
+  );
 
   // With no host named, glab picks one from the checkout's remotes.
   const checkoutHasOtherHost = (cwd: string) =>
@@ -577,9 +627,29 @@ export const make = Effect.gen(function* () {
     input: Parameters<GitLabCli["Service"]["execute"]>[0],
     mapError: (error: VcsError) => GitLabCliError,
   ) {
-    const namedHosts = [input.host, input.callerNamedHost].filter((host) => host !== undefined);
+    const inferredApiHost =
+      input.inferApiProtocolFromRemote === true && input.host !== undefined
+        ? yield* Cache.get(
+            remoteApiProtocols,
+            remoteProtocolCacheKey(input.cwd, hostOf(input.host)),
+          )
+        : null;
+    const hostnameArg = input.args.indexOf("--hostname");
+    const namedHostname =
+      input.callerNamedHost ??
+      (hostnameArg < 0 ? undefined : input.args[hostnameArg + 1]) ??
+      input.host;
+    const apiHost =
+      inferredApiHost?.host ?? (namedHostname === undefined ? undefined : hostOf(namedHostname));
+    const apiHostParts = apiHost === undefined ? undefined : hostPartsOf(apiHost);
     const apiProtocol =
-      input.apiProtocol ?? apiProtocolOf(input.host) ?? apiProtocolOf(input.callerNamedHost);
+      input.apiProtocol ??
+      apiProtocolOf(input.callerNamedHost) ??
+      apiProtocolOf(input.host) ??
+      inferredApiHost?.protocol;
+    const namedHosts = [apiHost, input.host, input.callerNamedHost, inferredApiHost?.host].filter(
+      (host) => host !== undefined,
+    );
     const withholdToken =
       namedHosts.length > 0
         ? namedHosts.some((host) => hostOf(host) !== defaultGitLabHost)
@@ -588,12 +658,18 @@ export const make = Effect.gen(function* () {
       .run({
         operation: "GitLabCli.execute",
         command: "glab",
-        args: input.args,
+        args:
+          hostnameArg < 0 || apiHostParts === undefined
+            ? input.args
+            : input.args.map((arg, index) =>
+                index === hostnameArg + 1 ? apiHostParts.hostname : arg,
+              ),
         cwd: input.cwd,
         env: {
           // glab may otherwise prefer a different checkout remote.
-          ...(input.host === undefined ? {} : { GITLAB_HOST: hostOf(input.host) }),
-          ...(apiProtocol === undefined ? {} : { GLAB_API_PROTOCOL: apiProtocol }),
+          ...(apiHostParts === undefined ? {} : { GITLAB_HOST: apiHostParts.hostname }),
+          ...(apiHostParts === undefined ? {} : { GITLAB_API_HOST: apiHostParts.authority }),
+          ...(apiProtocol == null ? {} : { API_PROTOCOL: apiProtocol }),
           ...(withholdToken ? WITHOUT_ENVIRONMENT_TOKEN : {}),
         },
         classifyFailure: classifyGlabFailure,

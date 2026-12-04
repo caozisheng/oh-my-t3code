@@ -215,6 +215,7 @@ export const make: Effect.Effect<IssueTrackerApi, never, GitLabCli.GitLabCli> = 
         .execute({
           cwd: input.cwd,
           host: input.host,
+          inferApiProtocolFromRemote: true,
           args: [
             "api",
             input.path,

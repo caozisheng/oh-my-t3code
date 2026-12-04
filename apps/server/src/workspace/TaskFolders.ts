@@ -895,7 +895,9 @@ const make = Effect.gen(function* () {
     }
     const base = path.join(
       parent,
-      path.basename(taskPlan.anchor) || "workspace",
+      ...(creationSettings.worktreesInProjectDirectory
+        ? []
+        : [path.basename(taskPlan.anchor) || "workspace"]),
       `${prefix}-${Hex.encode(hash).slice(0, 16)}`,
     );
     const allocateFailed = fail("create", "Could not create the worktree folder");

@@ -182,6 +182,7 @@ function decide(files, packages, full) {
       test_server: has("t3"),
       rust: everything || rust,
       release_smoke: scriptsChanged,
+      android_build: has("@t3tools/mobile"),
     },
   };
 }

@@ -85,27 +85,41 @@ export const makeIsManagedWorktreePath = Effect.gen(function* () {
       })),
     );
     const roots = yield* Effect.forEach(
-      [
-        ...managedWorktreesDirectories(
-          settings,
-          serverConfig.worktreesDir,
-          path,
-          yield* HostProcess.HomeDirectory,
-        ),
-        ...(projectRoot === undefined ? [] : [path.resolve(projectRoot, ".worktrees")]),
-      ],
+      managedWorktreesDirectories(
+        settings,
+        serverConfig.worktreesDir,
+        path,
+        yield* HostProcess.HomeDirectory,
+      ),
       realLocation,
     );
+    const projectWorktreeRoot =
+      projectRoot === undefined
+        ? null
+        : yield* realLocation(path.resolve(projectRoot, ".worktrees"));
     const candidate = yield* realLocation(worktreePath);
-    return roots.some((root) => {
-      if (isFilesystemRoot(root, path)) return false;
-      const relative = path.relative(root, candidate);
-      const segments = relative.split(path.sep);
-      return (
-        !path.isAbsolute(relative) &&
-        segments.length === 2 &&
-        segments.every((segment) => segment !== "" && segment !== "..")
-      );
-    });
+    return (
+      roots.some((root) => {
+        if (isFilesystemRoot(root, path)) return false;
+        const relative = path.relative(root, candidate);
+        const segments = relative.split(path.sep);
+        return (
+          !path.isAbsolute(relative) &&
+          segments.length === 2 &&
+          segments.every((segment) => segment !== "" && segment !== "..")
+        );
+      }) ||
+      (projectWorktreeRoot !== null &&
+        !isFilesystemRoot(projectWorktreeRoot, path) &&
+        (() => {
+          const relative = path.relative(projectWorktreeRoot, candidate);
+          const segments = relative.split(path.sep);
+          return (
+            !path.isAbsolute(relative) &&
+            (segments.length === 1 || segments.length === 2) &&
+            segments.every((segment) => segment !== "" && segment !== "..")
+          );
+        })())
+    );
   });
 });
