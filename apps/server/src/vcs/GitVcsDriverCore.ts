@@ -7279,6 +7279,19 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
         ? `t3-create-${yield* random.uuidV4()}`
         : undefined;
 
+    yield* fileSystem.makeDirectory(path.dirname(worktreePath), { recursive: true }).pipe(
+      Effect.mapError(
+        (cause) =>
+          new GitCommandError({
+            operation: "GitVcsDriver.createWorktree",
+            command: "git worktree add",
+            cwd: input.cwd,
+            detail: `Could not create the worktree parent directory "${path.dirname(worktreePath)}".`,
+            cause,
+          }),
+      ),
+    );
+
     if (newRefName) {
       // Kept apart from the checkout so the shared-config lock only covers the tracking write.
       yield* createBranchAt(
