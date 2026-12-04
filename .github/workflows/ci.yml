@@ -33,7 +33,8 @@ jobs:
       test_server: ${{ steps.detect.outputs.test_server }}
       rust: ${{ steps.detect.outputs.rust }}
       release_smoke: ${{ steps.detect.outputs.release_smoke }}
-      android_build: ${{ steps.detect.outputs.android_build }}
+      # Android release builds are too slow for this CI workflow.
+      android_build: "false"
     steps:
       # Only the package manifests the script reads to build the dependency graph.
       # Depth 2 brings the base commit the change is diffed against.

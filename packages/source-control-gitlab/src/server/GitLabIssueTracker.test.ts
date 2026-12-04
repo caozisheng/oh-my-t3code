@@ -143,7 +143,11 @@ function answer(path: string): string {
 function tracker(
   onExecute: (
     args: ReadonlyArray<string>,
-    input: { readonly host?: string | undefined; readonly stdin?: string },
+    input: {
+      readonly host?: string | undefined;
+      readonly stdin?: string;
+      readonly inferApiProtocolFromRemote?: boolean | undefined;
+    },
   ) => string,
 ) {
   return GitLabIssueTracker.make.pipe(
@@ -157,6 +161,28 @@ function tracker(
 }
 
 describe("GitLabIssueTracker", () => {
+  it.effect("asks the GitLab CLI to infer HTTP from a matching project remote", () =>
+    Effect.gen(function* () {
+      let inferApiProtocolFromRemote: boolean | undefined;
+      const api = yield* tracker((_args, input) => {
+        inferApiProtocolFromRemote = input.inferApiProtocolFromRemote;
+        return encode([]);
+      });
+
+      yield* api.listIssues({
+        cwd: "/w",
+        host: "192.168.110.77",
+        scope: "acme/web",
+        state: "open",
+        involvement: "all",
+        sort: "updated",
+        limit: 20,
+      });
+
+      expect(inferApiProtocolFromRemote).toBe(true);
+    }),
+  );
+
   it.effect("joins the detail's endpoints into the neutral issue shape", () =>
     Effect.gen(function* () {
       const hosts = new Set<string | undefined>();

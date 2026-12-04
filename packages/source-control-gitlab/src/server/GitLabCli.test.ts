@@ -431,6 +431,41 @@ layer("GitLabCli.layer", (it) => {
     }),
   );
 
+  it.effect("uses a matching HTTP remote when the named host has no scheme", () =>
+    Effect.gen(function* () {
+      mockedRun.mockImplementation((input) =>
+        Effect.succeed(
+          processOutput(
+            input.command === "git"
+              ? "origin\thttp://192.168.110.77/group/project.git (fetch)\n"
+              : "{}",
+          ),
+        ),
+      );
+
+      const glab = yield* GitLabCli.GitLabCli;
+      yield* glab.execute({
+        cwd: "/repo",
+        host: "192.168.110.77",
+        inferApiProtocolFromRemote: true,
+        args: ["api", "user"],
+      });
+
+      expect(mockedRun).toHaveBeenCalledWith(
+        expect.objectContaining({
+          command: "glab",
+          env: {
+            GITLAB_HOST: "192.168.110.77",
+            GLAB_API_PROTOCOL: "http",
+            GITLAB_TOKEN: "",
+            GITLAB_ACCESS_TOKEN: "",
+            OAUTH_TOKEN: "",
+          },
+        }),
+      );
+    }),
+  );
+
   it.effect.each([
     { host: "gitlab.com", withheld: {} },
     {
