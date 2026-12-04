@@ -1,6 +1,8 @@
 // @effect-diagnostics nodeBuiltinImport:off
 import * as NodeFS from "node:fs";
 import * as NodeFSP from "node:fs/promises";
+import * as NodeCrypto from "node:crypto";
+import { SpecGraphError } from "@t3tools/contracts";
 
 import type {
   FilesystemEntryMetadata,
@@ -28,6 +30,7 @@ import * as WorkspaceEntries from "./WorkspaceEntries.ts";
 import * as WorkspacePaths from "./WorkspacePaths.ts";
 import { fileHeaderMimeType } from "./fileHeaderMimeType.ts";
 import { toHostDrivePath } from "./hostDrivePath.ts";
+const isSpecGraphError = Schema.is(SpecGraphError);
 
 const PROJECT_READ_FILE_MAX_BYTES = 1024 * 1024;
 
@@ -123,6 +126,23 @@ export type WorkspaceFileSystemError = typeof WorkspaceFileSystemError.Type;
 export class WorkspaceFileSystem extends Context.Service<
   WorkspaceFileSystem,
   {
+    readonly mutateFile: <R>(
+      input: {
+        cwd: string;
+        relativePath: string;
+        mode: "create" | "replace" | "remove";
+        contents?: string;
+        expectedVersion?: string;
+      },
+      beforeCommit: Effect.Effect<void, SpecGraphError, R>,
+    ) => Effect.Effect<
+      void,
+      | WorkspaceFileSystemError
+      | WorkspacePaths.WorkspacePathOutsideRootError
+      | KnownWorkspaces.UnknownWorkspaceError
+      | SpecGraphError,
+      R
+    >;
     readonly getMetadata: (
       input: FilesystemGetMetadataInput,
     ) => Effect.Effect<FilesystemGetMetadataResult>;
@@ -661,7 +681,89 @@ export const make = Effect.gen(function* () {
     return { relativePath: target.relativePath };
   });
 
-  return WorkspaceFileSystem.of({ getMetadata, readFile, writeFile });
+  const mutateFile: WorkspaceFileSystem["Service"]["mutateFile"] = Effect.fn(
+    "WorkspaceFileSystem.mutateFile",
+  )(function* (input, beforeCommit) {
+    yield* knownWorkspaces.assertContains(input.cwd);
+    const target = yield* resolveWriteTarget({ ...input, contents: input.contents ?? "" });
+    const operation = (run: () => Promise<void>) =>
+      Effect.tryPromise({
+        try: run,
+        catch: (cause) =>
+          isSpecGraphError(cause)
+            ? cause
+            : new WorkspaceFileSystemOperationError({
+                workspaceRoot: input.cwd,
+                relativePath: input.relativePath,
+                resolvedPath: target.realTargetPath,
+                operationPath: target.realTargetPath,
+                operation: "write-file",
+                cause,
+              }),
+      });
+    const expected = input.expectedVersion;
+    const verify = async () => {
+      const stat = await NodeFSP.lstat(target.realTargetPath);
+      if (!stat.isFile() || stat.isSymbolicLink() || stat.size > 512 * 1024)
+        throw new SpecGraphError({ reason: "not_indexable", paths: [input.relativePath] });
+      const contents = await NodeFSP.readFile(target.realTargetPath);
+      if (!expected || NodeCrypto.createHash("sha256").update(contents).digest("hex") !== expected)
+        throw new SpecGraphError({ reason: "content_conflict", paths: [input.relativePath] });
+      return stat;
+    };
+    if (input.mode === "create") {
+      yield* operation(() =>
+        NodeFSP.mkdir(path.dirname(target.realTargetPath), { recursive: true }).then(
+          () => undefined,
+        ),
+      );
+      yield* beforeCommit;
+      yield* resolveWriteTarget({ ...input, contents: input.contents ?? "" });
+      yield* operation(async () => {
+        try {
+          await NodeFSP.writeFile(target.realTargetPath, input.contents ?? "", { flag: "wx" });
+        } catch (cause) {
+          if ((cause as NodeJS.ErrnoException).code === "EEXIST")
+            throw new SpecGraphError({ reason: "already_exists", paths: [input.relativePath] });
+          throw cause;
+        }
+      });
+    } else if (input.mode === "remove") {
+      yield* operation(async () => {
+        await verify();
+      });
+      yield* beforeCommit;
+      yield* resolveWriteTarget({ ...input, contents: "" });
+      yield* operation(async () => {
+        await verify();
+        await NodeFSP.unlink(target.realTargetPath);
+      });
+    } else {
+      const temporary = `${target.realTargetPath}.t3-${NodeCrypto.randomUUID()}.tmp`;
+      yield* Effect.acquireUseRelease(
+        Effect.succeed(temporary),
+        () =>
+          Effect.gen(function* () {
+            yield* operation(async () => {
+              const stat = await verify();
+              await NodeFSP.writeFile(temporary, input.contents ?? "", {
+                flag: "wx",
+                mode: stat.mode,
+              });
+            });
+            yield* beforeCommit;
+            yield* resolveWriteTarget({ ...input, contents: input.contents ?? "" });
+            yield* operation(async () => {
+              await verify();
+              await NodeFSP.rename(temporary, target.realTargetPath);
+            });
+          }),
+        () => Effect.promise(() => NodeFSP.unlink(temporary).catch(() => undefined)),
+      );
+    }
+  });
+
+  return WorkspaceFileSystem.of({ getMetadata, readFile, writeFile, mutateFile });
 });
 
 export const layer = Layer.effect(WorkspaceFileSystem, make);

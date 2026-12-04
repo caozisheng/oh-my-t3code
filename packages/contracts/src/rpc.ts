@@ -1,4 +1,15 @@
 import {
+  SpecSearchInput,
+  SpecSearchResult,
+  SpecGetInput,
+  SpecGetResult,
+  SpecSliceInput,
+  SpecSliceResult,
+  SpecValidateInput,
+  SpecValidateResult,
+  SpecGraphError,
+} from "./specGraph.ts";
+import {
   OrchestrationV2SearchThreadError,
   OrchestrationV2SearchThreadInput,
   OrchestrationV2SearchThreadResult,
@@ -509,6 +520,10 @@ import { Project, ProjectMutation, ProjectMutationError } from "./project.ts";
 export const WS_METHODS = {
   projectsListEntries: "projects.listEntries",
   projectsSpecGraph: "projects.specGraph",
+  projectsSpecSearch: "projects.specSearch",
+  projectsSpecGet: "projects.specGet",
+  projectsSpecSlice: "projects.specSlice",
+  projectsSpecValidate: "projects.specValidate",
   projectsListIgnoredFiles: "projects.listIgnoredFiles",
   projectsReadFile: "projects.readFile",
   projectsSearchContents: "projects.searchContents",
@@ -1763,6 +1778,27 @@ const WsProjectsListEntriesRpc = Rpc.make(WS_METHODS.projectsListEntries, {
   error: Schema.Union([ProjectListEntriesError, EnvironmentAuthorizationError]),
 });
 
+const WsProjectsSpecSearchRpc = Rpc.make(WS_METHODS.projectsSpecSearch, {
+  payload: SpecSearchInput,
+  success: SpecSearchResult,
+  error: Schema.Union([SpecGraphError, EnvironmentAuthorizationError]),
+});
+const WsProjectsSpecGetRpc = Rpc.make(WS_METHODS.projectsSpecGet, {
+  payload: SpecGetInput,
+  success: SpecGetResult,
+  error: Schema.Union([SpecGraphError, EnvironmentAuthorizationError]),
+});
+const WsProjectsSpecSliceRpc = Rpc.make(WS_METHODS.projectsSpecSlice, {
+  payload: SpecSliceInput,
+  success: SpecSliceResult,
+  error: Schema.Union([SpecGraphError, EnvironmentAuthorizationError]),
+});
+const WsProjectsSpecValidateRpc = Rpc.make(WS_METHODS.projectsSpecValidate, {
+  payload: SpecValidateInput,
+  success: SpecValidateResult,
+  error: Schema.Union([SpecGraphError, EnvironmentAuthorizationError]),
+});
+
 const WsProjectsSpecGraphRpc = Rpc.make(WS_METHODS.projectsSpecGraph, {
   payload: ProjectSpecGraphInput,
   success: ProjectSpecGraphResult,
@@ -2794,6 +2830,10 @@ export const WsRpcGroup = RpcGroup.make(
   WsSubscribeProjectClonesRpc,
   WsProjectsListEntriesRpc,
   WsProjectsSpecGraphRpc,
+  WsProjectsSpecSearchRpc,
+  WsProjectsSpecGetRpc,
+  WsProjectsSpecSliceRpc,
+  WsProjectsSpecValidateRpc,
   WsProjectsListIgnoredFilesRpc,
   WsProjectsReadFileRpc,
   WsProjectsSearchContentsRpc,

@@ -1,3 +1,4 @@
+import { projectEnvironment } from "../state/projects";
 import { AuthPreviewOperateScope, type EnvironmentId } from "@t3tools/contracts";
 import type { AnyRouter } from "@tanstack/react-router";
 import { msg } from "gt-react";
@@ -138,6 +139,32 @@ export function installChatRouteCommands(router: AnyRouter): () => void {
 
   return registerCommands(
     {
+      "specs.refresh": (event) => {
+        const target = readRouteTarget();
+        if (target?.kind !== "server") return false;
+        const thread = readThreadShell(target.threadRef);
+        if (!thread) return false;
+        const project = readProjects().find(
+          (project) =>
+            project.id === thread.projectId && project.environmentId === thread.environmentId,
+        );
+        const cwd = thread.worktreePath ?? project?.workspaceRoot;
+        if (!cwd) return false;
+        claim(event);
+        appAtomRegistry.refresh(
+          projectEnvironment.specGraph({
+            environmentId: thread.environmentId,
+            input: { cwd, refresh: true },
+          }),
+        );
+        useRightPanelStore.getState().open(target.threadRef, "specs");
+      },
+      "specs.open": (event) => {
+        const target = readRouteTarget();
+        if (target?.kind !== "server") return false;
+        claim(event);
+        useRightPanelStore.getState().open(target.threadRef, "specs");
+      },
       "chat.newLocal": startNewLocal,
       "chat.newWithoutProject": (event) => {
         const { activeThread, activeDraftThread } = readThreadContext();

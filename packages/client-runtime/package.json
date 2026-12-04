@@ -698,6 +698,10 @@
     "./pull-request-references": {
       "types": "./src/pullRequestReferences.ts",
       "default": "./src/pullRequestReferences.ts"
+    },
+    "./spec-graph": {
+      "types": "./src/specGraph.ts",
+      "default": "./src/specGraph.ts"
     }
   },
   "scripts": {

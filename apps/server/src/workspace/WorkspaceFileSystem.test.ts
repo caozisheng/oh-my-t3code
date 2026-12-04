@@ -19,6 +19,7 @@ import * as KnownWorkspaces from "./KnownWorkspaces.ts";
 import * as WorkspaceEntries from "./WorkspaceEntries.ts";
 import * as WorkspaceFileSystem from "./WorkspaceFileSystem.ts";
 import * as WorkspacePaths from "./WorkspacePaths.ts";
+import * as SpecGraphService from "../spec/SpecGraphService.ts";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import { symlinksSupported } from "@t3tools/shared/testing/symlinks";
 import { vi } from "vite-plus/test";
@@ -64,6 +65,7 @@ const layerProject = WorkspaceFileSystem.layer.pipe(
 );
 
 const layerTest = Layer.empty.pipe(
+  Layer.provideMerge(SpecGraphService.layer),
   Layer.provideMerge(layerProject),
   Layer.provideMerge(WorkspaceEntries.layer.pipe(Layer.provide(WorkspacePaths.layer))),
   Layer.provideMerge(WorkspacePaths.layer),
@@ -106,6 +108,43 @@ const makeWslHost = Effect.gen(function* () {
 });
 
 it.layer(layerTest, { excludeTestServices: true })("WorkspaceFileSystemLive", (it) => {
+  it.effect("creates spec files exclusively and refuses stale conditional writes", () =>
+    Effect.gen(function* () {
+      const cwd = yield* makeTempDir;
+      const files = yield* WorkspaceFileSystem.WorkspaceFileSystem;
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const input = { cwd, relativePath: "SPECS.md", mode: "create" as const, contents: "first" };
+      yield* files.mutateFile(input, Effect.void);
+      const duplicate = yield* files.mutateFile(input, Effect.void).pipe(Effect.flip);
+      expect(duplicate._tag).toBe("SpecGraphError");
+      const stale = yield* files
+        .mutateFile(
+          { ...input, mode: "replace", expectedVersion: "outdated", contents: "overwritten" },
+          Effect.void,
+        )
+        .pipe(Effect.flip);
+      expect(stale._tag).toBe("SpecGraphError");
+      expect(yield* fs.readFileString(path.join(cwd, "SPECS.md"))).toBe("first");
+      const contents = "\uFEFF---\r\nid: bom\r\ntype: module-design\r\n---\r\nBody\n";
+      yield* fs.writeFileString(path.join(cwd, "SPECS.md"), contents);
+      const specs = yield* SpecGraphService.SpecGraphService;
+      const current = yield* specs.get({ cwd, id: "bom" });
+      yield* files.mutateFile(
+        {
+          cwd,
+          relativePath: "SPECS.md",
+          mode: "replace",
+          expectedVersion: current.contentVersion,
+          contents: contents + "After\n",
+        },
+        Effect.void,
+      );
+      expect(
+        yield* Effect.promise(() => NodeFSP.readFile(path.join(cwd, "SPECS.md"), "utf8")),
+      ).toBe(contents + "After\n");
+    }),
+  );
   describe("getMetadata", () => {
     it.effect(
       "reports actual kinds for extensionless files, dotfiles, and dotted directories",
@@ -902,7 +941,9 @@ it.layer(layerTest, { excludeTestServices: true })("WorkspaceFileSystemLive", (i
             "# Plan\n",
           );
           expect(yield* fileSystem.readFileString(path.join(cwd, "docs/README.md"))).toBe("new\n");
-          expect(yield* fileSystem.readLink(path.join(cwd, "README.md"))).toBe("docs/README.md");
+          expect(
+            (yield* fileSystem.readLink(path.join(cwd, "README.md"))).replaceAll("\\", "/"),
+          ).toBe("docs/README.md");
           expect(yield* fileSystem.readFileString(path.join(cwd, "notes.md"))).toBe("notes\n");
           expect(yield* fileSystem.readFileString(path.join(cwd, "dotdot.md"))).toBe("dotdot\n");
         }),

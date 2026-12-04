@@ -1179,7 +1179,7 @@ it("opens Specs from the right-panel surface menu without a separate toggle", as
   expect(page.getByRole("button", { name: "Toggle Specs panel" }).query()).toBeNull();
 });
 
-it("opens Specs from session details only for a worktree with specs", async () => {
+it("opens Specs from session details for project workspaces, including an empty graph", async () => {
   await page.viewport(2400, 1000);
   const style = document.createElement("style");
   style.textContent = stylesheet;
@@ -1245,11 +1245,17 @@ it("opens Specs from session details only for a worktree with specs", async () =
 
   await router.navigate({ to: `/${ENVIRONMENT_ID}/${empty.id}` });
   await vi.waitFor(() => expect(discovered).toContain(empty.worktreePath));
-  await expect.element(specsLink).not.toBeInTheDocument();
+  await expect.element(specsLink).toBeVisible();
+  await specsLink.click();
+  await expect.element(page.getByText("No specs found in this project.")).toBeVisible();
+  await page.getByRole("button", { name: "Close Specs panel" }).click();
   await router.navigate({ to: `/${ENVIRONMENT_ID}/${local.id}` });
   await expect.element(page.getByTestId("composer-editor")).toBeVisible();
-  await expect.element(specsLink).not.toBeInTheDocument();
-  expect(new Set(discovered)).toEqual(new Set([thread.worktreePath, empty.worktreePath]));
+  await expect.element(specsLink).toBeVisible();
+  await vi.waitFor(() => expect(discovered.length).toBeGreaterThanOrEqual(3));
+  expect(discovered).toContain(thread.worktreePath);
+  expect(discovered).toContain(empty.worktreePath);
+  expect(discovered.at(-1)).not.toBeNull();
 });
 
 it("Cmd+W closes the selected right-panel tabs together", async () => {

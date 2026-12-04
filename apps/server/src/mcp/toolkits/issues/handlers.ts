@@ -10,6 +10,40 @@ import * as Cause from "effect/Cause";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 
+const clipIssueBody = (body: string, bytes: number) => {
+  const encoded = Buffer.from(body);
+  return encoded.length <= bytes
+    ? { body }
+    : { body: encoded.subarray(0, bytes).toString("utf8") + "…", bodyTruncated: true };
+};
+const commentPage = (comments: IssueDetail["comments"], budget = 16 * 1024) => {
+  const result = [];
+  let used = 2;
+  let truncated = false;
+  const perBody = Math.min(
+    4096,
+    Math.max(128, Math.floor(budget / Math.max(1, comments.length)) - 256),
+  );
+  for (const comment of comments) {
+    const value = {
+      id: comment.id,
+      author: comment.author?.login ?? null,
+      ...clipIssueBody(comment.body, perBody),
+      createdAt: comment.createdAt,
+      ...(comment.internal === true ? { internal: true } : {}),
+    };
+    const bytes = Buffer.byteLength(JSON.stringify(value)) + 1;
+    if (used + bytes > budget) {
+      truncated = true;
+      break;
+    }
+    used += bytes;
+    result.push(value);
+    if (value.bodyTruncated) truncated = true;
+  }
+  return { comments: result, truncated };
+};
+
 import * as IssueService from "../../../issue/IssueService.ts";
 import * as Orchestrator from "../../../orchestration-v2/Orchestrator.ts";
 import * as ThreadIssueService from "../../../orchestration-v2/ThreadIssueService.ts";
@@ -199,6 +233,7 @@ const make = Effect.gen(function* () {
       Effect.gen(function* () {
         const target = yield* resolveTarget(input);
         const detail = yield* readIssue(target);
+        const page = commentPage(detail.comments);
         return {
           ...identityOf(target),
           url: target.url ?? detail.url,
@@ -214,21 +249,38 @@ const make = Effect.gen(function* () {
           createdAt: detail.createdAt,
           updatedAt: detail.updatedAt,
           closedAt: detail.closedAt,
-          body: detail.body,
-          comments: detail.comments.map((comment) => ({
-            id: comment.id,
-            author: comment.author?.login ?? null,
-            body: comment.body,
-            createdAt: comment.createdAt,
-            ...(comment.internal === true ? { internal: true } : {}),
-          })),
-          commentsTruncated: detail.commentsCursor !== null || detail.commentsUnavailable === true,
+          ...clipIssueBody(detail.body, 8 * 1024),
+          comments: page.comments,
+          commentsTruncated:
+            page.truncated || detail.commentsCursor !== null || detail.commentsUnavailable === true,
+          commentsNextCursor: detail.commentsCursor,
           linkedPullRequests: detail.linkedPullRequests.map((pullRequest) => ({
             url: pullRequest.url,
             title: pullRequest.title,
             state: pullRequest.state,
             closesIssue: pullRequest.closesIssue,
           })),
+        };
+      }),
+    ),
+    list_issue_comments: McpToolAccess.reads((input) =>
+      Effect.gen(function* () {
+        const target = yield* resolveTarget(input);
+        if (input.cursor !== undefined) {
+          const page = yield* issues.comments({ ...refOf(target), cursor: input.cursor });
+          return {
+            ...identityOf(target),
+            ...commentPage(page.comments, 24 * 1024),
+            nextCursor: page.nextCursor,
+            unavailable: false,
+          };
+        }
+        const detail = yield* readIssue(target);
+        return {
+          ...identityOf(target),
+          ...commentPage(detail.comments, 24 * 1024),
+          nextCursor: detail.commentsCursor,
+          unavailable: detail.commentsUnavailable === true,
         };
       }),
     ),

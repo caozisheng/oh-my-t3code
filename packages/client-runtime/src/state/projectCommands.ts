@@ -154,6 +154,30 @@ export function createProjectEnvironmentAtoms<R, E>(
           (result, isCurrent) => fileMetadata.rememberEntries(input.cwd, result.entries, isCurrent),
         ),
     }),
+    specSearch: createEnvironmentRpcQueryAtomFamily(runtime, {
+      label: "environment-data:projects:spec-search",
+      tag: WS_METHODS.projectsSpecSearch,
+      staleTimeMs: 15_000,
+      idleTtlMs: 5 * 60_000,
+    }),
+    specGet: createEnvironmentRpcQueryAtomFamily(runtime, {
+      label: "environment-data:projects:spec-get",
+      tag: WS_METHODS.projectsSpecGet,
+      staleTimeMs: 15_000,
+      idleTtlMs: 5 * 60_000,
+    }),
+    specSlice: createEnvironmentRpcQueryAtomFamily(runtime, {
+      label: "environment-data:projects:spec-slice",
+      tag: WS_METHODS.projectsSpecSlice,
+      staleTimeMs: 15_000,
+      idleTtlMs: 5 * 60_000,
+    }),
+    specValidate: createEnvironmentRpcQueryAtomFamily(runtime, {
+      label: "environment-data:projects:spec-validate",
+      tag: WS_METHODS.projectsSpecValidate,
+      staleTimeMs: 15_000,
+      idleTtlMs: 5 * 60_000,
+    }),
     specGraph: createEnvironmentRpcQueryAtomFamily(runtime, {
       label: "environment-data:projects:spec-graph",
       tag: WS_METHODS.projectsSpecGraph,

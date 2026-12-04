@@ -1,3 +1,4 @@
+import { t3SessionInstructionSections } from "./sessionInstructions.ts";
 import type { ProviderInteractionMode } from "@t3tools/contracts";
 import type { McpToolExposureMode } from "./mcpSession.ts";
 
@@ -31,6 +32,7 @@ Plan complex work as verifiable tasks; keep simple work short. Preserve task IDs
 
 - Answer data with a trend or comparison with a chart and show any visual the user asks for here: pass an HTML file path or inline HTML to \`html_preview\`, then \`html_render\`. A screenshot on disk or a text description doesn't show it. Never start a server for it. Page tools write only on user request. Never use them to show results. Asked for an image to post, send or use elsewhere: a \`.png\` file and its path, never \`html_render\`.
 - Never use \`preview_*\` unasked to verify or show your own edit. Use them when the current request asks for browser work, including recording edits, or names a page or tab. Don't repeat preview calls from an earlier turn. Public pages: web fetch or search unless browser work was asked; then preview tools only, no web fetch. Close a tab you opened before you reply, unless the user asked for it or uses it.`,
+  ...t3SessionInstructionSections(),
 ];
 
 export const T3_CODE_ORCHESTRATION_INSTRUCTIONS = `
@@ -100,7 +102,9 @@ export function t3AcpPromptWithInstructions(input: {
     input.previousState.hasDeviceTools === input.state.hasDeviceTools &&
     input.previousState.toolExposure === input.state.toolExposure
   ) {
-    return input.prompt;
+    return input.state.hasT3Mcp
+      ? `<t3_code_session>\n${t3SessionInstructionSections().join("\n\n")}\n</t3_code_session>\n\n${input.prompt}`
+      : input.prompt;
   }
   const instructions = [
     input.state.interactionMode === "plan"
@@ -148,6 +152,7 @@ export function t3OrchestrationPrompt(input: {
       : input.hasDeviceTools && !input.deviceInstructionsDelivered
         ? T3_CODE_DEVICE_TOOL_INSTRUCTIONS
         : undefined,
+    input.orchestrationDelivered ? t3SessionInstructionSections().join("\n\n") : undefined,
     input.providerInstructionsDelivered === true ? undefined : input.providerInstructions,
   ].flatMap((part) => (part === undefined ? [] : [part.trim()]));
   return instructions.length === 0

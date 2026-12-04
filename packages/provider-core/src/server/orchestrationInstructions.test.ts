@@ -74,7 +74,8 @@ describe("T3 device instructions", () => {
       });
     assert.include(laterRun(false), T3_CODE_DEVICE_TOOL_INSTRUCTIONS);
     assert.notInclude(laterRun(false), T3_CODE_ORCHESTRATION_INSTRUCTIONS.trim());
-    assert.equal(laterRun(true), "Check the login screen.");
+    assert.include(laterRun(true), "Issue session journal");
+    assert.include(laterRun(true), "Check the login screen.");
 
     // A provider's own guidance reaches a conversation that already had the rest.
     const providerRun = (providerInstructionsDelivered: boolean) =>
@@ -89,7 +90,8 @@ describe("T3 device instructions", () => {
       });
     assert.include(providerRun(false), "Mark awaited shells.");
     assert.notInclude(providerRun(false), T3_CODE_ORCHESTRATION_INSTRUCTIONS.trim());
-    assert.equal(providerRun(true), "Check the login screen.");
+    assert.include(providerRun(true), "Issue session journal");
+    assert.notInclude(providerRun(true), "Mark awaited shells.");
   });
 
   it("reach ACP agents again when device access changes mid-thread", () => {
@@ -100,9 +102,9 @@ describe("T3 device instructions", () => {
       previousState: state,
     });
     assert.include(withDevices, T3_CODE_DEVICE_TOOL_INSTRUCTIONS);
-    assert.equal(
+    assert.include(
       t3AcpPromptWithInstructions({ prompt: "Again.", state, previousState: state }),
-      "Again.",
+      "Issue session journal",
     );
     assert.notInclude(t3AcpPromptWithInstructions({ prompt: "Hi.", state }), "## T3 Code devices");
     const withProxy = t3AcpPromptWithInstructions({

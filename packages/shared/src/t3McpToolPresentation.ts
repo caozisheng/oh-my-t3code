@@ -67,6 +67,8 @@ export type T3McpToolSummaryAction =
   | "unwatch-pr"
   | "write-pr-guides"
   | "read-pr-guide"
+  | "spec-read"
+  | "spec-write"
   | "list-issues"
   | "read-issue"
   | "create-issue"
@@ -168,6 +170,15 @@ const T3_MCP_TOOLS: Readonly<Record<string, T3McpToolDefinition>> = {
     "read-pr-guide",
     "pull-request",
   ),
+  spec_search: tool(["Search", "Searching", "Searched", "specs"], "spec-read"),
+  spec_grep: tool(["Find", "Finding", "Found", "spec text"], "spec-read"),
+  spec_get: tool(["Read", "Reading", "Read", "spec metadata"], "spec-read"),
+  spec_graph: tool(["Explore", "Exploring", "Explored", "spec relationships"], "spec-read"),
+  spec_validate: tool(["Validate", "Validating", "Validated", "specs"], "spec-read"),
+  spec_create: tool(["Create", "Creating", "Created", "a spec"], "spec-write"),
+  spec_update: tool(["Update", "Updating", "Updated", "spec metadata"], "spec-write"),
+  spec_delete: tool(["Delete", "Deleting", "Deleted", "a spec"], "spec-write"),
+  list_issue_comments: tool(["Read", "Reading", "Read", "issue comments"], "read-issue"),
   list_issues: tool(["List", "Listing", "Listed", "issues"], "list-issues"),
   read_issue: tool(["Read", "Reading", "Read", "an issue"], "read-issue"),
   create_issue: tool(["File", "Filing", "Filed", "an issue"], "create-issue"),

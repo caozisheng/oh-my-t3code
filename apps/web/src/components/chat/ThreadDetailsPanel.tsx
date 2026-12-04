@@ -114,19 +114,20 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
     props.activeProjectScripts && visible.scripts ? props.gitCwd : null,
   );
   const activeThreadRef = { environmentId: props.environmentId, threadId: props.threadId };
-  const specsQuery = useEnvironmentQuery(
-    props.isServerThread && !props.draftId && props.worktreePath !== null
+  const project = useProject(scopeProjectRef(props.environmentId, props.projectId));
+  const specsCwd = props.worktreePath ?? props.gitCwd ?? project?.workspaceRoot ?? null;
+  useEnvironmentQuery(
+    props.isServerThread && !props.draftId && specsCwd !== null
       ? revisionedQuery(
           projectEnvironment.specGraph({
             environmentId: props.environmentId,
-            input: { cwd: props.worktreePath },
+            input: { cwd: specsCwd },
           }),
           props.workspaceMutationId,
         )
       : null,
   );
-  const hasSpecs = (specsQuery.data?.nodes.length ?? 0) > 0;
-  const project = useProject(scopeProjectRef(props.environmentId, props.projectId));
+  const hasSpecs = props.isServerThread && !props.draftId && specsCwd !== null;
   const serverConfig = useServerConfigs().get(props.environmentId);
   const tracksFolders = (project?.trackedFolders?.length ?? 0) > 0;
   // A worktree thread reaches tracked repositories only through its own task folder.

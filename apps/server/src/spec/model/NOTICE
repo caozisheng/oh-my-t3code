@@ -1,0 +1,4 @@
+Spec graph model adapted from caozisheng/oh-my-thinkrail (ThinkRail, JetBrains).
+Source: packages/spec-graph/core at aa1ce70f8c5f81f4498871fc675089c54612a909.
+Licensed under Apache-2.0; see LICENSE in this directory.
+Adaptations: T3 service integration, bounded reads and queries, lifecycle filtering.

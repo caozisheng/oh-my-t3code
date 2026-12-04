@@ -34,6 +34,7 @@ export function ThreadHeader(props: {
   readonly cwd: string | null;
   readonly inspectorMode: ThreadInspectorMode | null;
   readonly onOpenFilesInspector: () => void;
+  readonly onOpenSpecsInspector?: () => void;
 }) {
   const gt = useGT();
   const m = useMessages();
@@ -77,6 +78,14 @@ export function ThreadHeader(props: {
           Dialog.alert(gt`Open in ${{ editor: "Devin" }}`, String(Cause.squash(result.cause)));
         }
       },
+    });
+  }
+  if (props.hasThreadCwd && props.onOpenSpecsInspector) {
+    actions.push({
+      accessibilityLabel: gt`Open Specs`,
+      icon: "doc.text",
+      overflowOnly: true,
+      onPress: props.onOpenSpecsInspector,
     });
   }
   const menus = [gitMenu, terminalMenu].filter((menu): menu is AppBarMenu => menu !== null);

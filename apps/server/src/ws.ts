@@ -1,3 +1,4 @@
+import * as SpecGraphService from "./spec/SpecGraphService.ts";
 import {
   AgentToolsListError,
   GitCommandError,
@@ -636,7 +637,9 @@ const persistChatAttachments = Effect.fn("ws.assets.persistChatAttachments")(fun
   );
 });
 
-function projectEntriesFailureContext(error: WorkspaceEntries.WorkspaceEntriesError): {
+function projectEntriesFailureContext(
+  error: WorkspaceEntries.WorkspaceEntriesError | import("@t3tools/contracts").SpecGraphError,
+): {
   readonly failure: ProjectEntriesFailure;
   readonly normalizedCwd?: string;
   readonly timeout?: string;
@@ -664,6 +667,8 @@ function projectEntriesFailureContext(error: WorkspaceEntries.WorkspaceEntriesEr
         failure: "workspace_root_not_directory",
         normalizedCwd: error.normalizedWorkspaceRoot,
       };
+    case "SpecGraphError":
+      return { failure: "directory_list_failed" };
     case "WorkspaceEntriesReadDirectoryError":
       return {
         failure: "directory_list_failed",
@@ -1630,6 +1635,7 @@ export const layerWsRpc = (
       const threadHandoff = yield* ThreadHandoff.ThreadHandoff;
       const startup = yield* ServerRuntimeStartup.ServerRuntimeStartup;
       const workspaceEntries = yield* WorkspaceEntries.WorkspaceEntries;
+      const specs = yield* SpecGraphService.SpecGraphService;
       const workspaceFolders = yield* WorkspaceFolders.WorkspaceFolders;
       const taskFolders = yield* TaskFolders.TaskFolders;
       const layoutCommandApprovalWrites =
@@ -3284,6 +3290,10 @@ export const layerWsRpc = (
                 }),
             ),
           ),
+        [WS_METHODS.projectsSpecSearch]: (input) => specs.search(input),
+        [WS_METHODS.projectsSpecGet]: (input) => specs.get(input),
+        [WS_METHODS.projectsSpecSlice]: (input) => specs.slice(input),
+        [WS_METHODS.projectsSpecValidate]: (input) => specs.validate(input),
         [WS_METHODS.projectsSpecGraph]: (input) =>
           workspaceEntries.specGraph(input).pipe(
             Effect.mapError(
@@ -3998,7 +4008,7 @@ export const layerWsRpc = (
         yield* OtherWsRpcGroup.toHandlers(otherHandlers),
       );
     }),
-  );
+  ).pipe(Layer.provide(SpecGraphService.layer));
 
 // Default socket-level Defect frames end every pending client request.
 export const WS_RPC_SERVER_OPTIONS = {
@@ -4185,4 +4195,4 @@ export const layer = Layer.unwrap(
       ),
     );
   }),
-).pipe(Layer.provide(NpmRelease.layer));
+).pipe(Layer.provide(NpmRelease.layer), Layer.provide(SpecGraphService.layer));

@@ -346,7 +346,10 @@ export const ProjectListEntriesResult = Schema.Struct({
 });
 export type ProjectListEntriesResult = typeof ProjectListEntriesResult.Type;
 
-export const ProjectSpecGraphInput = Schema.Struct({ cwd: TrimmedNonEmptyString });
+export const ProjectSpecGraphInput = Schema.Struct({
+  cwd: TrimmedNonEmptyString,
+  refresh: Schema.optional(Schema.Boolean),
+});
 export type ProjectSpecGraphInput = typeof ProjectSpecGraphInput.Type;
 export const ProjectSpecGraphNode = Schema.Struct({
   id: TrimmedNonEmptyString,
@@ -359,6 +362,7 @@ export const ProjectSpecGraphNode = Schema.Struct({
   references: Schema.Array(Schema.String),
   implements: Schema.Array(Schema.String),
   tags: Schema.Array(Schema.String),
+  covers: Schema.optional(Schema.Array(Schema.String)),
 });
 export type ProjectSpecGraphNode = typeof ProjectSpecGraphNode.Type;
 export const ProjectSpecGraphResult = Schema.Struct({

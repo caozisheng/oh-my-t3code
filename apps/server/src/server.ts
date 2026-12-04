@@ -1,3 +1,5 @@
+import * as SpecGraphService from "./spec/SpecGraphService.ts";
+import * as SpecGraphMutations from "./spec/SpecGraphMutations.ts";
 import * as ProviderEventLoggers from "@t3tools/provider-core/server/ProviderEventLoggers";
 import * as DatabaseMigrationProgress from "./persistence/DatabaseMigrationProgress.ts";
 import type { RelayManagedEndpointRuntimeConfig } from "@t3tools/contracts/relay";
@@ -584,7 +586,15 @@ const layerWorkspaceFileSystem = WorkspaceFileSystem.layer.pipe(
   Layer.provide(layerKnownWorkspaces),
 );
 
+const layerSpecGraph = SpecGraphService.layer;
+const layerSpecMutations = SpecGraphMutations.layer.pipe(
+  Layer.provide(layerSpecGraph),
+  Layer.provide(layerWorkspaceFileSystem),
+);
+
 const layerWorkspace = Layer.mergeAll(
+  layerSpecGraph,
+  layerSpecMutations,
   WorkspacePaths.layer,
   layerWorkspaceEntries,
   layerWorkspaceFileSystem,
