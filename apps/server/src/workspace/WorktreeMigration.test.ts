@@ -303,6 +303,44 @@ it.live("keeps a reused source directory intact during recovery", () =>
   }).pipe(Effect.provide(layer), Effect.scoped),
 );
 
+it.live.each([false, true])(
+  "keeps direct project-local worktrees stable and can move them out again (task folder: %s)",
+  (taskFolder) =>
+    Effect.gen(function* () {
+      const f = yield* fixture;
+      const localRoot = f.path.join(f.repository, ".worktrees");
+      const local = f.path.join(localRoot, "feature");
+      yield* f.fs.makeDirectory(localRoot);
+      yield* f.run(f.repository, ["worktree", "move", f.source, local]);
+      f.state.worktreePath = local;
+      if (taskFolder)
+        f.state.folder = {
+          root: local,
+          projectId,
+          projectRoot: f.repository,
+          anchor: f.repository,
+          projectPath: local,
+          projectIsWorktree: true,
+          repositories: [],
+        };
+      yield* Effect.gen(function* () {
+        const settings = yield* ServerSettings.ServerSettingsService;
+        const migration = yield* WorktreeMigration.WorktreeMigration;
+        yield* settings.updateSettings({ worktreesInProjectDirectory: true });
+        yield* migration.runNow;
+        assert.equal(f.state.worktreePath, local);
+        yield* settings.updateSettings({ worktreesInProjectDirectory: false });
+        yield* migration.runNow;
+        assert.equal(f.state.worktreePath, f.destination);
+        assert.equal(
+          yield* f.fs.readFileString(f.path.join(f.destination, "untracked.txt")),
+          "keep me",
+        );
+        assert.isFalse(yield* f.fs.exists(local));
+      }).pipe(Effect.provide(f.migrate));
+    }).pipe(Effect.provide(layer), Effect.scoped),
+);
+
 it.live("moves every checkout of a task folder and follows previous directory junctions", () =>
   Effect.gen(function* () {
     const f = yield* fixture;

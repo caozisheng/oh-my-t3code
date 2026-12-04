@@ -8791,10 +8791,7 @@ it.layer(layerTest)("GitVcsDriver core integration", (it) => {
           { worktreesDirectory: PROJECT_WORKTREES_DIRECTORY },
         );
 
-        assert.equal(
-          path.dirname(created.worktree.path),
-          path.join(cwd, ".worktrees", path.basename(cwd)),
-        );
+        assert.equal(path.dirname(created.worktree.path), path.join(cwd, ".worktrees"));
         const sibling = yield* driver.createWorktree(
           {
             cwd: created.worktree.path,
