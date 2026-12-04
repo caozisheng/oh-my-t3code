@@ -735,8 +735,8 @@ export interface SourceControlDefinitionRegistry {
   /** Where the project's issues live: the host's `issueScope`, else its repository. */
   readonly issueScope: (identity: IssueScopeIdentity | null | undefined) => string | null;
   /**
-   * Every repository whose issues are the project's own: its primary one, then the fork its
-   * `origin` remote names when that is on the same host. Empty for a project with no host.
+   * The repository whose issues belong to the project: its same-host fork from `origin` when the
+   * primary is `upstream`; otherwise its primary repository. Empty when that fork is unavailable.
    */
   readonly issueBindings: (
     identity: RepositoryIdentity | null | undefined,
@@ -839,6 +839,7 @@ export function makeSourceControlDefinitionRegistry(
     if (scope === null) return [];
     const host = changeRequestHost(identity, tracker);
     const primary = { tracker, host, scope };
+    const fallback = identity.locator?.remoteName === "upstream" ? [] : [primary];
     const origin = identity.origin;
     // The origin keeps no provider or web URL, so it is read only on the primary's server. Keys
     // drop schemes and ports, so an HTTP origin must match the primary's remote, its web address
@@ -854,14 +855,17 @@ export function makeSourceControlDefinitionRegistry(
       (originUrl !== null &&
         (primaryUrl === null ? originUrl.host !== host : originUrl.origin !== primaryUrl.origin))
     )
-      return [primary];
+      return fallback;
     const originScope = issueScope({
       provider: tracker,
       canonicalKey: origin.canonicalKey,
       displayName: origin.displayName ?? origin.canonicalKey.split("/").slice(1).join("/"),
     });
-    if (originScope === null || originScope.toLowerCase() === scope.toLowerCase()) return [primary];
-    return [primary, { tracker, host, scope: originScope }];
+    if (originScope === null) return fallback;
+    if (originScope.toLowerCase() === scope.toLowerCase()) return [primary];
+    // Repository identity can prefer `upstream` for pull request operations. Issue browsing uses
+    // only the fork named by `origin`, which is the repository the user opened.
+    return [{ tracker, host, scope: originScope }];
   };
   return {
     definitions,

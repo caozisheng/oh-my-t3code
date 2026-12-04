@@ -947,6 +947,15 @@ function assertReinjectedInstructions(
   assert.include(blocks[1]?.text ?? "", "<runtime_info>");
 }
 
+function assertSessionInstructions(blocks: Array<{ type: "text"; text: string }>, request: string) {
+  assert.equal(blocks.length, 1);
+  const text = blocks[0]?.text ?? "";
+  assert.include(text, "<t3_code_session>");
+  assert.include(text, "### Session work and project specs");
+  assert.include(text, "### Issue session journal");
+  assert.include(text, request);
+}
+
 const makeAdvertisedCompactionHarness = Effect.fnUntraced(function* (
   environment: Readonly<Record<string, string>>,
 ) {
@@ -2921,7 +2930,8 @@ describe("AcpAdapterV2", () => {
           "Build should preserve the agent's advertised mode default",
         );
         const secondDefault = yield* runTurn(3, defaultPolicy, "Second default request.");
-        assert.equal(secondDefault.prompt, "Second default request.");
+        assert.include(secondDefault.prompt, "<t3_code_session>");
+        assert.include(secondDefault.prompt, "Second default request.");
         assert.equal(secondDefault.textBlockCount, 1);
 
         const planPolicy = policy("plan");
@@ -2983,7 +2993,7 @@ describe("AcpAdapterV2", () => {
           yield* runTurn("Continue after the second compaction."),
           "Continue after the second compaction.",
         );
-        assert.deepEqual(yield* runTurn("Finish work."), [{ type: "text", text: "Finish work." }]);
+        assertSessionInstructions(yield* runTurn("Finish work."), "Finish work.");
 
         yield* idleSessionUpdate({
           sessionUpdate: "compaction_update",
@@ -2999,18 +3009,20 @@ describe("AcpAdapterV2", () => {
           compactionId: "compact-idle",
           status: "completed",
         });
-        assert.deepEqual(yield* runTurn("Continue after a repeated compaction update."), [
-          { type: "text", text: "Continue after a repeated compaction update." },
-        ]);
+        assertSessionInstructions(
+          yield* runTurn("Continue after a repeated compaction update."),
+          "Continue after a repeated compaction update.",
+        );
         const copilotCompaction = { success: true, outcome: "applied", trigger: "threshold" };
         yield* idleCopilotSessionEvent({
           type: "session.compaction_complete",
           agentId: "agent-a",
           data: copilotCompaction,
         });
-        assert.deepEqual(yield* runTurn("Continue after subagent compaction."), [
-          { type: "text", text: "Continue after subagent compaction." },
-        ]);
+        assertSessionInstructions(
+          yield* runTurn("Continue after subagent compaction."),
+          "Continue after subagent compaction.",
+        );
         yield* idleCopilotSessionEvent({
           type: "session.compaction_complete",
           data: copilotCompaction,
@@ -3033,9 +3045,10 @@ describe("AcpAdapterV2", () => {
           status: "completed",
           _meta: { "cognition.ai/subagent_context": { parentAgentId: "agent-b" } },
         });
-        assert.deepEqual(yield* runTurn("Continue after child compaction."), [
-          { type: "text", text: "Continue after child compaction." },
-        ]);
+        assertSessionInstructions(
+          yield* runTurn("Continue after child compaction."),
+          "Continue after child compaction.",
+        );
         yield* runTurn("End this turn while compaction is still running.");
         assertReinjectedInstructions(
           yield* runTurn("Continue after the turn ended mid-compaction."),
@@ -3059,9 +3072,10 @@ describe("AcpAdapterV2", () => {
           yield* runTurn("Continue after a compaction during prompt preparation."),
           "Continue after a compaction during prompt preparation.",
         );
-        assert.deepEqual(yield* runTurn("Finish after that reinjection."), [
-          { type: "text", text: "Finish after that reinjection." },
-        ]);
+        assertSessionInstructions(
+          yield* runTurn("Finish after that reinjection."),
+          "Finish after that reinjection.",
+        );
         yield* idleSessionUpdate({
           sessionUpdate: "compaction_update",
           compactionId: "compact-before-undelivered-prompt",
@@ -3090,13 +3104,14 @@ describe("AcpAdapterV2", () => {
         assert.deepEqual(yield* runTurn("/compact", "failed"), [
           { type: "text", text: "/compact" },
         ]);
-        assert.deepEqual(yield* runTurn("Continue after failure."), [
-          { type: "text", text: "Continue after failure." },
-        ]);
+        assertSessionInstructions(
+          yield* runTurn("Continue after failure."),
+          "Continue after failure.",
+        );
         assert.deepEqual(yield* runTurn("/compact"), [{ type: "text", text: "/compact" }]);
         assert.deepEqual(yield* runTurn("/repro-skill"), [{ type: "text", text: "/repro-skill" }]);
         assertReinjectedInstructions(yield* runTurn("Continue work."), "Continue work.");
-        assert.deepEqual(yield* runTurn("Finish work."), [{ type: "text", text: "Finish work." }]);
+        assertSessionInstructions(yield* runTurn("Finish work."), "Finish work.");
         // Agents such as Grok accept preservation instructions after the command.
         assert.deepEqual(yield* runTurn("/compact keep the plan"), [
           { type: "text", text: "/compact keep the plan" },

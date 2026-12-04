@@ -306,7 +306,7 @@ describe("IssueService", () => {
         key: "7",
       });
 
-      // A fork lists its upstream's issues and its own, counted once, and may write to both.
+      // A fork lists only its own issues; its upstream scope is not exposed by this project.
       const fork = project({ id: "fork", repository: "acme/web" });
       const forked = yield* makeService({
         projects: [
@@ -330,7 +330,7 @@ describe("IssueService", () => {
         ],
       });
       const listed = yield* forked.list({ state: "open" });
-      expect(listed.entries.map((entry) => entry.scope).sort()).toEqual(["acme/web", "me/web"]);
+      expect(listed.entries.map((entry) => entry.scope)).toEqual(["me/web"]);
       expect(listed.trackers).toEqual([expect.objectContaining({ projectCount: 1 })]);
       yield* forked.comment({
         ...own,
