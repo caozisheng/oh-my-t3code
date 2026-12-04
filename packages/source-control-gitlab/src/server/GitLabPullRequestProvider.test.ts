@@ -25,7 +25,7 @@ it.effect.each(["merge", "disable-auto-merge"] as const)(
               run: (input) => {
                 // glab prefers a remote named `gitlab` to `origin`. The checkout's
                 // selected repository must still own every request and mutation.
-                const host = input.env?.GITLAB_HOST ?? otherHost;
+                const host = input.env?.GITLAB_API_HOST ?? input.env?.GITLAB_HOST ?? otherHost;
                 const path = input.args[1];
                 const mutation =
                   input.args[0] === "mr" || (input.args.includes("POST") && path !== "graphql");
