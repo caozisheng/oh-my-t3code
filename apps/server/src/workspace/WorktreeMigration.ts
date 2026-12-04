@@ -493,9 +493,19 @@ const make = Effect.gen(function* () {
         if (destination === null) continue;
         if (isFilesystemRoot(yield* realLocation(destination), path)) continue;
         const projectRoot = path.join(project.workspaceRoot, ".worktrees");
+        const projectLocalRoot = yield* realLocation(projectRoot);
         const roots = [...directoryRoots, projectRoot, yield* realLocation(projectRoot)].sort(
           (a, b) => b.length - a.length,
         );
+        const targetFor = (root: string, relative: string) => {
+          const segments = relative.split(path.sep);
+          const projectLocalSource = root === projectRoot || root === projectLocalRoot;
+          const targetRelative =
+            current.worktreesInProjectDirectory && !projectLocalSource && segments.length === 2
+              ? segments[1]!
+              : relative;
+          return path.join(destination, targetRelative);
+        };
         for (const repository of [
           project.workspaceRoot,
           ...(project.trackedFolders ?? []).map((folder) => folder.path),
@@ -517,7 +527,7 @@ const make = Effect.gen(function* () {
                 relative.startsWith("..")
               )
                 continue;
-              add(worktree, path.join(destination, relative), null);
+              add(worktree, targetFor(root, relative), null);
               break;
             }
           }
@@ -540,7 +550,7 @@ const make = Effect.gen(function* () {
               const shell = yield* projections.getThread(row.threadId);
               if (shell.projectId !== project.projectId) continue;
             }
-            add(source, path.join(destination, parts[0]!, parts[1]!), taskFolder);
+            add(source, targetFor(root, path.join(parts[0]!, parts[1]!)), taskFolder);
             break;
           }
         }
@@ -555,7 +565,7 @@ const make = Effect.gen(function* () {
               path.isAbsolute(relative)
             )
               continue;
-            add(folder.root, path.join(destination, relative), folder);
+            add(folder.root, targetFor(root, relative), folder);
             break;
           }
         }

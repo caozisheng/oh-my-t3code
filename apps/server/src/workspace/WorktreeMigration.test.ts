@@ -237,6 +237,28 @@ it.live("keeps a nested destination stable and updates absolute per-worktree con
   }).pipe(Effect.provide(layer), Effect.scoped),
 );
 
+it.live(
+  "omits the project directory segment when moving worktrees into the project's .worktrees folder",
+  () =>
+    Effect.gen(function* () {
+      const f = yield* fixture;
+      const destination = f.path.join(f.repository, ".worktrees", "feature");
+      yield* Effect.gen(function* () {
+        const settings = yield* ServerSettings.ServerSettingsService;
+        const migration = yield* WorktreeMigration.WorktreeMigration;
+        yield* settings.updateSettings({ worktreesInProjectDirectory: true });
+        yield* migration.runNow;
+        assert.equal(f.state.worktreePath, destination);
+        assert.isFalse(yield* f.fs.exists(f.path.join(f.repository, ".worktrees", "repository")));
+        assert.isTrue(yield* f.fs.exists(f.path.join(destination, "untracked.txt")));
+        assert.include(
+          yield* f.run(f.repository, ["worktree", "list", "--porcelain"]),
+          destination.replaceAll("\\", "/"),
+        );
+      }).pipe(Effect.provide(f.migrate));
+    }).pipe(Effect.provide(layer), Effect.scoped),
+);
+
 it.live("keeps a reused source directory intact during recovery", () =>
   Effect.gen(function* () {
     const f = yield* fixture;
