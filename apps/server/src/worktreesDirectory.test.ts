@@ -67,6 +67,10 @@ it.effect("recognizes project-local worktrees after the option is disabled", () 
     const isManaged = yield* makeIsManagedWorktreePath;
     const worktree = path.join(projectRoot, ".worktrees", "app", "feature");
     expect(yield* isManaged(worktree, projectRoot)).toBe(true);
+    expect(yield* isManaged(path.join(projectRoot, ".worktrees", "feature"), projectRoot)).toBe(
+      true,
+    );
+    expect(yield* isManaged(path.join(projectRoot, ".worktrees", "feature"))).toBe(false);
     expect(yield* isManaged(worktree)).toBe(false);
     expect(yield* isManaged(path.join(projectRoot, "src", "app", "feature"), projectRoot)).toBe(
       false,

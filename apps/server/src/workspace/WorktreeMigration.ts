@@ -494,16 +494,18 @@ const make = Effect.gen(function* () {
         if (isFilesystemRoot(yield* realLocation(destination), path)) continue;
         const projectRoot = path.join(project.workspaceRoot, ".worktrees");
         const projectLocalRoot = yield* realLocation(projectRoot);
-        const roots = [...directoryRoots, projectRoot, yield* realLocation(projectRoot)].sort(
+        const localSource = (root: string) => root === projectRoot || root === projectLocalRoot;
+        const roots = [...directoryRoots, projectRoot, projectLocalRoot].sort(
           (a, b) => b.length - a.length,
         );
         const targetFor = (root: string, relative: string) => {
           const segments = relative.split(path.sep);
-          const projectLocalSource = root === projectRoot || root === projectLocalRoot;
           const targetRelative =
-            current.worktreesInProjectDirectory && !projectLocalSource && segments.length === 2
+            current.worktreesInProjectDirectory && !localSource(root) && segments.length === 2
               ? segments[1]!
-              : relative;
+              : !current.worktreesInProjectDirectory && localSource(root) && segments.length === 1
+                ? path.join(path.basename(project.workspaceRoot), relative)
+                : relative;
           return path.join(destination, targetRelative);
         };
         for (const repository of [
@@ -523,7 +525,8 @@ const make = Effect.gen(function* () {
               const relative = path.relative(root, worktree);
               if (
                 path.isAbsolute(relative) ||
-                relative.split(path.sep).length !== 2 ||
+                (relative.split(path.sep).length !== 2 &&
+                  !(localSource(root) && relative.split(path.sep).length === 1)) ||
                 relative.startsWith("..")
               )
                 continue;
@@ -540,17 +543,19 @@ const make = Effect.gen(function* () {
             const parts = relative.split(path.sep);
             if (
               path.isAbsolute(relative) ||
-              parts.length < 2 ||
-              parts.some((part) => part === "..")
+              (parts.length < 2 && !localSource(root)) ||
+              parts.some((part) => part === ".." || part === "")
             )
               continue;
-            const source = path.join(root, parts[0]!, parts[1]!);
+            const depth = localSource(root) && parts.length === 1 ? 1 : 2;
+            const sourceRelative = parts.slice(0, depth).join(path.sep);
+            const source = path.join(root, sourceRelative);
             // Thread rows carry the project id only in their full record; don't claim other projects' worktrees.
             if (taskFolder === null) {
               const shell = yield* projections.getThread(row.threadId);
               if (shell.projectId !== project.projectId) continue;
             }
-            add(source, targetFor(root, path.join(parts[0]!, parts[1]!)), taskFolder);
+            add(source, targetFor(root, sourceRelative), taskFolder);
             break;
           }
         }
@@ -560,7 +565,8 @@ const make = Effect.gen(function* () {
           for (const root of roots) {
             const relative = path.relative(root, folder.root);
             if (
-              relative.split(path.sep).length !== 2 ||
+              (relative.split(path.sep).length !== 2 &&
+                !(localSource(root) && relative.split(path.sep).length === 1)) ||
               relative.startsWith("..") ||
               path.isAbsolute(relative)
             )
@@ -625,7 +631,12 @@ const make = Effect.gen(function* () {
           const relative = path.relative(root, source);
           if (
             path.isAbsolute(relative) ||
-            relative.split(path.sep).length !== 2 ||
+            (relative.split(path.sep).length !== 2 &&
+              !(
+                projectList.some(
+                  (project) => root === path.join(project.workspaceRoot, ".worktrees"),
+                ) && relative.split(path.sep).length === 1
+              )) ||
             relative.startsWith("..")
           )
             continue;
@@ -646,7 +657,11 @@ const make = Effect.gen(function* () {
           const canonicalRoot = yield* realLocation(root);
           const relative = path.relative(canonicalRoot, canonicalSource);
           if (
-            relative.split(path.sep).length === 2 &&
+            (relative.split(path.sep).length === 2 ||
+              (projectList.some(
+                (project) => root === path.join(project.workspaceRoot, ".worktrees"),
+              ) &&
+                relative.split(path.sep).length === 1)) &&
             !relative.startsWith("..") &&
             !path.isAbsolute(relative)
           )

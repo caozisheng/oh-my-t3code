@@ -205,6 +205,7 @@ it.live("creates task worktrees inside the project's .worktrees folder when sele
         const { taskFolder } = yield* create("feature", [{ path: api }]);
 
         assert.equal(path.relative(projectRoot, taskFolder.root).split(path.sep)[0], ".worktrees");
+        assert.equal(path.dirname(taskFolder.root), path.join(projectRoot, ".worktrees"));
         assert.equal(
           path.resolve(taskFolder.repositories[0]!.worktreePath),
           path.resolve(taskFolder.root, "api"),
