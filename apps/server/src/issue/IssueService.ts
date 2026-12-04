@@ -122,7 +122,7 @@ interface SupportedProject extends ProjectTrackerBinding {
 
 /**
  * The git-host path of resolution: the tracker is the host's own, named like the remote's
- * provider kind. A fork reads its upstream and its own repository.
+ * provider kind. When its origin is a same-host fork, it reads only that fork's repository.
  */
 function resolveGitHostBindings(
   project: OrchestrationProjectShell,
