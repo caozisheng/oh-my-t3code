@@ -3105,7 +3105,10 @@ describe("AcpAdapterV2", () => {
         assert.deepEqual(yield* runTurn("/compact", "failed"), [
           { type: "text", text: "/compact" },
         ]);
-        assertSessionPromptBlock(yield* runTurn("Continue after failure."), "Continue after failure.");
+        assertSessionPromptBlock(
+          yield* runTurn("Continue after failure."),
+          "Continue after failure.",
+        );
         assert.deepEqual(yield* runTurn("/compact"), [{ type: "text", text: "/compact" }]);
         assert.deepEqual(yield* runTurn("/repro-skill"), [{ type: "text", text: "/repro-skill" }]);
         assertReinjectedInstructions(yield* runTurn("Continue work."), "Continue work.");
