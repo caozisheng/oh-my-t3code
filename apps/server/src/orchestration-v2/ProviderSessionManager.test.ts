@@ -2899,7 +2899,7 @@ it.effect(
         assert.equal(resolved?.thread.threadId, threadId);
         assert.deepEqual(
           resolved?.capabilities,
-          new Set(["preview", "orchestration", "worktree", "pull-requests", "issues"]),
+          new Set(["preview", "orchestration", "worktree", "pull-requests", "issues", "specs"]),
         );
 
         assert.isFalse(yield* captured!.hasPendingWake!);
