@@ -1,0 +1,93 @@
+name: Android release
+
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: android-release
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Build Android APK
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - name: Check out latest main
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          ref: main
+
+      - name: Resolve build identity
+        id: build
+        shell: bash
+        run: |
+          commit=$(git rev-parse HEAD)
+          version=$(node - <<'NODE'
+          const fs = require('node:fs');
+          const source = fs.readFileSync('apps/mobile/app.config.ts', 'utf8');
+          const version = source.match(/^  version: repoEnv\.T3CODE_MOBILE_VERSION \?\? "([^"]+)"/m)?.[1];
+          if (!version || !/^\d+(\.\d+){1,2}$/.test(version)) {
+            throw new Error(`Could not resolve a valid mobile app version: ${version ?? '<missing>'}`);
+          }
+          process.stdout.write(version);
+          NODE
+          )
+          name="t3-code-android-$version"
+          {
+            echo "commit=$commit"
+            echo "version=$version"
+            echo "tag=android-v$version"
+            echo "name=$name"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Build APK
+        uses: ./.github/actions/eas-local-build
+        with:
+          platform: android
+          profile: production-apk
+          environment: production
+          expo-token: ${{ secrets.EXPO_TOKEN }}
+          output: ${{ github.workspace }}/release/android/${{ steps.build.outputs.name }}.apk
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: ${{ steps.build.outputs.name }}
+          path: release/android/${{ steps.build.outputs.name }}.apk
+          if-no-files-found: error
+          compression-level: 0
+
+      - name: Publish APK to GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BUILD_COMMIT: ${{ steps.build.outputs.commit }}
+          BUILD_VERSION: ${{ steps.build.outputs.version }}
+          APK_NAME: ${{ steps.build.outputs.name }}
+          RELEASE_TAG: ${{ steps.build.outputs.tag }}
+        run: |
+          title="T3 Code Android $BUILD_VERSION (${BUILD_COMMIT:0:8})"
+          apk="release/android/$APK_NAME.apk"
+          gh release create "$RELEASE_TAG" \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "$BUILD_COMMIT" \
+            --title "$title" \
+            --notes 'Unsigned Android APK.' \
+            --draft
+          gh release upload "$RELEASE_TAG" "$apk" --repo "$GITHUB_REPOSITORY"
+          gh release edit "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --draft=false --prerelease=false
+          release_url=$(gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json url --jq .url)
+          echo "Release: $release_url" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Summarize build
+        env:
+          BUILD_COMMIT: ${{ steps.build.outputs.commit }}
+          BUILD_VERSION: ${{ steps.build.outputs.version }}
+          APK_NAME: ${{ steps.build.outputs.name }}
+        run: |
+          echo "Version: $BUILD_VERSION" >> "$GITHUB_STEP_SUMMARY"
+          echo "Commit: $BUILD_COMMIT" >> "$GITHUB_STEP_SUMMARY"
+          echo "APK: $APK_NAME.apk" >> "$GITHUB_STEP_SUMMARY"
