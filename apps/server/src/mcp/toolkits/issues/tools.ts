@@ -180,11 +180,13 @@ export const ReadIssueResult = Schema.Struct({
   updatedAt: Schema.String,
   closedAt: Schema.NullOr(Schema.String),
   body: Schema.String,
+  bodyTruncated: Schema.optional(Schema.Boolean),
   comments: Schema.Array(
     Schema.Struct({
       id: Schema.String,
       author: Schema.NullOr(Schema.String),
       body: Schema.String,
+      bodyTruncated: Schema.optional(Schema.Boolean),
       createdAt: Schema.String,
       /** Hidden from the customer. */
       internal: Schema.optional(Schema.Boolean),
@@ -192,6 +194,7 @@ export const ReadIssueResult = Schema.Struct({
   ),
   /** True when older comments remain or comments could not be read. */
   commentsTruncated: Schema.Boolean,
+  commentsNextCursor: Schema.optional(Schema.NullOr(Schema.String)),
   linkedPullRequests: Schema.Array(
     Schema.Struct({
       url: Schema.String,
@@ -280,6 +283,27 @@ const ReadIssueTool = Tool.make("read_issue", {
   .annotate(Tool.Destructive, false)
   .annotate(Tool.Idempotent, true)
   .annotate(Tool.OpenWorld, true);
+
+const ListIssueCommentsTool = Tool.make("list_issue_comments", {
+  description:
+    "Read an issue's comments in pages. Omit cursor for the recent page; pass nextCursor to read older comments. Useful for recovering issue journal entries before retrying a comment. An unavailable history is not proof a comment was never posted.",
+  parameters: Schema.Struct({
+    ...IssueTargetInput.fields,
+    cursor: Schema.optional(TrimmedNonEmptyString.check(Schema.isMaxLength(4096))),
+  }),
+  success: Schema.Struct({
+    ...IssueIdentityAfterWrite,
+    comments: ReadIssueResult.fields.comments,
+    nextCursor: Schema.NullOr(Schema.String),
+    unavailable: Schema.Boolean,
+    truncated: Schema.Boolean,
+  }),
+  failure: IssueToolError,
+  dependencies,
+})
+  .annotate(Tool.Readonly, true)
+  .annotate(Tool.Destructive, false)
+  .annotate(Tool.Idempotent, true);
 
 const CreateIssueTool = Tool.make("create_issue", {
   description: "File an issue in a project's tracker.",
@@ -391,6 +415,7 @@ const ListThreadIssuesTool = Tool.make("list_thread_issues", {
 export const IssuesToolkit = Toolkit.make(
   ListIssuesTool,
   ReadIssueTool,
+  ListIssueCommentsTool,
   CreateIssueTool,
   CommentOnIssueTool,
   SetIssueStateTool,

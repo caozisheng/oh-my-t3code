@@ -1,3 +1,4 @@
+import * as SpecGraphService from "../spec/SpecGraphService.ts";
 import * as Cache from "effect/Cache";
 import * as Cause from "effect/Cause";
 import * as Clock from "effect/Clock";
@@ -109,6 +110,9 @@ import * as ToolSearchHandlers from "./toolkits/toolSearch/handlers.ts";
 import { ToolSearchToolkit } from "./toolkits/toolSearch/tools.ts";
 import { PullRequestsToolkit } from "./toolkits/pullRequests/tools.ts";
 import * as IssuesHandlers from "./toolkits/issues/handlers.ts";
+import * as SpecHandlers from "./toolkits/spec/handlers.ts";
+import * as SpecMcpService from "./toolkits/spec/SpecMcpService.ts";
+import { SpecToolkit } from "./toolkits/spec/tools.ts";
 import { IssuesToolkit } from "./toolkits/issues/tools.ts";
 import * as DeviceHandlers from "./toolkits/device/handlers.ts";
 import {
@@ -1490,13 +1494,17 @@ const provideRegistrationServices = <Services>() =>
 export const toolkitRegistration = <Tools extends Record<string, Tool.Any>, EX, RX>(
   toolkit: Toolkit.Toolkit<Tools>,
   handlers: McpToolAccess.HandlersLayer<Tools, EX, RX>,
+  options?: Parameters<typeof McpServer.registerToolkit<Tools>>[1],
 ) =>
   Layer.effectDiscard(
     withToolAnalytics(
       withToolResultCapture(
         withToolSpans(
           withClientInput(
-            withAdvertisedSchemas(toolkit, McpServer.registerToolkit(decodeAsAdvertised(toolkit))),
+            withAdvertisedSchemas(
+              toolkit,
+              McpServer.registerToolkit(decodeAsAdvertised(toolkit), options),
+            ),
           ),
         ),
       ),
@@ -1591,7 +1599,24 @@ export const layerPullRequestsToolkit = toolkitRegistration(
   PullRequestsHandlers.layer,
 ).pipe(Layer.provide(PullRequestWatchService.layer));
 
-const layerIssuesToolkit = toolkitRegistration(IssuesToolkit, IssuesHandlers.layer);
+const boundedToolContent = (result: unknown) => [
+  { type: "text" as const, text: encodeJsonText(result) },
+];
+const layerIssuesToolkit = toolkitRegistration(IssuesToolkit, IssuesHandlers.layer, {
+  content: { read_issue: boundedToolContent, list_issue_comments: boundedToolContent },
+});
+const layerSpecToolkit = toolkitRegistration(SpecToolkit, SpecHandlers.layer, {
+  content: {
+    spec_search: boundedToolContent,
+    spec_grep: boundedToolContent,
+    spec_get: boundedToolContent,
+    spec_graph: boundedToolContent,
+    spec_validate: boundedToolContent,
+    spec_create: boundedToolContent,
+    spec_update: boundedToolContent,
+    spec_delete: boundedToolContent,
+  },
+}).pipe(Layer.provide(SpecMcpService.layer), Layer.provide(SpecGraphService.layer));
 
 const layerDeviceStandardToolkitRegistration = toolkitRegistration(
   DeviceStandardToolkit,
@@ -1652,6 +1677,7 @@ export const layerTools = Layer.mergeAll(
   layerWorktreeToolkitRegistration,
   layerPullRequestsToolkit,
   layerIssuesToolkit,
+  layerSpecToolkit,
   layerDeviceToolkit,
   layerHtmlToolkit,
   layerMessageToolkit,

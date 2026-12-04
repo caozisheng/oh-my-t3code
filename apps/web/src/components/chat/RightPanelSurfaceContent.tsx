@@ -55,12 +55,13 @@ interface RightPanelPullRequestProps {
 }
 
 interface RightPanelFileProps {
+  readonly worktreePath?: string | null | undefined;
   readonly projectId?: ProjectId | undefined;
   readonly projectName: string | null;
   readonly workspaceRoot: string | undefined;
   readonly availableEditors: ReadonlyArray<EditorId>;
   readonly pendingSurfaceIds: ReadonlySet<string>;
-  readonly onOpenFile: (relativePath: string) => void;
+  readonly onOpenFile: (relativePath: string, line?: number, workspaceRoot?: string) => void;
   readonly onPendingChange: (relativePath: string, pending: boolean) => void;
 }
 
@@ -95,6 +96,8 @@ export function RightPanelSurfaceContent(props: {
     case "specs":
       return props.files.workspaceRoot ? (
         <SpecsPanel
+          projectId={props.files.projectId}
+          worktreePath={props.files.worktreePath}
           environmentId={props.environmentId}
           cwd={props.files.workspaceRoot}
           onOpenFile={props.files.onOpenFile}
@@ -287,10 +290,17 @@ export function RightPanelSurfaceContent(props: {
         <Suspense fallback={null}>
           <FilePreviewPanel
             key={`${props.environmentId}:${
-              attachment ? `attachment:${attachment.id}` : files.workspaceRoot
+              attachment
+                ? `attachment:${attachment.id}`
+                : ((surface.kind === "file" ? surface.workspaceRoot : undefined) ??
+                  files.workspaceRoot)
             }`}
             environmentId={props.environmentId}
-            cwd={files.workspaceRoot ?? ""}
+            cwd={
+              (surface.kind === "file" ? surface.workspaceRoot : undefined) ??
+              files.workspaceRoot ??
+              ""
+            }
             projectName={files.projectName ?? ""}
             projectId={files.projectId}
             threadRef={threadRef}
@@ -302,7 +312,13 @@ export function RightPanelSurfaceContent(props: {
             {...(attachment ? { attachment } : {})}
             revealLine={surface.kind === "file" ? (surface.revealLine ?? null) : null}
             revealRequestId={surface.kind === "file" ? surface.revealRequestId : 0}
-            onOpenFile={files.onOpenFile}
+            onOpenFile={(relativePath: string) =>
+              files.onOpenFile(
+                relativePath,
+                undefined,
+                surface.kind === "file" ? surface.workspaceRoot : undefined,
+              )
+            }
             onNavigateFolder={(relativePath, folderTrail, keepSource) =>
               useRightPanelStore
                 .getState()

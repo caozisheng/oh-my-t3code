@@ -10286,7 +10286,6 @@
   "4cf5da7ac0fc8308": "Refresh specs",
   "e1953dfbf1de2660": "Close Specs panel",
   "fec6412a9215e3d1": "Loading specs…",
-  "a73bb6c27d6faad7": "No Thinkrail specs found in this project.",
   "f1413cadb83da61e": "Project spec graph",
   "74eecb3156832aea": "Spec graph is truncated.",
   "e889ecd4b86eec0d": ["Collapse ", ["title"]],
@@ -22354,5 +22353,22 @@
         "v": "v"
       }
     }
-  ]
+  ],
+  "20c14fdb9377f237": "Projektspezifikationen lesen",
+  "4dd5f59ae4edac06": "Lesen der Projektspezifikationen versucht",
+  "5ab5fd9e7023cac1": "Projektspezifikationen aktualisiert",
+  "0fc6409434f63d9b": "Aktualisierung der Projektspezifikationen versucht",
+  "c80659d159a8b18e": "Spezifikationen öffnen",
+  "b7a8058fa5dd328d": "Spezifikationsverzeichnis",
+  "c261b0bb11621fb2": "Spezifikationen suchen",
+  "5636ed098236263a": "Abgeschlossene Aufgaben einbeziehen",
+  "3cd02a2a775de63f": "Spezifikationen prüfen",
+  "3647934c6066ac6d": "Prüfergebnisse der Spezifikationen",
+  "1128c29e772f3ac5": "Der Spezifikationsscan ist unvollständig.",
+  "5eb8c8980296dbfb": "Weiter",
+  "c5529ebca0c2d9e5": "Ziel nicht gefunden",
+  "1008e94d9ed4b254": "Keine passenden Spezifikationsabschnitte.",
+  "72c6805750f98c2c": "No specs found in this project.",
+  "7cc0f6e1c32c257a": "Spezifikationen: Öffnen",
+  "cd1480b356f64808": "Spezifikationen: Aktualisieren"
 }

@@ -50,7 +50,7 @@ it("keeps an empty Specs surface open until the user closes it", async () => {
     />,
   );
 
-  await expect.element(screen.getByText("No Thinkrail specs found in this project.")).toBeVisible();
+  await expect.element(screen.getByText("No specs found in this project.")).toBeVisible();
   expect(onClose).not.toHaveBeenCalled();
   await screen.getByRole("button", { name: "Refresh specs" }).click();
   expect(query.value.refresh).toHaveBeenCalledOnce();
@@ -77,6 +77,6 @@ it("keeps Specs open and retryable while workspace discovery fails", async () =>
     />,
   );
 
-  await expect.element(page.getByRole("alert")).toBeVisible();
+  await expect.element(page.getByText("Workspace is unavailableRetry")).toBeVisible();
   expect(onClose).not.toHaveBeenCalled();
 });

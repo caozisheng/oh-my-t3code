@@ -3661,6 +3661,7 @@ export default function ChatView(props: ChatViewProps) {
       }}
       issuesSupported={serverConfig?.environment.capabilities.issues === true}
       files={{
+        worktreePath: activeThread?.worktreePath,
         projectId: activeProject?.id,
         projectName: activeProject?.title ?? null,
         workspaceRoot: activeWorkspaceRoot,

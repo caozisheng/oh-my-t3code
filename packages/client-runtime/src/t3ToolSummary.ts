@@ -916,6 +916,18 @@ export function summarizeT3ToolCalls(
           );
       break;
     }
+    case "spec-read": {
+      label = done
+        ? resolve(msg("Read project specs"))
+        : resolve(msg("Tried to read project specs"));
+      break;
+    }
+    case "spec-write": {
+      label = done
+        ? resolve(msg("Updated project specs"))
+        : resolve(msg("Tried to update project specs"));
+      break;
+    }
     case "read-issue": {
       const count = selected.length;
       label = done

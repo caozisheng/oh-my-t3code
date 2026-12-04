@@ -1,6 +1,14 @@
 {
   "customNotices": [
     {
+      "bundles": ["server", "desktop"],
+      "license": "Apache-2.0",
+      "name": "ThinkRail spec graph model",
+      "version": "aa1ce70f8c5f81f4498871fc675089c54612a909",
+      "sourceUrl": "https://github.com/caozisheng/oh-my-thinkrail",
+      "noticeFiles": ["apps/server/src/spec/model/LICENSE", "apps/server/src/spec/model/NOTICE"]
+    },
+    {
       "bundles": ["desktop", "mobile"],
       "license": "MIT",
       "name": "Apple Speech engine (adapted from @react-native-ai/apple)",

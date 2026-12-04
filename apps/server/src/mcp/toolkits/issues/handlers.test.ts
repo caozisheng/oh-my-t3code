@@ -210,6 +210,66 @@ const makeHarness = Effect.fn("makeIssuesToolkitHarness")(function* (
 });
 
 describe("issue toolkit handlers", () => {
+  it.effect("bounds issue body and comment outputs and reports truncation", () =>
+    Effect.gen(function* () {
+      const harness = yield* makeHarness(
+        [],
+        Layer.mock(IssueService.IssueService)({
+          projectScope: () =>
+            Effect.succeed({
+              projectId: PROJECT_ID,
+              tracker: GITHUB,
+              host: "github.com",
+              scope: "t3tools/t3code",
+            }),
+          detail: () =>
+            Effect.succeed({
+              ...detail,
+              body: "B".repeat(12_000),
+              comments: Array.from({ length: 10 }, (_, index) => ({
+                id: String(index),
+                url: `https://github.com/t3tools/t3code/issues/7#issuecomment-${index}`,
+                body: "C".repeat(8_000),
+                createdAt: detail.createdAt,
+                author: null,
+              })),
+            }),
+        }),
+      );
+      const issue = yield* harness.call("read_issue", { projectId: PROJECT_ID, key: "7" });
+      expect(issue.bodyTruncated).toBe(true);
+      expect(Buffer.byteLength(issue.body)).toBeLessThan(8 * 1024 + 8);
+      const page = yield* harness.call("list_issue_comments", { projectId: PROJECT_ID, key: "7" });
+      expect(page.truncated).toBe(true);
+      expect(page.comments.length).toBeLessThanOrEqual(10);
+      expect(page.comments.every((comment) => comment.bodyTruncated === true)).toBe(true);
+    }),
+  );
+  it.effect("exposes a continuation for issue journal history", () =>
+    Effect.gen(function* () {
+      const harness = yield* makeHarness(
+        [],
+        Layer.mock(IssueService.IssueService)({
+          projectScope: () =>
+            Effect.succeed({
+              projectId: PROJECT_ID,
+              tracker: GITHUB,
+              host: "github.com",
+              scope: "t3tools/t3code",
+            }),
+          comments: (input) =>
+            Effect.succeed({ comments: [], nextCursor: input.cursor === "older" ? "last" : null }),
+        }),
+      );
+      const result = yield* harness.call("list_issue_comments", {
+        projectId: PROJECT_ID,
+        key: "7",
+        cursor: "older",
+      });
+      expect(result.nextCursor).toBe("last");
+      expect(result.comments).toEqual([]);
+    }),
+  );
   it.effect("returns a Linear issue by URL with one issue read left before the rate limit", () =>
     Effect.gen(function* () {
       const tracker = IssueTrackerKind.make("linear");

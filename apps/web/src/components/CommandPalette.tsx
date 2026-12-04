@@ -523,6 +523,7 @@ function OpenCommandPaletteDialog(props: {
   const lookupRepository = useAtomQueryRunner(sourceControlEnvironment.repository, {
     reportFailure: false,
   });
+  const refreshSpecs = useAtomQueryRunner(projectEnvironment.specGraph, { refresh: true });
   const loadBrowsePath = useAtomQueryRunner(filesystemEnvironment.browse, {
     reportFailure: false,
     reportDefect: false,
@@ -1530,6 +1531,36 @@ function OpenCommandPaletteDialog(props: {
     });
   }
 
+  if (previewPanelThreadRef && activeThread) {
+    actionItems.push({
+      kind: "action",
+      value: "open-specs",
+      title: gt`Open Specs`,
+      searchTerms: ["specs", "spec graph", "requirements", "design"],
+      icon: <TextSearchIcon className={ITEM_ICON_CLASS} />,
+      shortcutCommand: "specs.open",
+      run: async () => {
+        useRightPanelStore.getState().open(previewPanelThreadRef, "specs");
+      },
+    });
+    const cwd = activeThread.worktreePath ?? currentProjectCwd;
+    if (cwd)
+      actionItems.push({
+        kind: "action",
+        value: "refresh-specs",
+        title: gt`Refresh specs`,
+        searchTerms: ["specs", "spec graph", "reload", "refresh"],
+        icon: <TextSearchIcon className={ITEM_ICON_CLASS} />,
+        shortcutCommand: "specs.refresh",
+        run: async () => {
+          await refreshSpecs({
+            environmentId: activeThread.environmentId,
+            input: { cwd, refresh: true },
+          });
+          useRightPanelStore.getState().open(previewPanelThreadRef, "specs");
+        },
+      });
+  }
   if (activeThreadKey !== null && supportsThreadFind) {
     actionItems.push({
       kind: "action",

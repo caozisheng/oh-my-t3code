@@ -141,6 +141,8 @@ import { InspectorContentScope, ThreadInspectorPreview } from "./thread-inspecto
 import { useStartSideChat } from "./useStartSideChat";
 import { useThreadStatusAnnouncements } from "./useThreadStatusAnnouncements";
 import type { ThreadInspectorMode, ThreadInspectorTarget } from "./thread-inspector-navigation";
+import { ThreadSpecsPane } from "./ThreadSpecsPane";
+import { fileRoutePathSegments } from "../files/filePath";
 import { useSelectWorkspaceDetail } from "../layout/workspace/useSelectWorkspaceDetail";
 
 function firstRouteParam(value: string | string[] | undefined): string | null {
@@ -749,7 +751,7 @@ function ThreadRouteContent(
         : chosenInspectorMode === null || chosenInspectorMode === "route"
           ? "route"
           : chosenInspectorMode;
-    return mode === "files" && selectedThreadCwd === null ? null : mode;
+    return (mode === "files" || mode === "specs") && selectedThreadCwd === null ? null : mode;
   })();
   const revealPreview = useEffectEvent(() => showInspector());
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- opens the workspace navigator's inspector pane when route params bring a preview target
@@ -848,7 +850,7 @@ function ThreadRouteContent(
     const params = {
       environmentId: String(selectedThread.environmentId),
       threadId: String(selectedThread.id),
-      path: path.split("/").filter((segment) => segment.length > 0),
+      path: fileRoutePathSegments(path),
     };
     navigation.navigate("ThreadFile", params);
   };
@@ -911,6 +913,28 @@ function ThreadRouteContent(
                 ]
               : []),
             { key: "files", render: renderFilesInspector, prewarm: true },
+            {
+              key: "specs",
+              render: () =>
+                selectedThread !== null && selectedThreadCwd !== null ? (
+                  <InspectorSheetContext.Consumer>
+                    {(close) => (
+                      <ThreadSpecsPane
+                        projectId={selectedThread.projectId}
+                        worktreePath={selectedThread.worktreePath}
+                        environmentId={selectedThread.environmentId}
+                        cwd={selectedThreadCwd}
+                        onClose={toggleAuxiliaryPane}
+                        onOpenFile={(path) =>
+                          close
+                            ? close(() => handleSelectInspectorFile(path))
+                            : handleSelectInspectorFile(path)
+                        }
+                      />
+                    )}
+                  </InspectorSheetContext.Consumer>
+                ) : null,
+            },
             { key: "git", render: renderGitInspector, prewarm: true },
             ...(props.renderInspector ? [{ key: "route", render: props.renderInspector }] : []),
           ],
@@ -1344,6 +1368,11 @@ function ThreadRouteContent(
               cwd={requiresWorktreePath ? selectedThreadWorktreePath : selectedThreadCwd}
               inspectorMode={inspectorMode}
               onOpenFilesInspector={handleOpenFilesInspector}
+              onOpenSpecsInspector={() => {
+                navigation.setParams({ inspector: undefined });
+                setChosenInspectorMode("specs");
+                showInspector();
+              }}
               onReturnToThread={props.onReturnToThread}
             />
           )
