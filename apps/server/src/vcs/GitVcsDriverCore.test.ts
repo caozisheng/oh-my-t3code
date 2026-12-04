@@ -8782,15 +8782,19 @@ it.layer(layerTest)("GitVcsDriver core integration", (it) => {
     it.effect("creates worktrees in the project .worktrees folder when selected", () =>
       Effect.gen(function* () {
         const path = yield* Path.Path;
+        const fileSystem = yield* FileSystem.FileSystem;
         const cwd = yield* makeTmpDir();
         const { initialBranch } = yield* initRepoWithCommit(cwd);
         const driver = yield* GitVcsDriver.GitVcsDriver;
+        const worktreesDirectory = path.join(cwd, ".worktrees");
+        assert.isFalse(yield* fileSystem.exists(worktreesDirectory));
 
         const created = yield* driver.createWorktree(
           { cwd, path: null, refName: initialBranch, newRefName: "feature/project-folder" },
           { worktreesDirectory: PROJECT_WORKTREES_DIRECTORY },
         );
 
+        assert.isTrue(yield* fileSystem.exists(worktreesDirectory));
         assert.equal(path.dirname(created.worktree.path), path.join(cwd, ".worktrees"));
         const sibling = yield* driver.createWorktree(
           {
