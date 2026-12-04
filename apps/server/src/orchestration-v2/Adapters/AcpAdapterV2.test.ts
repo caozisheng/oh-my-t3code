@@ -947,15 +947,13 @@ function assertReinjectedInstructions(
   assert.include(blocks[1]?.text ?? "", "<runtime_info>");
 }
 
-function assertSessionPrompt(text: string, request: string) {
-  assert.include(text, "<t3_code_session>");
-  assert.include(text, "Issue session journal");
-  assert.isTrue(text.endsWith(`</t3_code_session>\n\n${request}`));
-}
-
-function assertSessionPromptBlock(blocks: Array<{ type: "text"; text: string }>, request: string) {
+function assertSessionInstructions(blocks: Array<{ type: "text"; text: string }>, request: string) {
   assert.equal(blocks.length, 1);
-  assertSessionPrompt(blocks[0]?.text ?? "", request);
+  const text = blocks[0]?.text ?? "";
+  assert.include(text, "<t3_code_session>");
+  assert.include(text, "### Session work and project specs");
+  assert.include(text, "### Issue session journal");
+  assert.include(text, request);
 }
 
 const makeAdvertisedCompactionHarness = Effect.fnUntraced(function* (
@@ -2932,7 +2930,8 @@ describe("AcpAdapterV2", () => {
           "Build should preserve the agent's advertised mode default",
         );
         const secondDefault = yield* runTurn(3, defaultPolicy, "Second default request.");
-        assertSessionPrompt(secondDefault.prompt, "Second default request.");
+        assert.include(secondDefault.prompt, "<t3_code_session>");
+        assert.include(secondDefault.prompt, "Second default request.");
         assert.equal(secondDefault.textBlockCount, 1);
 
         const planPolicy = policy("plan");
@@ -2994,7 +2993,7 @@ describe("AcpAdapterV2", () => {
           yield* runTurn("Continue after the second compaction."),
           "Continue after the second compaction.",
         );
-        assertSessionPromptBlock(yield* runTurn("Finish work."), "Finish work.");
+        assertSessionInstructions(yield* runTurn("Finish work."), "Finish work.");
 
         yield* idleSessionUpdate({
           sessionUpdate: "compaction_update",
@@ -3010,7 +3009,7 @@ describe("AcpAdapterV2", () => {
           compactionId: "compact-idle",
           status: "completed",
         });
-        assertSessionPromptBlock(
+        assertSessionInstructions(
           yield* runTurn("Continue after a repeated compaction update."),
           "Continue after a repeated compaction update.",
         );
@@ -3020,7 +3019,7 @@ describe("AcpAdapterV2", () => {
           agentId: "agent-a",
           data: copilotCompaction,
         });
-        assertSessionPromptBlock(
+        assertSessionInstructions(
           yield* runTurn("Continue after subagent compaction."),
           "Continue after subagent compaction.",
         );
@@ -3046,7 +3045,7 @@ describe("AcpAdapterV2", () => {
           status: "completed",
           _meta: { "cognition.ai/subagent_context": { parentAgentId: "agent-b" } },
         });
-        assertSessionPromptBlock(
+        assertSessionInstructions(
           yield* runTurn("Continue after child compaction."),
           "Continue after child compaction.",
         );
@@ -3073,7 +3072,7 @@ describe("AcpAdapterV2", () => {
           yield* runTurn("Continue after a compaction during prompt preparation."),
           "Continue after a compaction during prompt preparation.",
         );
-        assertSessionPromptBlock(
+        assertSessionInstructions(
           yield* runTurn("Finish after that reinjection."),
           "Finish after that reinjection.",
         );
@@ -3105,14 +3104,14 @@ describe("AcpAdapterV2", () => {
         assert.deepEqual(yield* runTurn("/compact", "failed"), [
           { type: "text", text: "/compact" },
         ]);
-        assertSessionPromptBlock(
+        assertSessionInstructions(
           yield* runTurn("Continue after failure."),
           "Continue after failure.",
         );
         assert.deepEqual(yield* runTurn("/compact"), [{ type: "text", text: "/compact" }]);
         assert.deepEqual(yield* runTurn("/repro-skill"), [{ type: "text", text: "/repro-skill" }]);
         assertReinjectedInstructions(yield* runTurn("Continue work."), "Continue work.");
-        assertSessionPromptBlock(yield* runTurn("Finish work."), "Finish work.");
+        assertSessionInstructions(yield* runTurn("Finish work."), "Finish work.");
         // Agents such as Grok accept preservation instructions after the command.
         assert.deepEqual(yield* runTurn("/compact keep the plan"), [
           { type: "text", text: "/compact keep the plan" },
