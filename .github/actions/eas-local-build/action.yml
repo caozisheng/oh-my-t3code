@@ -14,6 +14,9 @@ inputs:
   expo-token:
     description: Expo token for that environment
     required: true
+  require-google-services:
+    description: Require Android Google Services configuration for remote push notifications
+    default: "true"
   output:
     description: Path the build artifact is written to
     required: true
@@ -150,6 +153,7 @@ runs:
         EXPO_TOKEN: ${{ inputs.expo-token }}
         ENVIRONMENT: ${{ inputs.environment }}
         PLATFORM: ${{ inputs.platform }}
+        REQUIRE_GOOGLE_SERVICES: ${{ inputs.require-google-services }}
       run: |
         eas env:pull "$ENVIRONMENT" --non-interactive
         node --input-type=module <<'NODE'
@@ -158,7 +162,10 @@ runs:
         const env = parseEnv(readFileSync(".env.local", "utf8"));
         const googleServicesFile = env.T3CODE_ANDROID_GOOGLE_SERVICES_FILE;
         if (!googleServicesFile && process.env.PLATFORM === "android") {
-          throw new Error(`T3CODE_ANDROID_GOOGLE_SERVICES_FILE is missing from the ${process.env.ENVIRONMENT} environment`);
+          if (process.env.REQUIRE_GOOGLE_SERVICES !== "false") {
+            throw new Error(`T3CODE_ANDROID_GOOGLE_SERVICES_FILE is missing from the ${process.env.ENVIRONMENT} environment`);
+          }
+          console.log("::warning::Building without Android Google Services; remote push notifications will be unavailable.");
         }
         if (googleServicesFile) {
           appendFileSync(process.env.GITHUB_ENV, `T3CODE_ANDROID_GOOGLE_SERVICES_FILE=${googleServicesFile}\n`);

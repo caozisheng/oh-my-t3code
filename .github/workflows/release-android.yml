@@ -51,6 +51,7 @@ jobs:
           profile: production-apk
           environment: production
           expo-token: ${{ secrets.EXPO_TOKEN }}
+          require-google-services: "false"
           output: ${{ github.workspace }}/release/android/${{ steps.build.outputs.name }}.apk
 
       - name: Upload APK artifact
