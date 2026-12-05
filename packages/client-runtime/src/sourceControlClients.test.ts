@@ -438,6 +438,22 @@ describe("sourceControlClients project hosts", () => {
     };
     expect(sourceControlClients.issueBindings(identity)).toEqual([]);
   });
+
+  it("keeps GitLab issues visible when the project only has an upstream remote", () => {
+    const identity = {
+      canonicalKey: "gitlab.com/acme/web",
+      locator: {
+        source: "git-remote" as const,
+        remoteName: "upstream",
+        remoteUrl: "https://gitlab.com/acme/web.git",
+      },
+      provider: SourceControlProviderKind.make("gitlab"),
+      displayName: "acme/web",
+    };
+    expect(sourceControlClients.issueBindings(identity).map((binding) => binding.scope)).toEqual([
+      "acme/web",
+    ]);
+  });
 });
 
 describe("sourceControlClients.findByPublicDomain", () => {
