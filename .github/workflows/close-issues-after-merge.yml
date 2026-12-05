@@ -1,0 +1,93 @@
+name: Close issues after merge
+
+on:
+  # Use the base repository token so merged fork PRs can update issues.
+  # This workflow does not check out or execute PR code.
+  pull_request_target:
+    types: [closed]
+
+permissions:
+  contents: read
+  issues: write
+  pull-requests: read
+
+jobs:
+  close-issues:
+    name: Close issues referenced by merged PR
+    if: github.event.pull_request.merged == true
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Close referenced issues
+        uses: actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd # v8.0.0
+        with:
+          script: |
+            const pullRequestNumber = context.payload.pull_request.number;
+            const query = `
+              query($owner: String!, $repo: String!, $number: Int!, $cursor: String) {
+                repository(owner: $owner, name: $repo) {
+                  pullRequest(number: $number) {
+                    closingIssuesReferences(first: 100, after: $cursor) {
+                      nodes {
+                        number
+                        state
+                        repository {
+                          name
+                          owner {
+                            login
+                          }
+                        }
+                      }
+                      pageInfo {
+                        hasNextPage
+                        endCursor
+                      }
+                    }
+                  }
+                }
+              }
+            `;
+
+            const issues = [];
+            let cursor = null;
+            do {
+              const response = await github.graphql(query, {
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                number: pullRequestNumber,
+                cursor,
+              });
+              const references = response.repository?.pullRequest?.closingIssuesReferences;
+              if (!references) {
+                core.warning(`Could not read closing issues for PR #${pullRequestNumber}.`);
+                return;
+              }
+
+              issues.push(...(references.nodes ?? []).filter(Boolean));
+              cursor = references.pageInfo.hasNextPage ? references.pageInfo.endCursor : null;
+            } while (cursor);
+
+            for (const issue of issues) {
+              if (issue.state !== "OPEN") {
+                continue;
+              }
+
+              const owner = issue.repository?.owner?.login;
+              const repo = issue.repository?.name;
+              if (!owner || !repo) {
+                core.warning(`Skipping issue #${issue.number}: repository information is missing.`);
+                continue;
+              }
+              if (owner !== context.repo.owner || repo !== context.repo.repo) {
+                core.warning(`Skipping foreign issue ${owner}/${repo}#${issue.number}.`);
+                continue;
+              }
+
+              await github.rest.issues.update({
+                owner,
+                repo,
+                issue_number: issue.number,
+                state: "closed",
+                state_reason: "completed",
+              });
+              core.info(`Closed ${owner}/${repo}#${issue.number} after PR #${pullRequestNumber} merged.`);
+            }
