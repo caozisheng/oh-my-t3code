@@ -21,7 +21,7 @@ export function parseFetchRemotes(
     .map((match) => ({ name: match[1]!, url: match[2]! }));
 }
 
-/** gh priority: marked default, upstream/github/origin, sole remote. Null if ambiguous. */
+/** T3 uses the checkout's origin by default; explicit gh defaults still take precedence. */
 export function selectGitHubBaseRepository(input: {
   readonly remotes: string;
   readonly resolved: string;
@@ -49,14 +49,16 @@ export function selectGitHubBaseRepository(input: {
     const [owner, name, ...rest] = mark[2]!.toLowerCase().split("/");
     return owner && name && rest.length === 0 ? { owner, name } : null;
   }
-  // gh ranks these names case-insensitively; a top-ranked tie has no defined winner.
-  const score = (remoteName: string) =>
-    ["origin", "github", "upstream"].indexOf(remoteName.toLowerCase()) + 1;
+  // Prefer the checkout's origin (usually the user's fork); an explicit gh default above wins.
+  const score = (remoteName: string) => {
+    const index = ["origin", "github", "upstream"].indexOf(remoteName.toLowerCase());
+    return index === -1 ? 3 : index;
+  };
   const ranked = [...repositories.entries()].toSorted(
-    ([left], [right]) => score(right) - score(left),
+    ([left], [right]) => score(left) - score(right),
   );
   const [top, next] = ranked;
-  return top !== undefined && (next === undefined || score(top[0]) > score(next[0]))
+  return top !== undefined && (next === undefined || score(top[0]) < score(next[0]))
     ? top[1]
     : null;
 }
@@ -83,8 +85,8 @@ export function resolveGitHubRepository(input: {
     host,
   });
   if (selected !== null) return { host, locator: { host, ...selected } };
-  // Match gh's host-filtered priority: upstream, github, origin, then the first remote.
-  const rank = (name: string) => ["upstream", "github", "origin"].indexOf(name.toLowerCase());
+  // Keep the same fork-first default when an unrelated remote makes the full selection ambiguous.
+  const rank = (name: string) => ["origin", "github", "upstream"].indexOf(name.toLowerCase());
   const candidates = fetchRemotes
     .filter(
       (remote) =>
