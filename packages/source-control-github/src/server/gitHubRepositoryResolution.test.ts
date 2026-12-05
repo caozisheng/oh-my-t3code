@@ -137,6 +137,22 @@ describe("selectGitHubBaseRepository", () => {
       assert.strictEqual(select(input), null);
     }
   });
+
+  it("falls back to the GitHub origin when another host makes full selection ambiguous", () => {
+    const remotes = [
+      "origin\tgit@github.com:me/web.git (fetch)",
+      "mirror\tgit@gitlab.com:me/web.git (fetch)",
+    ].join("\n");
+    assert.deepStrictEqual(
+      resolveGitHubRepository({
+        remotes,
+        resolved: "",
+        hostHint: undefined,
+        defaultHost: "github.com",
+      }),
+      { host: "github.com", locator: { host: "github.com", owner: "me", name: "web" } },
+    );
+  });
 });
 
 describe("parseGitHubRepositorySelector", () => {
