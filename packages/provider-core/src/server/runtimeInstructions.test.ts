@@ -32,20 +32,22 @@ describe("buildRuntimeInstructions", () => {
     assert.notInclude(instructions, "list_thread_pull_requests");
   });
 
-  it("waits on a PR only with the watch, never with a poll loop", () => {
+  it("watches implementation PRs through merge and handles wakeups without polling", () => {
     const instructions = buildRuntimeInstructions({ harness: "Codex" });
 
     assert.notInclude(instructions, "Creation, pending checks, or a merge ask alone is not enough");
     assert.include(instructions, "Links and watches persist across pushes.");
-    // The wake message itself carries the do-not-re-watch rule.
-    assert.notInclude(instructions, "On a wake");
     assert.include(
       instructions,
-      "Call watch_pull_request when asked to monitor or babysit, or when work you were asked to do, such as a merge, still waits on checks or reviews, even after an earlier unwatch",
+      'When you create a PR for work you implemented, start watch_pull_request with until: "merged"',
     );
+    assert.include(
+      instructions,
+      "On each wake, inspect and address CI failures, conflicts/rebase needs",
+    );
+    assert.include(instructions, "keep watching until merge or close");
     assert.notInclude(instructions, "merge it now");
-    assert.include(instructions, "Otherwise act now or hand back.");
-    assert.include(instructions, "then watch and end your turn");
+    assert.include(instructions, "then end your turn so the host can wake you");
     assert.include(instructions, "never watch, even if the brief says babysit");
     assert.include(
       instructions,
