@@ -58,6 +58,7 @@ interface RightPanelPullRequestProps {
 
 interface RightPanelFileProps {
   readonly worktreePath?: string | null | undefined;
+  readonly onAttachFile?: ((readFile: () => Promise<File>) => Promise<void>) | undefined;
   readonly projectId?: ProjectId | undefined;
   readonly projectName: string | null;
   readonly workspaceRoot: string | undefined;
@@ -321,6 +322,7 @@ export function RightPanelSurfaceContent(props: {
                 surface.kind === "file" ? surface.workspaceRoot : undefined,
               )
             }
+            onAttachFile={files.onAttachFile}
             onNavigateFolder={(relativePath, folderTrail, keepSource) =>
               useRightPanelStore
                 .getState()
