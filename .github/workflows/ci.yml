@@ -299,6 +299,7 @@ jobs:
         run: |
           tests=(
             .github/scripts/asc-next-build-number.test.mjs
+            .github/scripts/eas-local-build-env.test.cjs
             .github/scripts/check-nightly-release.test.cjs
             .github/scripts/mobile-preview-comment.test.cjs
             .github/scripts/mobile-ios-preview-record.test.cjs

@@ -39,6 +39,8 @@ Labeling a same-repo PR `relay:preview` deploys stage `pr-<number>` (cleaned up 
 - **iOS TestFlight / App Store:** Merges to `main` publish compatible OTAs and build TestFlight prereleases (`testflight` profile at `3.0.0`). To cut an App Store build, dispatch **Mobile EAS Production** (`mode=build`, `profile=production`, `platform=ios`, explicit version). Before shipping `3.0.0` to the App Store, advance `build.testflight.env.T3CODE_MOBILE_VERSION` in `apps/mobile/eas.json` to the next unreleased major.
 - **Android APK mirror:** `.github/workflows/mobile-android-apk.yml` polls Google Play Alpha hourly and mirrors new Play-signed universal APKs to `android-beta-<build-number>` prereleases (`GOOGLE_PLAY_SERVICE_ACCOUNT_JSON`). Nightlies attach the latest internal-testing APK when available.
 
+This fork's **Android release** workflow (`.github/workflows/release-android.yml`) builds an APK from `main` and publishes it to GitHub Releases. It uses `EXPO_TOKEN` to read the fork's Expo production environment. `T3CODE_ANDROID_GOOGLE_SERVICES_FILE` is optional for this APK; without it, Android remote push notifications are unavailable. Other callers of the shared EAS local build action still require that file by default.
+
 ## Windows payload topology and update validation
 
 This fork's `.github/workflows/release-windows.yml` publishes stable releases to `caozisheng/oh-my-t3code`; nightly updates and the update-channel selector are disabled. Dispatch it on `main` with an optional stable version. Leaving the version blank advances past the latest published version so an installer built from newer code can actually be offered as an update.
