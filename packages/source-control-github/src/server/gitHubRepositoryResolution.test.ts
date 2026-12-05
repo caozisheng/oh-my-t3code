@@ -15,7 +15,7 @@ describe("selectGitHubBaseRepository", () => {
   const select = (input: { remotes: string; resolved?: string }) =>
     selectGitHubBaseRepository({ resolved: "", host: "github.com", ...input });
 
-  it("picks the repository gh reads without a prompt", () => {
+  it("prefers the checkout origin when a fork and upstream are both configured", () => {
     assert.deepStrictEqual(select({ remotes: remotes(["fork", "git@github.com:me/web.git"]) }), {
       owner: "me",
       name: "web",
@@ -24,7 +24,7 @@ describe("selectGitHubBaseRepository", () => {
       ["origin", "git@github.com:me/web.git"],
       ["upstream", "https://github.com/Acme/Web.git"],
     );
-    assert.deepStrictEqual(select({ remotes: fork }), { owner: "acme", name: "web" });
+    assert.deepStrictEqual(select({ remotes: fork }), { owner: "me", name: "web" });
     assert.deepStrictEqual(select({ remotes: fork, resolved: "remote.origin.gh-resolved base" }), {
       owner: "me",
       name: "web",
@@ -45,7 +45,7 @@ describe("selectGitHubBaseRepository", () => {
           ["Upstream", "git@github.com:acme/web.git"],
         ),
       }),
-      { owner: "acme", name: "web" },
+      { owner: "me", name: "web" },
     );
   });
 
@@ -136,6 +136,22 @@ describe("selectGitHubBaseRepository", () => {
     ]) {
       assert.strictEqual(select(input), null);
     }
+  });
+
+  it("falls back to the GitHub origin when another host makes full selection ambiguous", () => {
+    const remotes = [
+      "origin\tgit@github.com:me/web.git (fetch)",
+      "mirror\tgit@gitlab.com:me/web.git (fetch)",
+    ].join("\n");
+    assert.deepStrictEqual(
+      resolveGitHubRepository({
+        remotes,
+        resolved: "",
+        hostHint: undefined,
+        defaultHost: "github.com",
+      }),
+      { host: "github.com", locator: { host: "github.com", owner: "me", name: "web" } },
+    );
   });
 });
 
