@@ -8,6 +8,7 @@ type AppVariant = "development" | "preview" | "production";
 const repoEnv = loadRepoEnv();
 Object.assign(process.env, repoEnv);
 const expoProjectId = repoEnv.T3CODE_EXPO_PROJECT_ID ?? "e063b1e0-5582-410f-b44b-e9bebf2e4619";
+const expoProjectSlug = repoEnv.T3CODE_EXPO_SLUG ?? "oh-my-t3code";
 // Expo's TypeScript setup otherwise installs `typescript` on every start; we typecheck with tsrs.
 process.env.EXPO_NO_TYPESCRIPT_SETUP = "1";
 
@@ -242,7 +243,7 @@ const sharingPlugin: NonNullable<ExpoConfig["plugins"]>[number] = [
 
 const config: ExpoConfig = {
   name: variant.appName,
-  slug: "t3-code",
+  slug: expoProjectSlug,
   platforms: ["ios", "android"],
   scheme: variant.scheme,
   version: repoEnv.T3CODE_MOBILE_VERSION ?? "2.4.1",
