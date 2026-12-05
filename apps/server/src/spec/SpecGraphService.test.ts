@@ -1,10 +1,15 @@
+// @effect-diagnostics-next-line nodeBuiltinImport:off -- Count actual filesystem operations in the scan regression tests.
+import * as NodeFSP from "node:fs/promises";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { it, expect } from "@effect/vitest";
+import { vi } from "vite-plus/test";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
 import * as SpecGraphService from "./SpecGraphService.ts";
+
+vi.mock("node:fs/promises", { spy: true });
 
 it.layer(SpecGraphService.layer.pipe(Layer.provideMerge(NodeServices.layer)))(
   "SpecGraphService",
@@ -23,16 +28,85 @@ it.layer(SpecGraphService.layer.pipe(Layer.provideMerge(NodeServices.layer)))(
         const first = yield* service.grep({ cwd: root, pattern: "retry", limit: 1 });
         expect(first.matches).toHaveLength(1);
         expect(first.nextCursor).not.toBeNull();
+        using open = vi.spyOn(NodeFSP, "open");
+        open.mockClear();
+        expect((yield* service.snapshot({ cwd: root })).nodes[0]?.title).toBe("Before");
+        expect((yield* service.search({ cwd: root, queries: ["retry"] })).hits).toHaveLength(1);
+        expect(open).not.toHaveBeenCalled();
+        yield* service.snapshot({ cwd: root, refresh: true });
+        expect(open).toHaveBeenCalledTimes(1);
+        open.mockClear();
         yield* fs.writeFileString(
           file,
           "---\nid: root\ntype: module-design\ntitle: After edit\n---\nretry three\n",
         );
         const graph = yield* service.snapshot({ cwd: root });
         expect(graph.nodes[0]?.title).toBe("After edit");
+        expect(open).toHaveBeenCalledTimes(1);
         const stale = yield* service
           .grep({ cwd: root, pattern: "retry", limit: 1, cursor: first.nextCursor! })
           .pipe(Effect.flip);
         expect(stale.reason).toBe("cursor_stale");
+        yield* fs.rename(file, path.join(root, "renamed.md"));
+        expect((yield* service.snapshot({ cwd: root })).nodes[0]?.path).toBe("renamed.md");
+        yield* fs.remove(path.join(root, "renamed.md"));
+        expect(yield* service.snapshot({ cwd: root })).toEqual({ nodes: [], truncated: false });
+      }),
+    );
+    it.effect("skips generated and reference trees without probing every directory for .git", () =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const root = yield* fs.makeTempDirectoryScoped();
+        yield* fs.makeDirectory(path.join(root, ".git"));
+        for (const directory of [
+          "docs",
+          ".repos/vendor",
+          ".t3/userdata",
+          "nested",
+          "nested/child",
+        ]) {
+          yield* fs.makeDirectory(path.join(root, directory), { recursive: true });
+          yield* fs.writeFileString(
+            path.join(root, directory, "SPEC.md"),
+            `---\nid: ${directory}\ntype: module-design\ntitle: ${directory}\n---\n`,
+          );
+        }
+        yield* fs.writeFileString(path.join(root, "nested", ".git"), "gitdir: elsewhere\n");
+        const service = yield* SpecGraphService.SpecGraphService;
+        using readdir = vi.spyOn(NodeFSP, "readdir");
+        using lstat = vi.spyOn(NodeFSP, "lstat");
+        readdir.mockClear();
+        lstat.mockClear();
+        expect(yield* service.snapshot({ cwd: root })).toEqual({
+          nodes: [expect.objectContaining({ id: "docs", path: "docs/SPEC.md" })],
+          truncated: false,
+        });
+        expect(
+          readdir.mock.calls.map(([directory]) => path.relative(root, String(directory))),
+        ).toEqual(["", "docs", "nested"]);
+        expect(lstat).not.toHaveBeenCalled();
+      }),
+    );
+    it.effect("preserves invalid-frontmatter diagnostics when reusing unchanged files", () =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const root = yield* fs.makeTempDirectoryScoped();
+        yield* fs.writeFileString(path.join(root, "SPEC.md"), "---\nid: incomplete\n---\n");
+        const service = yield* SpecGraphService.SpecGraphService;
+        const first = yield* service.validate({ cwd: root });
+        expect(first.complete).toBe(false);
+        expect(first.diagnostics).toEqual(
+          expect.arrayContaining([expect.objectContaining({ code: "invalid_frontmatter" })]),
+        );
+        using open = vi.spyOn(NodeFSP, "open");
+        open.mockClear();
+        expect(yield* service.validate({ cwd: root })).toEqual(first);
+        expect(open).not.toHaveBeenCalled();
+        yield* service.invalidate(root);
+        expect(yield* service.validate({ cwd: root })).toEqual(first);
+        expect(open).toHaveBeenCalledTimes(1);
       }),
     );
     it.effect(
