@@ -33,6 +33,8 @@ const isSpecGraphError = Schema.is(SpecGraphError);
 export const IGNORED_SPEC_DIRECTORIES = new Set([
   ".git",
   ".worktrees",
+  ".repos",
+  ".t3",
   "node_modules",
   "dist",
   "build",
@@ -131,6 +133,25 @@ async function scan(
   let markdown = 0;
   let bytes = 0;
   let complete = true;
+  const addRecord = (relative: string, record: FileRecord) => {
+    records.set(relative, record);
+    if (record.entry) entries.push(record.entry);
+    else if (
+      /^\uFEFF?---\r?\n/u.test(record.content) &&
+      (/^specs?\.md$/i.test(NodePath.basename(relative)) ||
+        /^\s*(?:id|type):/mu.test(record.content))
+    ) {
+      complete = false;
+      diagnostics.push(
+        diagnostic(
+          "invalid_frontmatter",
+          [relative],
+          [],
+          "The spec candidate has invalid or incomplete identity fields.",
+        ),
+      );
+    }
+  };
   outer: for (let index = 0; index < pending.length; index++) {
     signal.throwIfAborted();
     if (++directories > 10_000) {
@@ -155,6 +176,7 @@ async function scan(
         return [];
       },
     );
+    if (directory && children.some((child) => child.name === ".git")) continue;
     children.sort(
       (a, b) =>
         a.name.normalize("NFC").localeCompare(b.name.normalize("NFC")) ||
@@ -166,13 +188,6 @@ async function scan(
       const full = NodePath.join(root, relative);
       if (child.isDirectory()) {
         if (IGNORED_SPEC_DIRECTORIES.has(child.name.toLowerCase())) continue;
-        if (
-          await NodeFSP.lstat(NodePath.join(full, ".git")).then(
-            () => true,
-            () => false,
-          )
-        )
-          continue;
         pending.push(relative);
         continue;
       }
@@ -180,6 +195,19 @@ async function scan(
       if (++markdown > 2_000 || entries.length >= 1_000 || bytes >= MAX_ROOT_BYTES) {
         complete = false;
         break outer;
+      }
+      const cached = !refresh ? previous?.records.get(relative) : undefined;
+      if (cached) {
+        const stat = await NodeFSP.stat(full).catch(() => null);
+        if (
+          stat?.isFile() &&
+          cached.signature === `${stat.mtimeMs}:${stat.ctimeMs}:${stat.size}` &&
+          bytes + stat.size <= MAX_ROOT_BYTES
+        ) {
+          bytes += stat.size;
+          addRecord(relative, cached);
+          continue;
+        }
       }
       const handle = await NodeFSP.open(full, "r").catch(() => null);
       if (handle === null) {
@@ -213,26 +241,6 @@ async function scan(
         }
         bytes += stat.size;
         const signature = `${stat.mtimeMs}:${stat.ctimeMs}:${stat.size}`;
-        const cached = previous?.records.get(relative);
-        if (!refresh && cached?.signature === signature) {
-          records.set(relative, cached);
-          if (cached.entry) entries.push(cached.entry);
-          else if (
-            /^\uFEFF?---\r?\n/u.test(cached.content) &&
-            (/^specs?\.md$/i.test(child.name) || /^\s*(?:id|type):/mu.test(cached.content))
-          ) {
-            complete = false;
-            diagnostics.push(
-              diagnostic(
-                "invalid_frontmatter",
-                [relative],
-                [],
-                "The spec candidate has invalid or incomplete identity fields.",
-              ),
-            );
-          }
-          continue;
-        }
         const buffer = Buffer.alloc(Math.min(stat.size + 1, MAX_FILE_BYTES + 1));
         let bytesRead = 0;
         while (bytesRead < buffer.length) {
@@ -249,22 +257,7 @@ async function scan(
         );
         const { frontmatter } = parseFile(content);
         const entry = isSpec(frontmatter) ? { path: relative, content, frontmatter } : null;
-        records.set(relative, { signature, content, entry });
-        if (entry) entries.push(entry);
-        else if (
-          /^\uFEFF?---\r?\n/u.test(content) &&
-          (/^specs?\.md$/i.test(child.name) || /^\s*(?:id|type):/mu.test(content))
-        ) {
-          complete = false;
-          diagnostics.push(
-            diagnostic(
-              "invalid_frontmatter",
-              [relative],
-              [],
-              "The spec candidate has invalid or incomplete identity fields.",
-            ),
-          );
-        }
+        addRecord(relative, { signature, content, entry });
       } catch {
         complete = false;
         diagnostics.push(
