@@ -128,7 +128,8 @@ function reasonFor(
 
 const FAILURE_DETAIL: Record<IssueTrackerError["reason"], string> = {
   "missing-tool": "GitHub CLI is not installed.",
-  unauthenticated: "GitHub authentication is unavailable. Sign in and retry.",
+  unauthenticated:
+    "GitHub authentication is unavailable. Run `gh auth login` on the T3 Code server and retry.",
   "rate-limited": "GitHub API rate limit exceeded.",
   "not-found": "GitHub could not find the requested issue.",
   failed: "The GitHub issue request failed.",

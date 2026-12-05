@@ -70,7 +70,7 @@ export class GitLabCliAuthenticationError extends Schema.TaggedError<GitLabCliAu
   gitLabCliExecutionErrorContext,
 ) {
   get detail(): string {
-    return "GitLab CLI is not authenticated. Run `glab auth login` and retry.";
+    return "GitLab CLI is not authenticated. Run `glab auth login` on the T3 Code server and retry.";
   }
 
   override get message(): string {
