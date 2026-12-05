@@ -839,7 +839,8 @@ export function makeSourceControlDefinitionRegistry(
     if (scope === null) return [];
     const host = changeRequestHost(identity, tracker);
     const primary = { tracker, host, scope };
-    const fallback = identity.locator?.remoteName === "upstream" ? [] : [primary];
+    const fallback =
+      tracker === "github" && identity.locator?.remoteName === "upstream" ? [] : [primary];
     const origin = identity.origin;
     // The origin keeps no provider or web URL, so it is read only on the primary's server. Keys
     // drop schemes and ports, so an HTTP origin must match the primary's remote, its web address
