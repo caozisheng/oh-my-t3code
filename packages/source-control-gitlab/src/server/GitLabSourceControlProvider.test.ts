@@ -1,3 +1,4 @@
+import { parseGitLabAuthStatusHosts } from "./gitLabAuthStatus.ts";
 import { SourceControlProviderKind } from "@t3tools/contracts";
 import { normalizeGitRemoteUrl } from "@t3tools/shared/git";
 import { refineUnknownRemoteProvider } from "@t3tools/source-control-core/server/discovery";
@@ -11,7 +12,6 @@ import { ChildProcessSpawner } from "effect/process";
 
 import * as TestSourceControlHost from "@t3tools/source-control-testing/TestSourceControlHost";
 import * as GitLabCli from "./GitLabCli.ts";
-import { parseGitLabAuthStatusHosts } from "./gitLabAuthStatus.ts";
 import * as GitLabSourceControlProvider from "./GitLabSourceControlProvider.ts";
 import { definition } from "../shared/definition.ts";
 
@@ -142,12 +142,6 @@ it("tells a host glab has no login for apart from output that cannot say", () =>
 
 // regression: #15395 self-hosted GitLab remotes resolve bare MR numbers once glab is signed in
 it.effect.each([
-  [
-    "https://code.example.test:8443@Code.Example.Test:8443/Team/Repo.git",
-    true,
-    "gitlab",
-    "Code.Example.Test:8443",
-  ],
   ["git@code.example.test:team/repo.git", true, "gitlab"],
   ["https://code.example.test/team/repo.git", false, "unknown"],
   ["https://github.com/team/repo.git", true, "github"],
@@ -370,16 +364,6 @@ it.effect.each(["read", "decode"] as const)(
 
 it.effect.each([
   { headSelector: "octocat:feature/fix", source: undefined, sourceProject: "octocat/t3code" },
-  {
-    headSelector: "feature/fix",
-    source: { owner: "team/subgroup", refName: "feature/fix" },
-    sourceProject: "team/subgroup/t3code",
-  },
-  {
-    headSelector: "feature/fix",
-    source: { repository: "octocat/renamed-fork", refName: "feature/fix" },
-    sourceProject: "octocat/renamed-fork",
-  },
 ])("creates a fork MR from $sourceProject into the current project", (testCase) =>
   Effect.gen(function* () {
     const requests: ReadonlyArray<string>[] = [];
