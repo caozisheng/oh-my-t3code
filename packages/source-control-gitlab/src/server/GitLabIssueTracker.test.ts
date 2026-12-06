@@ -1,4 +1,6 @@
+import * as NodeServices from "@effect/platform-node/NodeServices";
 import { describe, expect, it } from "@effect/vitest";
+import { VcsProcessExitError } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as TestSourceControlHost from "@t3tools/source-control-testing/TestSourceControlHost";
@@ -161,25 +163,62 @@ function tracker(
 }
 
 describe("GitLabIssueTracker", () => {
-  it.effect("asks the GitLab CLI to infer HTTP from a matching project remote", () =>
+  it.effect("reads issues with the login stored for an HTTP remote's host and port", () =>
     Effect.gen(function* () {
-      let inferApiProtocolFromRemote: boolean | undefined;
-      const api = yield* tracker((_args, input) => {
-        inferApiProtocolFromRemote = input.inferApiProtocolFromRemote;
-        return encode([]);
-      });
+      const api = yield* GitLabIssueTracker.make.pipe(
+        Effect.provide(
+          GitLabCli.layer.pipe(
+            Layer.provide(
+              TestSourceControlHost.layer({
+                process: {
+                  run: (input) => {
+                    if (input.command === "git") {
+                      return Effect.succeed(
+                        TestSourceControlHost.processOutput(
+                          "origin\thttp://192.168.110.77:8929/acme/web.git (fetch)\n",
+                        ),
+                      );
+                    }
+                    // glab looks up its saved login by GITLAB_HOST, including the port.
+                    if (input.env?.GITLAB_HOST !== "192.168.110.77:8929") {
+                      return Effect.fail(
+                        new VcsProcessExitError({
+                          operation: input.operation,
+                          command: input.command,
+                          cwd: input.cwd,
+                          argumentCount: input.args.length,
+                          exitCode: 1,
+                          detail: "GitLab CLI is not authenticated for this host.",
+                          failureKind: "authentication",
+                        }),
+                      );
+                    }
+                    return Effect.succeed(
+                      TestSourceControlHost.processOutput(
+                        input.args[1] === "user" ? encode({ username: "julius" }) : encode([ISSUE]),
+                      ),
+                    );
+                  },
+                },
+              }),
+            ),
+            Layer.provide(NodeServices.layer),
+          ),
+        ),
+      );
 
-      yield* api.listIssues({
-        cwd: "/w",
-        host: "192.168.110.77",
+      const target = { cwd: "/w", host: "192.168.110.77" };
+      expect(yield* api.getViewer(target)).toBe("julius");
+      const page = yield* api.listIssues({
+        ...target,
         scope: "acme/web",
-        state: "open",
+        state: "all",
         involvement: "all",
         sort: "updated",
         limit: 20,
       });
 
-      expect(inferApiProtocolFromRemote).toBe(true);
+      expect(page.items.map((issue) => issue.key)).toEqual(["42"]);
     }),
   );
 

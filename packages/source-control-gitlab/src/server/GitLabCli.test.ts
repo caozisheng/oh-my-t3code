@@ -254,12 +254,12 @@ layer("GitLabCli.layer", (it) => {
     { repository: "group/project", args: ["api", "projects/group%2Fproject"], env: {} },
     {
       repository: "https://gitlab.example.com:8443/group/sub/project.git",
-      args: ["api", "--hostname", "gitlab.example.com", "projects/group%2Fsub%2Fproject"],
+      args: ["api", "projects/group%2Fsub%2Fproject"],
       // The environment token is the default host's login, not this host's.
       env: {
         API_PROTOCOL: "https",
         GITLAB_API_HOST: "gitlab.example.com:8443",
-        GITLAB_HOST: "gitlab.example.com",
+        GITLAB_HOST: "gitlab.example.com:8443",
         GITLAB_TOKEN: "",
         GITLAB_ACCESS_TOKEN: "",
         OAUTH_TOKEN: "",
@@ -267,7 +267,7 @@ layer("GitLabCli.layer", (it) => {
     },
     {
       repository: "https://gitlab.com/group/project/-/tree/main",
-      args: ["api", "--hostname", "gitlab.com", "projects/group%2Fproject"],
+      args: ["api", "projects/group%2Fproject"],
       env: {
         API_PROTOCOL: "https",
         GITLAB_API_HOST: "gitlab.com",
@@ -276,10 +276,10 @@ layer("GitLabCli.layer", (it) => {
     },
     {
       repository: "http://192.168.110.77:8929/group/project.git",
-      args: ["api", "--hostname", "192.168.110.77", "projects/group%2Fproject"],
+      args: ["api", "projects/group%2Fproject"],
       env: {
         GITLAB_API_HOST: "192.168.110.77:8929",
-        GITLAB_HOST: "192.168.110.77",
+        GITLAB_HOST: "192.168.110.77:8929",
         API_PROTOCOL: "http",
         GITLAB_TOKEN: "",
         GITLAB_ACCESS_TOKEN: "",
@@ -360,8 +360,8 @@ layer("GitLabCli.layer", (it) => {
         expect.objectContaining({
           command: "glab",
           env: {
-            GITLAB_HOST: "192.168.110.77",
             GITLAB_API_HOST: "192.168.110.77:8929",
+            GITLAB_HOST: "192.168.110.77:8929",
             API_PROTOCOL: "http",
             GITLAB_TOKEN: "",
             GITLAB_ACCESS_TOKEN: "",
