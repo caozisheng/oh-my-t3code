@@ -1,21 +1,19 @@
-import { EnvironmentId, MessageId, ThreadId, type AssistantCitation } from "@t3tools/contracts";
 import type { AnyRouter } from "@tanstack/react-router";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { userEvent } from "vite-plus/test/browser";
 
 import { render } from "../../../test/render";
 import {
-  assistantCitationFromLocation,
-  assistantCitationNavigation,
-} from "../../lib/assistantCitationNavigation";
-import {
   startMainAppLocationTracking,
   useCloseAppModal,
   useNavigateToMainApp,
 } from "./mainAppLocation";
-
-const THREAD_PATH = "/environment-one/thread-one";
-
+import { assistantCitationNavigation } from "../../lib/assistantCitationNavigation";
+import { assistantCitationFromLocation } from "../../lib/assistantCitationNavigation";
+import { type AssistantCitation } from "@t3tools/contracts";
+import { EnvironmentId } from "@t3tools/contracts";
+import { ThreadId } from "@t3tools/contracts";
+import { MessageId } from "@t3tools/contracts";
 const citation: AssistantCitation = {
   version: 1,
   environmentId: EnvironmentId.make("environment-one"),
@@ -27,6 +25,8 @@ const citation: AssistantCitation = {
   prefix: "",
   suffix: "",
 };
+
+const THREAD_PATH = "/environment-one/thread-one";
 
 function ReturnControls() {
   const closeAppModal = useCloseAppModal();
