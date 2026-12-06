@@ -7862,6 +7862,7 @@
   "e656320ba55dca04": "Terminal",
   "e80ac53c256085a3": "Archivos",
   "40fbe6a49d8e0c2b": "Diff",
+  "77c0f975e83753fb": "Incidencias",
   "3b14d39c5094189f": "Elementos vinculados",
   "1764defd1d3b1deb": "Dispositivo",
   "c3117cc485d775d5": "Mira un simulador de iOS o un emulador de Android.",
@@ -12788,13 +12789,13 @@
     ]
   ],
   "66f919cd9fe92841": "Ahora mismo no se puede leer este gestor de issues.",
-  "487e4bdd845ad99f": "Ruta de navegación de issues",
-  "d1e2a4e443e39c86": "Selecciona primero una issue",
   "e680f3baa388d993": "Buscar issues",
   "259ecde6f0782070": "Ordenar issues",
   "690ededdfdb226e2": "Ordenar",
   "05853523f71247da": "Filtrar por gestor de issues",
   "bae60e3f04d27020": "Actualizar issues",
+  "487e4bdd845ad99f": "Ruta de navegación de issues",
+  "d1e2a4e443e39c86": "Selecciona primero una issue",
   "df23678c28c56593": "Todos los proyectos están ocultos",
   "2ccf231996dc89c2": "No hay gestores de issues que leer",
   "ffdb63a22901a1fa": "Añade un proyecto cuyo remoto esté en un gestor de issues compatible.",
@@ -21224,7 +21225,6 @@
   "c7dc5fc7033b8b8f": "Ramas",
   "2fbd421139ce3c29": "Atrás",
   "c4828c33d09ed09c": "Adelante",
-  "18600b36873c0a35": "Inicio de T3 Code",
   "f685b6f885e3b148": "Volver al chat",
   "aba2fe3ecdb4e1ed": [
     [
@@ -22763,6 +22763,5 @@
   "8a7fde7c3ead39fc": "Guía de revisión lista",
   "6d7f7e9d1c304fbf": "Falló la guía de revisión",
   "3c0251c48f1b09b1": "Abrir guía",
-  "f105ebba00bd4f07": "No se pudo iniciar una guía de revisión",
-  "77c0f975e83753fb": "Incidencias"
+  "f105ebba00bd4f07": "No se pudo iniciar una guía de revisión"
 }

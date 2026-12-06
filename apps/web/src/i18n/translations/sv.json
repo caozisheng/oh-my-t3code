@@ -7808,6 +7808,7 @@
   "e656320ba55dca04": "Terminal",
   "e80ac53c256085a3": "Filer",
   "40fbe6a49d8e0c2b": "Diff",
+  "77c0f975e83753fb": "Ärenden",
   "3b14d39c5094189f": "Länkade objekt",
   "1764defd1d3b1deb": "Enhet",
   "c3117cc485d775d5": "Titta på en iOS-simulator eller Android-emulator.",
@@ -12742,13 +12743,13 @@
     ]
   ],
   "66f919cd9fe92841": "Den här ärendehanteraren kan inte läsas just nu.",
-  "487e4bdd845ad99f": "Brödsmulor för ärenden",
-  "d1e2a4e443e39c86": "Välj ett ärende först",
   "e680f3baa388d993": "Sök ärenden",
   "259ecde6f0782070": "Sortera ärenden",
   "690ededdfdb226e2": "Sortera",
   "05853523f71247da": "Filtrera efter ärendehanterare",
   "bae60e3f04d27020": "Uppdatera ärenden",
+  "487e4bdd845ad99f": "Brödsmulor för ärenden",
+  "d1e2a4e443e39c86": "Välj ett ärende först",
   "df23678c28c56593": "Alla projekt är dolda",
   "2ccf231996dc89c2": "Inga ärendehanterare att läsa",
   "ffdb63a22901a1fa": "Lägg till ett projekt vars fjärr finns i en ärendehanterare som stöds.",
@@ -21125,7 +21126,6 @@
   "c7dc5fc7033b8b8f": "Grenar",
   "2fbd421139ce3c29": "Gå tillbaka",
   "c4828c33d09ed09c": "Gå framåt",
-  "18600b36873c0a35": "T3 Code start",
   "f685b6f885e3b148": "Tillbaka till chatten",
   "aba2fe3ecdb4e1ed": [
     [
@@ -22616,6 +22616,5 @@
   "8a7fde7c3ead39fc": "Granskningsguiden är klar",
   "6d7f7e9d1c304fbf": "Granskningsguiden misslyckades",
   "3c0251c48f1b09b1": "Öppna guiden",
-  "f105ebba00bd4f07": "Kunde inte starta en granskningsguide",
-  "77c0f975e83753fb": "Ärenden"
+  "f105ebba00bd4f07": "Kunde inte starta en granskningsguide"
 }
