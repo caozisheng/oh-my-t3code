@@ -1166,6 +1166,53 @@ it.effect("renames a temporary branch with a configured prefix when generation s
   }).pipe(Effect.provide(harness.layer));
 });
 
+it.effect("honors project branch naming instructions when generation takes over 20 seconds", () =>
+  Effect.gen(function* () {
+    const namingStarted = yield* Deferred.make<void>();
+    const completeNaming = yield* Deferred.make<void>();
+    const harness = makeHarness({
+      serverSettings: {
+        branchNamePrefix: "global-prefix",
+        projectSettingsOverrides: {
+          [projectId]: {
+            branchNamingMode: "custom",
+            branchNameInstructions: "Use feature/<description> without a random suffix.",
+          },
+        },
+      },
+      generateBranchName: () =>
+        Deferred.succeed(namingStarted, undefined).pipe(
+          Effect.andThen(Deferred.await(completeNaming)),
+          Effect.as({ branch: "feature/fix-parser" }),
+        ),
+    });
+    yield* Effect.gen(function* () {
+      const launches = yield* ThreadLaunch.ThreadLaunchService;
+      const launched = yield* launches.launch(
+        launchInput({
+          command: "custom-rename",
+          thread: "custom-rename-thread",
+          message: "Fix the parser",
+          workspace: { type: "worktree", baseRef: "main" },
+        }),
+      );
+      yield* Deferred.await(namingStarted);
+      yield* TestClock.adjust("21 seconds");
+      yield* Deferred.succeed(completeNaming, undefined);
+      const projection = yield* preparationSettled(launched.threadId);
+      assert.equal(projection.thread.branch, "feature/fix-parser");
+      assert.deepEqual(harness.generateBranchName.mock.calls[0]?.[0].naming, {
+        mode: "custom",
+        prefix: "global-prefix",
+        instructions: "Use feature/<description> without a random suffix.",
+      });
+      assert.equal(harness.renameBranch.mock.calls[0]?.[0].newBranch, "feature/fix-parser");
+      assert.isTrue(harness.renameBranch.mock.calls[0]?.[0].exactName);
+      assert.isFalse(projection.turnItems.some((item) => item.type === "system_notice"));
+    }).pipe(Effect.provide(harness.layer));
+  }),
+);
+
 function scheduledTaskInput(id: string, targetProjectId: ProjectId) {
   return {
     id: ScheduledTaskId.make(id),
@@ -2972,7 +3019,6 @@ it.effect("starts the agent on the temporary branch when branch naming hangs", (
   Effect.gen(function* () {
     const branchNameStarted = yield* Deferred.make<void>();
     const harness = makeHarness({
-      // A rate-limited provider retries until the CLI's own timeout, minutes later.
       generateBranchName: () =>
         Deferred.succeed(branchNameStarted, undefined).pipe(Effect.andThen(Effect.never)),
     });
@@ -2989,7 +3035,7 @@ it.effect("starts the agent on the temporary branch when branch naming hangs", (
         }),
       );
       yield* Deferred.await(branchNameStarted);
-      yield* TestClock.adjust("20 seconds");
+      yield* TestClock.adjust("3 minutes");
       yield* tracker.stream(launched.threadId).pipe(
         Stream.filter((snapshot) => snapshot?.phase === "done"),
         Stream.runHead,
@@ -2999,7 +3045,7 @@ it.effect("starts the agent on the temporary branch when branch naming hangs", (
       const notice = projection.turnItems.find((item) => item.type === "system_notice");
       assert.include(
         notice?.type === "system_notice" ? notice.message : "",
-        `stays ${projection.thread.branch}. Text generation failed in generateBranchName: Timed out after 20 seconds.`,
+        `stays ${projection.thread.branch}. Text generation failed in generateBranchName: Timed out after 3 minutes.`,
       );
     }).pipe(Effect.provide(harness.layer));
   }),
