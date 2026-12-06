@@ -1,6 +1,6 @@
 ﻿# Oh-My-t3code icons
 
-The original OMT3 monogram uses two rows, `OM` above `T3`, drawn as paths rather than a font.
+The original OMT3 monogram uses a compact horizontal `OMT3` row, drawn as paths rather than a font.
 The SVG layers in `dev/app-icon.icon/Assets`, `nightly/app-icon.icon/Assets`, and
 `prod/app-icon.icon/Assets` are the source artwork. Production uses deep teal, development blue,
 and nightly violet. Keep each Icon Composer project's fill in sync with its `background.svg`;
@@ -19,4 +19,4 @@ launcher masks keep all four letters visible. Android's production background co
 in the mobile app configuration and Nitro's `ic_launcher_background` resource.
 
 Do not edit generated PNG, WebP, or ICO files directly. The in-app React, React Native, and
-native vector wordmarks must use the same path and square bounds as `text.svg`.
+native vector wordmarks must use the same path and rectangular bounds as `text.svg`.

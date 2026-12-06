@@ -15,7 +15,7 @@ import sharp from "sharp";
 type IconVariant = "dev" | "nightly" | "prod";
 
 const ADAPTIVE_CANVAS = 432;
-const TEXT = { x: 24, y: 24, width: 80, height: 80 };
+const TEXT = { x: 17, y: 53, width: 94, height: 22 };
 const WORDMARK_FRACTION = 0.46;
 const SVG_DENSITY = 300;
 const OUTPUT_DIRECTORY = "apps/mobile/assets";

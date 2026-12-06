@@ -24,8 +24,8 @@ export function StandalonePageHeader({
   return (
     <>
       <div className="flex items-baseline justify-between gap-3 text-muted-foreground">
-        <span className="flex items-baseline gap-1.5" role="img" aria-label={APP_BASE_NAME}>
-          <T3Wordmark className="h-5 w-auto shrink-0 text-foreground" aria-hidden />
+        <span className="flex items-baseline gap-1" role="img" aria-label={APP_BASE_NAME}>
+          <T3Wordmark className="h-2.5 w-auto shrink-0 text-foreground" aria-hidden />
           {/* oxlint-disable-next-line t3code/no-untranslated-copy -- product wordmark */}
           <span className="text-lg font-medium tracking-tight">Oh-My-t3code</span>
         </span>
