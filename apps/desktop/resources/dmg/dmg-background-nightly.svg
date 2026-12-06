@@ -23,8 +23,8 @@
   <path d="M-60 306C113 252 223 298 367 272S553 242 707 280" stroke="url(#silk)" stroke-width="86" fill="none" opacity="1" stroke-linecap="round" stroke-linejoin="round"/>
   <path d="M-60 266C113 212 223 258 367 232S553 202 707 240" stroke="#C7F2F1" stroke-width="0.8" fill="none" opacity="0.42" stroke-linecap="round" stroke-linejoin="round"/>
   <!-- OMT3 mark from apps/web/src/components/T3Wordmark.tsx. -->
-  <svg x="32" y="23" width="30" height="18" viewBox="24 24 80 80" fill="#edf0ff">
-    <path d="M34 24H48Q58 24 58 34V48Q58 58 48 58H34Q24 58 24 48V34Q24 24 34 24ZM34 33Q33 33 33 34V48Q33 49 34 49H48Q49 49 49 48V34Q49 33 48 33ZM70 58V24H79L87 38L95 24H104V58H95V41L87 54L79 41V58ZM24 70H58V79H46V104H36V79H24ZM70 70H94Q104 70 104 80V94Q104 104 94 104H70V95H93Q95 95 95 93V91H76V83H95V81Q95 79 93 79H70Z"/>
+  <svg x="32" y="23" width="30" height="18" viewBox="17 53 94 22" fill="#edf0ff">
+    <path d="M23 53H33Q39 53 39 59V69Q39 75 33 75H23Q17 75 17 69V59Q17 53 23 53ZM23 58Q22 58 22 59V69Q22 70 23 70H33Q34 70 34 69V59Q34 58 33 58ZM41 75V53H46L52 62L58 53H63V75H58V62L52 71L46 62V75ZM65 53H87V58H79V75H73V58H65ZM89 53H105Q111 53 111 59V69Q111 75 105 75H89V70H104Q106 70 106 68V67H93V62H106V60Q106 58 104 58H89Z"/>
   </svg>
   <text x="608" y="38" fill="#C3C8E5" font-family="Helvetica" font-size="9" font-weight="400" text-anchor="end">NIGHTLY</text>
   <text x="320" y="104" fill="#edf0ff" font-family="Helvetica" font-size="23" font-weight="700" text-anchor="middle">Drag T3 Code into Applications.</text>
