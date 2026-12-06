@@ -658,16 +658,15 @@ export const make = Effect.gen(function* () {
       .run({
         operation: "GitLabCli.execute",
         command: "glab",
+        // `api --hostname` rejects ports; GITLAB_HOST selects the full saved login instead.
         args:
-          hostnameArg < 0 || apiHostParts === undefined
-            ? input.args
-            : input.args.map((arg, index) =>
-                index === hostnameArg + 1 ? apiHostParts.hostname : arg,
-              ),
+          input.args[0] === "api" && hostnameArg >= 0 && apiHostParts !== undefined
+            ? input.args.filter((_, index) => index !== hostnameArg && index !== hostnameArg + 1)
+            : input.args,
         cwd: input.cwd,
         env: {
           // glab may otherwise prefer a different checkout remote.
-          ...(apiHostParts === undefined ? {} : { GITLAB_HOST: apiHostParts.hostname }),
+          ...(apiHostParts === undefined ? {} : { GITLAB_HOST: apiHostParts.authority }),
           ...(apiHostParts === undefined ? {} : { GITLAB_API_HOST: apiHostParts.authority }),
           ...(apiProtocol == null ? {} : { API_PROTOCOL: apiProtocol }),
           ...(withholdToken ? WITHOUT_ENVIRONMENT_TOKEN : {}),
