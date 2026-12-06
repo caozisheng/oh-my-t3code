@@ -27,7 +27,7 @@ import { IssueDetailPanel } from "../issue/IssueDetailPanel";
 import { getConfiguredPreviewUrls } from "../preview/previewEmptyStateLogic";
 import { pullRequestPanelContext } from "../pullRequest/pullRequestDetail.logic";
 import { PullRequestDetailPanel } from "../pullRequest/PullRequestDetailPanel";
-import { PullRequestDetailGhost } from "../pullRequest/PullRequestGhosts";
+import { PullRequestDetailGhost, PullRequestListGhost } from "../pullRequest/PullRequestGhosts";
 import { PullRequestsUnavailableState } from "../pullRequest/PullRequestsUnavailableState";
 import { ThreadPullRequestsPanel } from "../pullRequest/ThreadPullRequestsPanel";
 import { SpecsPanel } from "./SpecsPanel";
@@ -40,6 +40,9 @@ const DevicePanel = lazy(() =>
   import("../device/DevicePanel").then((module) => ({ default: module.DevicePanel })),
 );
 const FilePreviewPanel = lazy(() => import("../files/FilePreviewPanel"));
+const ProjectIssuesPanel = lazy(() =>
+  import("../issue/IssuesPage").then((module) => ({ default: module.ProjectIssuesPanel })),
+);
 
 type RightPanelTerminalProps = Omit<
   PersistentThreadTerminalPanelProps,
@@ -96,6 +99,17 @@ export function RightPanelSurfaceContent(props: {
   const gt = useGT();
   if (surface === null) return null;
   switch (surface.kind) {
+    case "issues":
+      return props.files.projectId ? (
+        <Suspense fallback={<PullRequestListGhost />}>
+          <ProjectIssuesPanel
+            key={`${scopedThreadKey(threadRef)}:${props.files.projectId}`}
+            threadRef={threadRef}
+            projectId={props.files.projectId}
+            visible={visible && props.activeSurfaceId === surface.id}
+          />
+        </Suspense>
+      ) : null;
     case "specs":
       return props.files.workspaceRoot ? (
         <SpecsPanel

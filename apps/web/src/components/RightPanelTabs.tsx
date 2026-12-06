@@ -176,6 +176,8 @@ export interface RightPanelTabsProps {
   onAddFiles: () => void;
   onAddPullRequest: () => void;
   onAddPullRequests: () => void;
+  onAddIssues?: (() => void) | undefined;
+  issuesAvailable?: boolean;
   onAddDevice: () => void;
   /** Absent where side chats are not offered. */
   onAddSideChat?: (() => void) | undefined;
@@ -362,6 +364,8 @@ function RightPanelEmptyState(props: {
   onAddFiles: () => void;
   onAddPullRequest: () => void;
   onAddPullRequests: () => void;
+  onAddIssues?: (() => void) | undefined;
+  issuesAvailable?: boolean;
   onAddDevice: () => void;
   /** Absent where side chats are not offered. */
   onAddSideChat?: (() => void) | undefined;
@@ -422,6 +426,18 @@ function RightPanelEmptyState(props: {
       disabledReason: messages(SURFACE_UNAVAILABLE_HINTS.pullRequest),
       onClick: props.onAddPullRequest,
     },
+    ...(props.onAddIssues
+      ? [
+          {
+            label: msg("Issues"),
+            icon: CircleDotIcon,
+            shortcut: "I",
+            available: props.issuesAvailable === true,
+            disabledReason: messages(SURFACE_UNAVAILABLE_HINTS.files),
+            onClick: props.onAddIssues,
+          },
+        ]
+      : []),
     {
       label: msg("Linked items"),
       icon: PullRequestGlyph.link,
@@ -633,6 +649,8 @@ function surfaceTitle(
   resolve: MessageResolver = m,
 ): string {
   switch (surface.kind) {
+    case "issues":
+      return resolve(msg("Issues"));
     case "specs":
       return resolve(msg("Specs"));
     case "diff":
@@ -725,6 +743,8 @@ function SurfaceIcon({
   pullRequestStatusSeed: PullRequestTabStatusSeed | undefined;
 }) {
   switch (surface.kind) {
+    case "issues":
+      return <CircleDotIcon className="size-3 shrink-0" />;
     case "specs":
       return <ListTree className="size-3 shrink-0" />;
     case "preview":
@@ -1337,6 +1357,18 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
       disabledReason: messages(SURFACE_DISABLED_REASONS.pullRequest),
       onClick: props.onAddPullRequest,
     },
+    ...(props.onAddIssues
+      ? [
+          {
+            label: msg("Issues"),
+            icon: CircleDotIcon,
+            shortcut: "I",
+            available: props.issuesAvailable === true,
+            disabledReason: messages(SURFACE_DISABLED_REASONS.files),
+            onClick: props.onAddIssues,
+          },
+        ]
+      : []),
     {
       label: msg("Linked items"),
       icon: PullRequestGlyph.link,
@@ -1875,6 +1907,8 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
             onAddFiles={props.onAddFiles}
             onAddPullRequest={props.onAddPullRequest}
             onAddPullRequests={props.onAddPullRequests}
+            onAddIssues={props.onAddIssues}
+            issuesAvailable={props.issuesAvailable === true}
             onAddDevice={props.onAddDevice}
             onAddSideChat={props.onAddSideChat}
             onAddSpecs={props.onAddSpecs ?? (() => {})}
