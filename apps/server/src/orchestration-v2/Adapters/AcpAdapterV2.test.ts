@@ -2597,9 +2597,10 @@ describe("AcpAdapterV2", () => {
           "Continue after the undelivered prompt.",
         );
         const fragment = '    if ready:\n        print("go")';
-        assert.deepEqual(yield* runTurn(`\n${fragment}\n`), [
-          { type: "text", text: stopReason === "error" ? fragment : `\n${fragment}\n` },
-        ]);
+        const request = stopReason === "error" ? `\n${fragment}` : `\n${fragment}\n`;
+        const blocks = yield* runTurn(`\n${fragment}\n`);
+        assertSessionInstructions(blocks, request);
+        assert.equal(blocks[0]?.text.split("</t3_code_session>\n\n")[1], request);
       }).pipe(Effect.provide(layerTest)),
   );
 

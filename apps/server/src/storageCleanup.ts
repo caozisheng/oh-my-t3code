@@ -1268,6 +1268,7 @@ const make = Effect.gen(function* () {
             ])
             .map((root) => path.join(root, ".worktrees")),
         ]) {
+      if (isWslSharePath(directory)) continue;
       const root = yield* fs.exists(directory).pipe(
         Effect.flatMap((exists) => (exists ? fs.realPath(directory) : Effect.succeed(null))),
         Effect.orElseSucceed(() => null),
