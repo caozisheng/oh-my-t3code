@@ -7858,6 +7858,7 @@
   "e656320ba55dca04": "Terminal",
   "e80ac53c256085a3": "Arquivos",
   "40fbe6a49d8e0c2b": "Diff",
+  "77c0f975e83753fb": "Issues",
   "3b14d39c5094189f": "Itens vinculados",
   "1764defd1d3b1deb": "Dispositivo",
   "c3117cc485d775d5": "Acompanhe um iOS Simulator ou Android Emulator.",
@@ -12830,13 +12831,13 @@
     ]
   ],
   "66f919cd9fe92841": "Não é possível ler este rastreador agora.",
-  "487e4bdd845ad99f": "Trilha das issues",
-  "d1e2a4e443e39c86": "Selecione uma issue primeiro",
   "e680f3baa388d993": "Pesquisar issues",
   "259ecde6f0782070": "Ordenar issues",
   "690ededdfdb226e2": "Ordenar",
   "05853523f71247da": "Filtrar por rastreador",
   "bae60e3f04d27020": "Atualizar issues",
+  "487e4bdd845ad99f": "Trilha das issues",
+  "d1e2a4e443e39c86": "Selecione uma issue primeiro",
   "df23678c28c56593": "Todos os projetos estão ocultos",
   "2ccf231996dc89c2": "Nenhum rastreador para ler",
   "ffdb63a22901a1fa": "Adicione um projeto cujo remoto esteja em um rastreador compatível.",
@@ -21252,7 +21253,6 @@
   "c7dc5fc7033b8b8f": "Branches",
   "2fbd421139ce3c29": "Voltar",
   "c4828c33d09ed09c": "Avançar",
-  "18600b36873c0a35": "Início do T3 Code",
   "f685b6f885e3b148": "Voltar ao chat",
   "aba2fe3ecdb4e1ed": [
     [
@@ -22779,6 +22779,5 @@
   "8a7fde7c3ead39fc": "Guia de revisão pronto",
   "6d7f7e9d1c304fbf": "O guia de revisão falhou",
   "3c0251c48f1b09b1": "Abrir guia",
-  "f105ebba00bd4f07": "Não foi possível iniciar um guia de revisão",
-  "77c0f975e83753fb": "Issues"
+  "f105ebba00bd4f07": "Não foi possível iniciar um guia de revisão"
 }

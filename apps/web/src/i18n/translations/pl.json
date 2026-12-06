@@ -8638,6 +8638,7 @@
   "e656320ba55dca04": "Terminal",
   "e80ac53c256085a3": "Pliki",
   "40fbe6a49d8e0c2b": "Diff",
+  "77c0f975e83753fb": "Zgłoszenia",
   "3b14d39c5094189f": "Powiązane elementy",
   "1764defd1d3b1deb": "Urządzenie",
   "c3117cc485d775d5": "Oglądaj symulator iOS lub emulator Android.",
@@ -13876,13 +13877,13 @@
     ]
   ],
   "66f919cd9fe92841": "Tego trackera nie można teraz odczytać.",
-  "487e4bdd845ad99f": "Ścieżka zgłoszeń",
-  "d1e2a4e443e39c86": "Najpierw wybierz zgłoszenie",
   "e680f3baa388d993": "Szukaj zgłoszeń",
   "259ecde6f0782070": "Sortuj zgłoszenia",
   "690ededdfdb226e2": "Sortuj",
   "05853523f71247da": "Filtruj według trackera",
   "bae60e3f04d27020": "Odśwież zgłoszenia",
+  "487e4bdd845ad99f": "Ścieżka zgłoszeń",
+  "d1e2a4e443e39c86": "Najpierw wybierz zgłoszenie",
   "df23678c28c56593": "Wszystkie projekty są ukryte",
   "2ccf231996dc89c2": "Brak trackerów do odczytu",
   "ffdb63a22901a1fa": "Dodaj projekt, którego zdalne repozytorium znajduje się na obsługiwanym trackerze.",
@@ -22746,7 +22747,6 @@
   "c7dc5fc7033b8b8f": "Gałęzie",
   "2fbd421139ce3c29": "Wstecz",
   "c4828c33d09ed09c": "Do przodu",
-  "18600b36873c0a35": "Strona główna T3 Code",
   "f685b6f885e3b148": "Wróć do czatu",
   "aba2fe3ecdb4e1ed": [
     [
@@ -24398,6 +24398,5 @@
   "8a7fde7c3ead39fc": "Przewodnik przeglądu gotowy",
   "6d7f7e9d1c304fbf": "Przewodnik przeglądu nie powiódł się",
   "3c0251c48f1b09b1": "Otwórz przewodnik",
-  "f105ebba00bd4f07": "Nie udało się rozpocząć przewodnika przeglądu",
-  "77c0f975e83753fb": "Zgłoszenia"
+  "f105ebba00bd4f07": "Nie udało się rozpocząć przewodnika przeglądu"
 }

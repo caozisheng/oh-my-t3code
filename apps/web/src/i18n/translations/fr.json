@@ -7909,6 +7909,7 @@
   "e656320ba55dca04": "Terminal",
   "e80ac53c256085a3": "Fichiers",
   "40fbe6a49d8e0c2b": "Diff",
+  "77c0f975e83753fb": "Tickets",
   "3b14d39c5094189f": "Éléments associés",
   "1764defd1d3b1deb": "Appareil",
   "c3117cc485d775d5": "Regardez un simulateur iOS ou un émulateur Android.",
@@ -12868,13 +12869,13 @@
     ]
   ],
   "66f919cd9fe92841": "Ce gestionnaire de tickets ne peut pas être lu pour le moment.",
-  "487e4bdd845ad99f": "Fil d’Ariane des tickets",
-  "d1e2a4e443e39c86": "Sélectionnez d’abord un ticket",
   "e680f3baa388d993": "Rechercher des tickets",
   "259ecde6f0782070": "Trier les tickets",
   "690ededdfdb226e2": "Trier",
   "05853523f71247da": "Filtrer par gestionnaire de tickets",
   "bae60e3f04d27020": "Actualiser les tickets",
+  "487e4bdd845ad99f": "Fil d’Ariane des tickets",
+  "d1e2a4e443e39c86": "Sélectionnez d’abord un ticket",
   "df23678c28c56593": "Tous les projets sont masqués",
   "2ccf231996dc89c2": "Aucun gestionnaire de tickets à lire",
   "ffdb63a22901a1fa": "Ajoutez un projet dont le remote est sur un gestionnaire de tickets pris en charge.",
@@ -21344,7 +21345,6 @@
   "c7dc5fc7033b8b8f": "Branches",
   "2fbd421139ce3c29": "Revenir en arrière",
   "c4828c33d09ed09c": "Avancer",
-  "18600b36873c0a35": "Accueil T3 Code",
   "f685b6f885e3b148": "Revenir à la conversation",
   "aba2fe3ecdb4e1ed": [
     [
@@ -22874,6 +22874,5 @@
   "8a7fde7c3ead39fc": "Guide de revue prêt",
   "6d7f7e9d1c304fbf": "Échec du guide de revue",
   "3c0251c48f1b09b1": "Ouvrir le guide",
-  "f105ebba00bd4f07": "Impossible de démarrer un guide de revue",
-  "77c0f975e83753fb": "Tickets"
+  "f105ebba00bd4f07": "Impossible de démarrer un guide de revue"
 }

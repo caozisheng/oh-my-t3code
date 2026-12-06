@@ -7712,6 +7712,7 @@
   "e656320ba55dca04": "Terminal",
   "e80ac53c256085a3": "Files",
   "40fbe6a49d8e0c2b": "Diff",
+  "77c0f975e83753fb": "Issues",
   "3b14d39c5094189f": "Linked items",
   "1764defd1d3b1deb": "Device",
   "c3117cc485d775d5": "Watch an iOS Simulator or Android Emulator.",
@@ -12595,13 +12596,13 @@
     ]
   ],
   "66f919cd9fe92841": "This tracker cannot be read right now.",
-  "487e4bdd845ad99f": "Issues breadcrumb",
-  "d1e2a4e443e39c86": "Select an issue first",
   "e680f3baa388d993": "Search issues",
   "259ecde6f0782070": "Sort issues",
   "690ededdfdb226e2": "Sort",
   "05853523f71247da": "Filter by tracker",
   "bae60e3f04d27020": "Refresh issues",
+  "487e4bdd845ad99f": "Issues breadcrumb",
+  "d1e2a4e443e39c86": "Select an issue first",
   "df23678c28c56593": "Every project is hidden",
   "2ccf231996dc89c2": "No trackers to read",
   "ffdb63a22901a1fa": "Add a project whose remote is on a supported tracker.",
@@ -20957,7 +20958,6 @@
   "c7dc5fc7033b8b8f": "Branches",
   "2fbd421139ce3c29": "Go back",
   "c4828c33d09ed09c": "Go forward",
-  "18600b36873c0a35": "T3 Code home",
   "f685b6f885e3b148": "Back to chat",
   "aba2fe3ecdb4e1ed": [
     [
@@ -22464,6 +22464,5 @@
   "8a7fde7c3ead39fc": "Review guide ready",
   "6d7f7e9d1c304fbf": "Review guide failed",
   "3c0251c48f1b09b1": "Open guide",
-  "f105ebba00bd4f07": "Could not start a review guide",
-  "77c0f975e83753fb": "Issues"
+  "f105ebba00bd4f07": "Could not start a review guide"
 }
