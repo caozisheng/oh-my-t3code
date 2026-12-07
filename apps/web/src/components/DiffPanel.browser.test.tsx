@@ -42,6 +42,8 @@ const state = vi.hoisted(() => ({
   },
   toolCallItem: null as unknown,
   config: null as unknown as Atom.Atom<null>,
+  reviewExpanded: null as unknown as Atom.Writable<boolean>,
+  reviewPermission: null as unknown as Atom.Atom<boolean>,
   status: null as unknown as ResultAtom<VcsStatusResult>,
   statusByCwd: new Map<string, ResultAtom<VcsStatusResult>>(),
   taskFolder: null as ResultAtom<unknown> | null,
@@ -59,7 +61,9 @@ vi.mock("~/state/server", () => ({
   serverEnvironment: { configValueAtom: () => state.config },
 }));
 vi.mock("~/state/review", () => ({
+  localReviewExpandedAtom: () => state.reviewExpanded,
   reviewEnvironment: {
+    startReview: { permissionAtom: () => state.reviewPermission },
     diffPreview: ({ input }: { input: { baseRef?: string } }) =>
       state.previews.get(input.baseRef ?? null)!,
     branchCommits: () => state.commits,
@@ -246,6 +250,8 @@ function setup(failedBaseRef: string | null) {
   state.previews.set("main", Atom.make(AsyncResult.success(preview())));
   state.previews.set(failedBaseRef, Atom.make(AsyncResult.fail(new Error(errorMessage))));
   state.config = Atom.make(null);
+  state.reviewExpanded = Atom.make(false);
+  state.reviewPermission = Atom.make(false);
   state.status = Atom.make(
     AsyncResult.success({
       isRepo: true,
