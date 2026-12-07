@@ -80,7 +80,7 @@ it("marks running sessions for a breathing gold border but leaves idle sessions 
     .getByRole("button", { name: "Open session Running session" })
     .element();
   expect(runningCard.className).toContain("dashboard-session-running");
-  expect(getComputedStyle(runningCard, "::before").backgroundColor).toBe("rgb(245, 158, 11)");
+  expect(getComputedStyle(runningCard, "::before").borderColor).toBe("rgb(245, 158, 11)");
   expect(getComputedStyle(runningCard, "::before").animationName).toBe(
     "dashboard-session-border-breathe",
   );
