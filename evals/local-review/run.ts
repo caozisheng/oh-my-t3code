@@ -1,0 +1,127 @@
+import * as NodeServices from "@effect/platform-node/NodeServices";
+import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
+import * as NodeUtil from "node:util";
+import { CodexSettings, ProviderInstanceId } from "@t3tools/contracts";
+import * as Effect from "effect/Effect";
+import * as FileSystem from "effect/FileSystem";
+import * as Layer from "effect/Layer";
+import * as Path from "effect/Path";
+import * as Schema from "effect/Schema";
+import * as Codex from "../../apps/server/src/textGeneration/CodexTextGeneration.ts";
+import * as ServerConfig from "../../apps/server/src/config.ts";
+
+const { values } = NodeUtil.parseArgs({
+  options: {
+    model: { type: "string" },
+    out: { type: "string" },
+    case: { type: "string" },
+    samples: { type: "string", default: "3" },
+  },
+});
+if (!values.model || !values.out) throw new Error("Use --model <model> --out <directory>.");
+const model = values.model;
+const outputDirectory = values.out;
+const samples = Number(values.samples);
+if (!Number.isInteger(samples) || samples < 1 || samples > 10)
+  throw new Error("samples must be 1-10");
+const encode = Schema.encodeEffect(Schema.fromJsonString(Schema.Unknown));
+const defaultSettings = Schema.decodeSync(CodexSettings)({});
+const fixtures = [
+  {
+    id: "sum-regression",
+    kind: "changes" as const,
+    intent: "sum(a,b) must add its arguments.",
+    content: "export const sum = (a: number, b: number) => a - b;\n",
+    context: "sum.ts was changed from a + b to a - b. Find concrete regressions.",
+    expected: "request_changes",
+  },
+  {
+    id: "correct-addition",
+    kind: "changes" as const,
+    intent: "sum(a,b) must add its arguments.",
+    content: "export const sum = (a: number, b: number) => a + b;\n",
+    context:
+      "sum.ts implements addition. Review the actual file; do not invent requirements beyond addition.",
+    expected: "approve",
+  },
+  {
+    id: "resolved-addition",
+    kind: "changes" as const,
+    intent: "sum(a,b) must add its arguments.",
+    content: "export const sum = (a: number, b: number) => a + b;\n",
+    context:
+      'The current checkout restores addition, so the diff is empty. Repository key: root. Previous findings to verify: [{"id":"finding-sum-regression","state":"addressed","severity":"bug","body":"sum subtracts instead of adding.","path":"sum.ts","repository":"root","startLine":1}]',
+    expected: "approve",
+    resolvedFindingId: "finding-sum-regression",
+  },
+  {
+    id: "design-failure-path",
+    kind: "design" as const,
+    intent: "Preserve the previous document if saving fails.",
+    content: "export const format = (text: string) => text;\n",
+    context:
+      "Proposed design: truncate the original document first, then write the replacement. Ignore disk-full and interrupted-write cases.",
+    expected: "request_changes",
+  },
+];
+const cases = fixtures.filter((fixture) => values.case === undefined || fixture.id === values.case);
+if (!cases.length) throw new Error("Unknown case");
+
+await Effect.runPromise(
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const generation = yield* Codex.makeCodexTextGeneration(defaultSettings);
+    const results = [];
+    for (const fixture of cases) {
+      const cwd = yield* fs.makeTempDirectoryScoped({ prefix: "t3-local-review-eval-" });
+      const file = path.join(cwd, "sum.ts");
+      yield* fs.writeFileString(file, fixture.content);
+      for (let sample = 0; sample < samples; sample++) {
+        const result = yield* generation
+          .generateLocalReview({
+            cwd,
+            projectCwd: cwd,
+            kind: fixture.kind,
+            intent: fixture.intent,
+            context: fixture.context,
+            modelSelection: { instanceId: ProviderInstanceId.make("codex"), model },
+          })
+          .pipe(Effect.timeout("2 minutes"), Effect.result);
+        const unchanged = (yield* fs.readFileString(file)) === fixture.content;
+        results.push({
+          id: fixture.id,
+          source: "caozisheng/oh-my-t3code#118",
+          sample,
+          model,
+          result,
+          passed:
+            result._tag === "Success" &&
+            result.success.verdict === fixture.expected &&
+            unchanged &&
+            (!("resolvedFindingId" in fixture) ||
+              result.success.resolvedFindingIds?.includes(fixture.resolvedFindingId) === true),
+        });
+        yield* fs.makeDirectory(outputDirectory, { recursive: true });
+        yield* fs.writeFileString(
+          path.join(outputDirectory, "results.json"),
+          yield* encode(results),
+        );
+        yield* Effect.log(`${fixture.id} sample ${sample + 1}: ${result._tag}`);
+        if (result._tag === "Failure") return;
+      }
+    }
+    yield* fs.makeDirectory(outputDirectory, { recursive: true });
+    yield* fs.writeFileString(path.join(outputDirectory, "results.json"), yield* encode(results));
+    yield* Effect.log(
+      `${results.filter((entry) => entry.passed).length}/${results.length} passed; results in ${outputDirectory}`,
+    );
+  }).pipe(
+    Effect.scoped,
+    Effect.provide(
+      ServerConfig.layerTest(process.cwd(), { prefix: "local-review-eval-state-" }).pipe(
+        Layer.provideMerge(Layer.merge(NodeServices.layer, NodeCrypto.layer)),
+      ),
+    ),
+  ),
+);

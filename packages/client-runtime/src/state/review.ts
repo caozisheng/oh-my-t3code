@@ -1,6 +1,8 @@
 import {
   type ReviewDiffPreviewInput,
   type ReviewDiffPreviewResult,
+  type LocalReviewRef,
+  type ThreadId,
   type ReviewDiffPreviewSource,
   VcsUnsupportedOperationError,
   WS_METHODS,
@@ -16,6 +18,7 @@ import {
   createEnvironmentRpcCommand,
   createEnvironmentQueryAtomFamily,
   createEnvironmentRpcQueryAtomFamily,
+  createEnvironmentRpcSubscriptionAtomFamily,
   type QueryAnswerHandler,
 } from "./runtime.ts";
 import type { EnvironmentRegistry } from "../connection/registry.ts";
@@ -188,6 +191,42 @@ export function createReviewEnvironmentAtoms<R, E>(
     });
   };
   return {
+    localReviews: createEnvironmentRpcSubscriptionAtomFamily(runtime, {
+      label: "environment-data:review:runs",
+      tag: WS_METHODS.reviewWatch,
+    }),
+    startReview: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:review:start",
+      tag: WS_METHODS.reviewStart,
+    }),
+    getReview: createEnvironmentQueryAtomFamily(runtime, {
+      label: "environment-data:review:get",
+      staleTimeMs: 0,
+      execute: (input: LocalReviewRef & { readonly revision: string }) =>
+        request(WS_METHODS.reviewGet, { threadId: input.threadId, reviewId: input.reviewId }),
+    }),
+    cancelReview: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:review:cancel",
+      tag: WS_METHODS.reviewCancel,
+    }),
+    updateReviewFinding: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:review:update-finding",
+      tag: WS_METHODS.reviewUpdateFinding,
+    }),
+    requestReviewFix: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:review:fix",
+      tag: WS_METHODS.reviewRequestFix,
+    }),
+    reviewPolicy: createEnvironmentQueryAtomFamily(runtime, {
+      label: "environment-data:review:policy",
+      staleTimeMs: 0,
+      execute: (input: { readonly threadId: ThreadId; readonly revision: string }) =>
+        request(WS_METHODS.reviewPolicy, { threadId: input.threadId }),
+    }),
+    configureReview: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:review:configure",
+      tag: WS_METHODS.reviewConfigure,
+    }),
     branchCommits: createEnvironmentRpcQueryAtomFamily(runtime, {
       label: "environment-data:review:branch-commits",
       tag: WS_METHODS.reviewGetBranchCommits,

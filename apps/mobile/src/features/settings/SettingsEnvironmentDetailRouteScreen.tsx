@@ -37,7 +37,9 @@ import { OutdatedServerUpdateSection } from "./OutdatedServerUpdateSection";
 import { ListActionRow as SettingsActionRow } from "../../components/ui/ListActionRow";
 import { SettingsScreen } from "./components/SettingsScreen";
 import { SettingsSection } from "./components/SettingsSection";
+import { LocalReviewSettings } from "./components/LocalReviewSettings";
 import { SettingsSwitchRow } from "./components/SettingsSwitchRow";
+
 import {
   canMaintainEnvironment,
   canUpdateEnvironmentProvider,
@@ -242,6 +244,7 @@ function EnvironmentDetail({ environmentId }: { readonly environmentId: Environm
                 }
               />
             </SettingsSection>
+            <LocalReviewSettings environmentId={environmentId} />
             <EnvironmentRoutesSection
               environmentId={environmentId}
               connected={connected}

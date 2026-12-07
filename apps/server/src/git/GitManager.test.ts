@@ -314,6 +314,7 @@ function createTextGeneration(
       Effect.succeed({
         title: "Update workflow",
       }),
+    generateLocalReview: () => Effect.die("unused local review"),
     generateReviewGuide: () => Effect.succeed({ stops: [] }),
     generateTranscriptionPostProcessing: () =>
       Effect.succeed({ transcription: "processed transcript" }),
@@ -365,6 +366,7 @@ function createTextGeneration(
             }),
         ),
       ),
+    generateLocalReview: () => Effect.die("unused local review"),
     generateReviewGuide: (input) => implementation.generateReviewGuide(input),
     generateTranscriptionPostProcessing: (input) =>
       implementation.generateTranscriptionPostProcessing(input),

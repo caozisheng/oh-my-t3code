@@ -38,6 +38,7 @@ import {
 import { useAtomCommand } from "../../state/use-atom-command";
 import { SettingsScreen } from "./components/SettingsScreen";
 import { SettingsSection } from "./components/SettingsSection";
+import { LocalReviewSettings } from "./components/LocalReviewSettings";
 import { ListActionRow as SettingsActionRow } from "../../components/ui/ListActionRow";
 import { SettingsSwitchRow } from "./components/SettingsSwitchRow";
 import { ProjectRepositoriesSection } from "./ProjectRepositoriesSection";
@@ -455,6 +456,13 @@ function ProjectOverviewContent(props: {
           />
         );
       })}
+      {props.members.map((member) => (
+        <LocalReviewSettings
+          key={`review:${member.environmentId}:${member.id}`}
+          environmentId={member.environmentId}
+          projectId={member.id}
+        />
+      ))}
       <SettingsSection title={gt({ context: "section heading for destructive actions" })`Danger`}>
         <SettingsActionRow
           icon="trash"

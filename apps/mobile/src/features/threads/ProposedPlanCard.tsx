@@ -17,6 +17,8 @@ import * as Dialog from "../../components/ui/Dialog";
 import { projectEnvironment } from "../../state/projects";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { CopyTextButton } from "./CopyTextButton";
+import { LocalReviewCard } from "../review/LocalReviewCard";
+import { useThreadSelection } from "../../state/use-thread-selection";
 
 export function ProposedPlanCard(props: {
   readonly environmentId: EnvironmentId;
@@ -25,6 +27,7 @@ export function ProposedPlanCard(props: {
   readonly renderMarkdown: (text: string) => ReactNode;
 }) {
   const gt = useGT();
+  const { selectedThread } = useThreadSelection();
   const canWrite = useAtomValue(projectEnvironment.writeFile.permissionAtom(props.environmentId));
   const writeFile = useAtomCommand(projectEnvironment.writeFile, { reportFailure: false });
   const inFlight = useRef(false);
@@ -59,6 +62,12 @@ export function ProposedPlanCard(props: {
 
   return (
     <View className="mb-3 gap-3 rounded-[20px] border border-border bg-card-alt p-4">
+      {selectedThread ? (
+        <LocalReviewCard
+          threadRef={{ environmentId: props.environmentId, threadId: selectedThread.id }}
+          design={props.markdown}
+        />
+      ) : null}
       <View className="flex-row items-center gap-2">
         <Text accessibilityRole="header" className="flex-1 font-t3-bold text-base text-foreground">
           {proposedPlanTitle(props.markdown) ?? gt`Proposed plan`}

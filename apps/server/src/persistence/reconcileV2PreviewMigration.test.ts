@@ -112,8 +112,14 @@ describe("V2 preview upgrade", () => {
         [131, "WorkflowRunResultPreviews"],
         [132, "DropCommandReceiptSequenceIndex"],
         [133, "StripStoredToolOutputImageBytes"],
+        [134, "LocalReviews"],
+        [135, "LocalReviewPolicies"],
       ]);
       assert.deepStrictEqual(yield* runMigrations(), []);
+      yield* sql`INSERT INTO local_review_policies (thread_id, policy_json) VALUES ('preview-thread', '{}')`;
+      assert.deepStrictEqual(yield* sql`SELECT thread_id FROM local_review_policies`, [
+        { thread_id: "preview-thread" },
+      ]);
       assert.deepStrictEqual(yield* sql`SELECT * FROM orchestration_v2_legacy_imports`, imports);
       const history = yield* sql<{ readonly migration_id: number; readonly name: string }>`
         SELECT migration_id, name FROM effect_sql_migrations ORDER BY migration_id

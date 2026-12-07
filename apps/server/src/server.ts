@@ -181,6 +181,10 @@ import * as VcsStatusBroadcaster from "./vcs/VcsStatusBroadcaster.ts";
 import * as ProjectCloneTracker from "./project/ProjectCloneTracker.ts";
 import * as GitWorkflowService from "./git/GitWorkflowService.ts";
 import * as ReviewService from "./review/ReviewService.ts";
+import * as LocalReviewService from "./review/LocalReviewService.ts";
+import * as LocalReviewAutomation from "./review/LocalReviewAutomation.ts";
+import * as LocalReviewSnapshot from "./review/LocalReviewSnapshot.ts";
+import * as LocalReviews from "./persistence/LocalReviews.ts";
 import * as SourceControlProviderRegistry from "./sourceControl/SourceControlProviderRegistry.ts";
 import * as PullRequestReadCache from "./pullRequest/PullRequestReadCache.ts";
 import * as SourceControlRateLimit from "@t3tools/source-control-core/server/SourceControlRateLimit";
@@ -1004,9 +1008,29 @@ const layerMakeRoutes = Layer.mergeAll(
   Layer.effectDiscard(
     ThreadHandoff.ThreadHandoff.pipe(Effect.flatMap((handoff) => handoff.start_())),
   ),
+  Layer.effectDiscard(
+    LocalReviewAutomation.LocalReviewAutomation.pipe(
+      Effect.flatMap((automation) => automation.start),
+    ),
+  ).pipe(
+    Layer.provide(
+      LocalReviewAutomation.layer.pipe(
+        Layer.provide(LocalReviews.layer),
+        Layer.provide(ProjectionStoreV2.layer),
+      ),
+    ),
+  ),
 ).pipe(
   Layer.provide(
     PullRequestReviewGuideService.layer.pipe(Layer.provide(PullRequestReviewGuides.layer)),
+  ),
+  Layer.provide(
+    LocalReviewService.layer.pipe(
+      Layer.provide(LocalReviews.layer),
+      Layer.provide(ProjectionStoreV2.layer),
+      Layer.provide(ProjectStore.layer),
+      Layer.provide(LocalReviewSnapshot.layer.pipe(Layer.provide(layerCheckpointStore))),
+    ),
   ),
   // delegate_task to a linked environment, from /mcp and the follower above.
   Layer.provide(RemoteDelegation.layer.pipe(Layer.provide(ProjectionStoreV2.layer))),

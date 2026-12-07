@@ -210,6 +210,17 @@ import {
   ReviewDiffPreviewInput,
   ReviewDiffPreviewResult,
 } from "./review.ts";
+import {
+  LocalReview,
+  LocalReviewStartInput,
+  LocalReviewRef,
+  LocalReviewError,
+  LocalReviewThreadInput,
+  LocalReviewSummary,
+  LocalReviewFindingUpdateInput,
+  LocalReviewPolicy,
+  LocalReviewConfigureInput,
+} from "./localReview.ts";
 import { KeybindingsConfigError } from "./keybindings.ts";
 import { OrchestrationSearchThreadsError } from "./threadSearch.ts";
 import {
@@ -609,6 +620,14 @@ export const WS_METHODS = {
 
   reviewGetBranchCommits: "review.getBranchCommits",
   reviewGetDiffPreview: "review.getDiffPreview",
+  reviewStart: "review.start",
+  reviewGet: "review.get",
+  reviewCancel: "review.cancel",
+  reviewWatch: "review.watch",
+  reviewUpdateFinding: "review.updateFinding",
+  reviewRequestFix: "review.requestFix",
+  reviewPolicy: "review.policy",
+  reviewConfigure: "review.configure",
   reviewGetDiffFileContents: "review.getDiffFileContents",
 
   terminalOpen: "terminal.open",
@@ -2172,6 +2191,48 @@ const WsReviewGetBranchCommitsRpc = Rpc.make(WS_METHODS.reviewGetBranchCommits, 
   error: Schema.Union([ReviewDiffPreviewError, EnvironmentAuthorizationError]),
 });
 
+const WsReviewStartRpc = Rpc.make(WS_METHODS.reviewStart, {
+  payload: LocalReviewStartInput,
+  success: LocalReview,
+  error: Schema.Union([LocalReviewError, EnvironmentAuthorizationError]),
+});
+const WsReviewGetRpc = Rpc.make(WS_METHODS.reviewGet, {
+  payload: LocalReviewRef,
+  success: LocalReview,
+  error: Schema.Union([LocalReviewError, EnvironmentAuthorizationError]),
+});
+const WsReviewCancelRpc = Rpc.make(WS_METHODS.reviewCancel, {
+  payload: LocalReviewRef,
+  success: LocalReview,
+  error: Schema.Union([LocalReviewError, EnvironmentAuthorizationError]),
+});
+const WsReviewWatchRpc = Rpc.make(WS_METHODS.reviewWatch, {
+  payload: LocalReviewThreadInput,
+  success: Schema.Array(LocalReviewSummary),
+  error: Schema.Union([LocalReviewError, EnvironmentAuthorizationError]),
+  stream: true,
+});
+const WsReviewUpdateFindingRpc = Rpc.make(WS_METHODS.reviewUpdateFinding, {
+  payload: LocalReviewFindingUpdateInput,
+  success: LocalReview,
+  error: Schema.Union([LocalReviewError, EnvironmentAuthorizationError]),
+});
+const WsReviewRequestFixRpc = Rpc.make(WS_METHODS.reviewRequestFix, {
+  payload: LocalReviewRef,
+  success: LocalReview,
+  error: Schema.Union([LocalReviewError, EnvironmentAuthorizationError]),
+});
+const WsReviewPolicyRpc = Rpc.make(WS_METHODS.reviewPolicy, {
+  payload: LocalReviewThreadInput,
+  success: LocalReviewPolicy,
+  error: Schema.Union([LocalReviewError, EnvironmentAuthorizationError]),
+});
+const WsReviewConfigureRpc = Rpc.make(WS_METHODS.reviewConfigure, {
+  payload: LocalReviewConfigureInput,
+  success: LocalReviewPolicy,
+  error: Schema.Union([LocalReviewError, EnvironmentAuthorizationError]),
+});
+
 const WsReviewGetDiffPreviewRpc = Rpc.make(WS_METHODS.reviewGetDiffPreview, {
   payload: ReviewDiffPreviewInput,
   success: ReviewDiffPreviewResult,
@@ -2972,6 +3033,14 @@ export const WsRpcGroup = RpcGroup.make(
   WsVcsSwitchRefRpc,
   WsVcsInitRpc,
   WsReviewGetBranchCommitsRpc,
+  WsReviewStartRpc,
+  WsReviewGetRpc,
+  WsReviewCancelRpc,
+  WsReviewWatchRpc,
+  WsReviewUpdateFindingRpc,
+  WsReviewRequestFixRpc,
+  WsReviewPolicyRpc,
+  WsReviewConfigureRpc,
   WsReviewGetDiffPreviewRpc,
   WsReviewGetDiffFileContentsRpc,
   WsTerminalOpenRpc,

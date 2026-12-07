@@ -111,6 +111,37 @@ function strictSecretReferencePaths(
   return [];
 }
 
+it.effect(
+  "persists complete local review policies when only the reviewer or automation changes",
+  () =>
+    Effect.gen(function* () {
+      const service = yield* ServerSettingsModule.ServerSettingsService;
+      const config = yield* ServerConfig.ServerConfig;
+      const fs = yield* FileSystem.FileSystem;
+      const base = (yield* service.getSettings).localReview;
+      const modelSelection = { instanceId: ProviderInstanceId.make("codex"), model: "reviewer" };
+      for (const policy of [
+        { ...base, modelSelection },
+        { ...base, automatic: true },
+        { ...base, maxFixRounds: 5 },
+        base,
+      ]) {
+        const saved = yield* service.updateSettings({ localReview: policy });
+        assert.deepStrictEqual(saved.localReview, policy);
+        const reloaded = yield* decodeServerSettingsJson(
+          yield* fs.readFileString(config.settingsPath),
+        );
+        assert.deepStrictEqual(reloaded.localReview, policy);
+      }
+    }).pipe(
+      Effect.provide(
+        layerServerSettings().pipe(
+          Layer.provideMerge(Layer.merge(NodeServices.layer, NodeCrypto.layer)),
+        ),
+      ),
+    ),
+);
+
 it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings", (it) => {
   it.effect("persists and broadcasts model preferences to other connected clients", () =>
     Effect.scoped(

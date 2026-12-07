@@ -276,6 +276,9 @@ export const makeManagedCodexProvider = Effect.fn("makeManagedCodexProvider")(fu
       ),
     );
   const textGeneration: ProviderInstance["textGeneration"] = {
+    supportsLocalReview: nativeGeneration.supportsLocalReview === true,
+    generateLocalReview: (value) =>
+      protect("generateLocalReview", nativeGeneration.generateLocalReview(value)),
     generateCommitMessage: (value) =>
       protect("generateCommitMessage", nativeGeneration.generateCommitMessage(value)),
     generatePrContent: (value) =>

@@ -1,0 +1,619 @@
+import * as Context from "effect/Context";
+import * as DateTime from "effect/DateTime";
+import * as Effect from "effect/Effect";
+import * as Equal from "effect/Equal";
+import * as FiberMap from "effect/FiberMap";
+import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
+import * as PubSub from "effect/PubSub";
+import * as Schema from "effect/Schema";
+import * as SecureRandom from "effect/crypto/SecureRandom";
+import * as Semaphore from "effect/Semaphore";
+import * as Stream from "effect/Stream";
+import {
+  CommandId,
+  MessageId,
+  LocalReviewError,
+  LocalReviewOutput,
+  LocalReviewFinding,
+  type LocalReview,
+  type LocalReviewRef,
+  type LocalReviewStartInput,
+  type LocalReviewSummary,
+  type LocalReviewFindingUpdateInput,
+  type LocalReviewPolicy,
+  type LocalReviewConfigureInput,
+  type ThreadId,
+} from "@t3tools/contracts";
+import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
+import * as LocalReviews from "../persistence/LocalReviews.ts";
+import * as Projections from "../orchestration-v2/ProjectionStore.ts";
+import * as Projects from "../orchestration-v2/ProjectStore.ts";
+import * as TextGeneration from "../textGeneration/TextGeneration.ts";
+import * as Snapshot from "./LocalReviewSnapshot.ts";
+import * as ThreadManagement from "../orchestration-v2/ThreadManagementService.ts";
+import * as Settings from "../serverSettings.ts";
+import { normalizeProjectPathForComparison } from "@t3tools/shared/path";
+
+export class LocalReviewService extends Context.Service<
+  LocalReviewService,
+  {
+    readonly start: (
+      input: LocalReviewStartInput,
+      trigger?: "automatic",
+    ) => Effect.Effect<LocalReview, LocalReviewError>;
+    readonly get: (input: LocalReviewRef) => Effect.Effect<LocalReview, LocalReviewError>;
+    readonly cancel: (input: LocalReviewRef) => Effect.Effect<LocalReview, LocalReviewError>;
+    readonly updateFinding: (
+      input: LocalReviewFindingUpdateInput,
+    ) => Effect.Effect<LocalReview, LocalReviewError>;
+    readonly watch: (
+      threadId: ThreadId,
+    ) => Stream.Stream<ReadonlyArray<LocalReviewSummary>, LocalReviewError>;
+    readonly awaitResult: (input: LocalReviewRef) => Effect.Effect<LocalReview, LocalReviewError>;
+    readonly requestFix: (input: LocalReviewRef) => Effect.Effect<LocalReview, LocalReviewError>;
+    readonly policy: (threadId: ThreadId) => Effect.Effect<LocalReviewPolicy, LocalReviewError>;
+    readonly configure: (
+      input: LocalReviewConfigureInput,
+    ) => Effect.Effect<LocalReviewPolicy, LocalReviewError>;
+    readonly onCompleted: (
+      listener: (review: LocalReview) => Effect.Effect<void>,
+    ) => Effect.Effect<void>;
+  }
+>()("t3/review/LocalReviewService") {}
+
+const now = DateTime.now.pipe(Effect.map(DateTime.formatIso));
+const encodeFindings = Schema.encodeEffect(Schema.fromJsonString(Schema.Array(LocalReviewFinding)));
+const decodeOutput = Schema.decodeEffect(LocalReviewOutput);
+const terminal = (status: LocalReview["status"]) => status !== "queued" && status !== "running";
+const summary = (review: LocalReview): LocalReviewSummary => ({
+  id: review.id,
+  threadId: review.threadId,
+  kind: review.target.kind,
+  status: review.status,
+  verdict: review.verdict,
+  summary: review.summary,
+  version: review.version,
+  updatedAt: review.updatedAt,
+  findingCount: review.findings.filter(
+    (finding) => finding.state === "open" || finding.state === "addressed",
+  ).length,
+});
+
+const make = Effect.gen(function* () {
+  const store = yield* LocalReviews.LocalReviews;
+  const projections = yield* Projections.ProjectionStoreV2;
+  const projects = yield* Projects.ProjectStoreV2;
+  const generation = yield* TextGeneration.TextGeneration;
+  const snapshots = yield* Snapshot.LocalReviewSnapshot;
+  const threads = yield* ThreadManagement.ThreadManagementService;
+  const settings = yield* Settings.ServerSettingsService;
+  const random = yield* SecureRandom.SecureRandom;
+  const fibers = yield* FiberMap.make<string, void, never>();
+  const changes = yield* PubSub.unbounded<ThreadId>();
+  const lock = yield* Semaphore.make(1);
+  let completedListener: (review: LocalReview) => Effect.Effect<void> = () => Effect.void;
+  yield* store.interruptRunning;
+  const publish = (threadId: ThreadId) => PubSub.publish(changes, threadId).pipe(Effect.asVoid);
+  const workspace = Effect.fn("LocalReviewService.workspace")(function* (threadId: ThreadId) {
+    const thread = yield* projections
+      .getThreadShell(threadId)
+      .pipe(Effect.mapError((cause) => new LocalReviewError({ reason: "not_found", cause })));
+    if (!thread) return yield* new LocalReviewError({ reason: "not_found" });
+    const project = yield* projects
+      .getShell(thread.projectId)
+      .pipe(Effect.mapError((cause) => new LocalReviewError({ reason: "not_found", cause })));
+    if (Option.isNone(project)) return yield* new LocalReviewError({ reason: "not_found" });
+    return { projectId: thread.projectId, cwd: thread.worktreePath ?? project.value.workspaceRoot };
+  });
+  const policy = Effect.fn("LocalReviewService.policy")(function* (threadId: ThreadId) {
+    const location = yield* workspace(threadId);
+    const override = yield* store.policy(threadId);
+    if (override) return override;
+    const defaults = yield* settings.getSettings.pipe(
+      Effect.mapError((cause) => new LocalReviewError({ reason: "storage", cause })),
+    );
+    return resolveProjectSettings(defaults, location.projectId).settings.localReview;
+  });
+  const isCurrent = Effect.fn("LocalReviewService.isCurrent")(function* (
+    review: LocalReview,
+    cwd: string,
+  ) {
+    const repositories = review.repositories ?? [{ key: "root", cwd, version: review.version }];
+    const current = yield* Effect.forEach(repositories, (repository, index) =>
+      snapshots.isCurrent({
+        cwd: repository.cwd,
+        id: `${review.id}-${index}`,
+        version: repository.version,
+      }),
+    );
+    return current.every(Boolean);
+  });
+  const requestFix: LocalReviewService["Service"]["requestFix"] = Effect.fn(
+    "LocalReviewService.requestFix",
+  )(function* (ref) {
+    const location = yield* workspace(ref.threadId);
+    return yield* lock.withPermit(
+      Effect.gen(function* () {
+        const previous = yield* store.get(ref);
+        if (previous.fixRunId) return previous;
+        if (previous.status !== "completed" || previous.verdict !== "request_changes")
+          return yield* new LocalReviewError({ reason: "unsupported" });
+        if (previous.target.kind === "changes" && !(yield* isCurrent(previous, location.cwd)))
+          return yield* new LocalReviewError({ reason: "stale" });
+        const open = previous.findings.filter(
+          (finding) => finding.state === "open" || finding.state === "addressed",
+        );
+        if (open.length === 0) return yield* new LocalReviewError({ reason: "empty" });
+        const pending = { ...previous, fixRequested: true, updatedAt: yield* now };
+        if (!(yield* store.replace(previous, pending)))
+          return yield* new LocalReviewError({ reason: "busy" });
+        const findings = yield* encodeFindings(open).pipe(
+          Effect.mapError((cause) => new LocalReviewError({ reason: "invalid_output", cause })),
+        );
+        const sent = yield* threads
+          .sendToThread({
+            projectId: location.projectId,
+            threadId: ref.threadId,
+            commandId: CommandId.make(`local-review-fix:${previous.id}`),
+            messageId: MessageId.make(`local-review-fix:${previous.id}`),
+            mode: "queue",
+            createdBy: "system",
+            creationSource: "server",
+            attachments: [],
+            text: `Address the independently reviewed findings below for this task: ${previous.intent}\nReview ${previous.id}, version ${previous.version}. Verify each finding against current files before making changes; report conflicts with newer work. Do not commit, push, or create a PR as part of this fix request. After fixing each issue, call update_review_finding with reviewId ${previous.id}, its persisted findingId, state addressed and the evidence. Do not dismiss issues without the user's request.\n${findings}`,
+          })
+          .pipe(Effect.mapError((cause) => new LocalReviewError({ reason: "provider", cause })));
+        const accepted = {
+          ...pending,
+          fixRunId: sent.run.id,
+          fixRounds: (previous.fixRounds ?? 0) + 1,
+          updatedAt: yield* now,
+        };
+        if (!(yield* store.replace(pending, accepted)))
+          return yield* new LocalReviewError({ reason: "storage" });
+        yield* publish(ref.threadId);
+        return accepted;
+      }),
+    );
+  });
+  const execute = Effect.fn("LocalReviewService.execute")(function* (
+    queued: LocalReview,
+    location: {
+      cwd: string;
+      projectId: import("@t3tools/contracts").ProjectId;
+      repositories: ReadonlyArray<Snapshot.ReviewRepositoryTarget>;
+    },
+  ) {
+    let current = { ...queued, status: "running" as const, updatedAt: yield* now };
+    if (!(yield* store.replace(queued, current))) return;
+    yield* publish(queued.threadId);
+    const work = Effect.gen(function* () {
+      const snapshot = yield* snapshots.prepare({
+        cwd: location.cwd,
+        id: queued.id,
+        target: queued.target,
+        repositories: location.repositories,
+        ...(queued.previousReviewId ? { allowEmpty: true } : {}),
+      });
+      const versioned = {
+        ...current,
+        version: snapshot.version,
+        ...(snapshot.repositories
+          ? {
+              repositories: snapshot.repositories.map(({ key, cwd, version }) => ({
+                key,
+                cwd,
+                version,
+              })),
+            }
+          : {}),
+        updatedAt: yield* now,
+      };
+      if (!(yield* store.replace(current, versioned))) return;
+      current = versioned;
+      yield* publish(queued.threadId);
+      const predecessor = queued.previousReviewId
+        ? yield* store.get({ threadId: queued.threadId, reviewId: queued.previousReviewId })
+        : null;
+      if (queued.automatic) {
+        const prior = (yield* store.list(queued.threadId)).find(
+          (review) =>
+            review.id !== queued.id &&
+            (!predecessor ||
+              (review.id === predecessor.id &&
+                !predecessor.findings.some(
+                  (finding) => finding.state === "open" || finding.state === "addressed",
+                ))) &&
+            review.target.kind === queued.target.kind &&
+            review.status === "completed" &&
+            (queued.target.kind !== "design" ||
+              (review.target.kind === "design" && review.target.text === queued.target.text)) &&
+            review.version.split(":")[0] === snapshot.version.split(":")[0] &&
+            review.version.split(":").slice(2).join(":") ===
+              snapshot.version.split(":").slice(2).join(":") &&
+            review.intent === queued.intent &&
+            Equal.equals(review.modelSelection, queued.modelSelection) &&
+            Equal.equals(
+              review.repositories?.map((repo) => ({
+                key: repo.key,
+                base: repo.version.split(":")[0],
+                tree: repo.version.split(":").slice(2),
+              })),
+              versioned.repositories?.map((repo) => ({
+                key: repo.key,
+                base: repo.version.split(":")[0],
+                tree: repo.version.split(":").slice(2),
+              })),
+            ),
+        );
+        if (prior) {
+          yield* store.replace(current, {
+            ...current,
+            status: "completed",
+            verdict: prior.findings.some(
+              (finding) => finding.state === "open" || finding.state === "addressed",
+            )
+              ? "request_changes"
+              : prior.verdict,
+            summary: `Unchanged since the previous review. ${prior.summary}`,
+            findings: prior.findings,
+            fixRounds: current.fixRounds ?? 0,
+            updatedAt: yield* now,
+          });
+          return;
+        }
+      }
+      const raw = yield* generation
+        .generateLocalReview({
+          cwd: snapshot.cwd,
+          projectCwd: location.cwd,
+          projectId: location.projectId,
+          kind: queued.target.kind,
+          intent: queued.intent,
+          context: queued.previousReviewId
+            ? `${snapshot.context}\n\nPrevious findings to verify:\n${yield* encodeFindings((yield* store.get({ threadId: queued.threadId, reviewId: queued.previousReviewId })).findings).pipe(Effect.mapError((cause) => new LocalReviewError({ reason: "invalid_output", cause })))}`
+            : snapshot.context,
+          modelSelection: queued.modelSelection,
+        })
+        .pipe(Effect.mapError((cause) => new LocalReviewError({ reason: "provider", cause })));
+      const output = yield* decodeOutput(raw).pipe(
+        Effect.mapError((cause) => new LocalReviewError({ reason: "invalid_output", cause })),
+      );
+      yield* lock.withPermit(
+        Effect.gen(function* () {
+          const previous = queued.previousReviewId
+            ? yield* store.get({ threadId: queued.threadId, reviewId: queued.previousReviewId })
+            : null;
+          const resolved = new Set(output.resolvedFindingIds ?? []);
+          if (
+            [...resolved].some(
+              (id) =>
+                !previous?.findings.some(
+                  (f) => f.id === id && (f.state === "addressed" || f.state === "resolved"),
+                ),
+            )
+          )
+            return yield* new LocalReviewError({
+              reason: "invalid_output",
+              cause: {
+                detail: "Unknown or unaddressed resolved finding",
+                resolved: [...resolved],
+                previous: previous?.findings.map(({ id, state }) => ({ id, state })),
+              },
+            });
+          const findings = yield* Effect.forEach(output.findings, (finding) =>
+            Effect.gen(function* () {
+              const repository =
+                finding.repository ??
+                (snapshot.repositories?.length === 1 ? snapshot.repositories[0]?.key : undefined);
+              if (
+                snapshot.repositories &&
+                ((snapshot.repositories.length > 1 && repository === undefined) ||
+                  (repository !== undefined &&
+                    !snapshot.repositories.some((entry) => entry.key === repository)))
+              )
+                return yield* new LocalReviewError({
+                  reason: "invalid_output",
+                  cause: {
+                    detail: "Unknown finding repository",
+                    repository,
+                    keys: snapshot.repositories.map((entry) => entry.key),
+                  },
+                });
+              const { findingId, ...detail } = finding;
+              const existing = previous?.findings.find((entry) => entry.id === findingId);
+              return {
+                ...detail,
+                ...(repository ? { repository } : {}),
+                id: existing?.id ?? `finding-${yield* random.uuidV4()}`,
+                state: "open" as const,
+              };
+            }),
+          );
+          const reported = new Set(findings.map((finding) => finding.id));
+          const inherited = (previous?.findings ?? [])
+            .filter(
+              (finding) =>
+                !reported.has(finding.id) &&
+                (finding.state === "open" || finding.state === "addressed"),
+            )
+            .map((finding) =>
+              resolved.has(finding.id) ? { ...finding, state: "resolved" as const } : finding,
+            );
+          const combined = [...findings, ...inherited];
+          if (combined.length > 100) return yield* new LocalReviewError({ reason: "incomplete" });
+          const blocked = combined.some(
+            (finding) => finding.state === "open" || finding.state === "addressed",
+          );
+          yield* store.replace(current, {
+            ...current,
+            status: "completed",
+            verdict: blocked ? "request_changes" : output.verdict,
+            summary:
+              output.verdict === "approve" && blocked
+                ? "Earlier findings still need independent verification."
+                : output.summary,
+            findings: combined,
+            updatedAt: yield* now,
+          });
+        }),
+      );
+    }).pipe(
+      Effect.scoped,
+      Effect.catch((error) =>
+        Effect.logWarning("Local review failed", {
+          reviewId: queued.id,
+          reason: error.reason,
+          cause: error.cause,
+        }).pipe(
+          Effect.andThen(
+            store
+              .replace(current, {
+                ...current,
+                status: "failed",
+                failure:
+                  error.reason === "provider"
+                    ? "provider"
+                    : error.reason === "invalid_output"
+                      ? "invalid_output"
+                      : "snapshot",
+                updatedAt: current.updatedAt,
+              })
+              .pipe(Effect.asVoid),
+          ),
+        ),
+      ),
+    );
+    yield* work;
+    yield* publish(queued.threadId);
+    const result = yield* store.get({ threadId: queued.threadId, reviewId: queued.id });
+    if (result.status === "completed") yield* completedListener(result);
+  });
+  const watch: LocalReviewService["Service"]["watch"] = (threadId) =>
+    Stream.unwrap(
+      Effect.gen(function* () {
+        yield* workspace(threadId);
+        const queue = yield* PubSub.subscribe(changes);
+        const list = store.list(threadId).pipe(Effect.map((reviews) => reviews.map(summary)));
+        return Stream.concat(
+          Stream.fromEffect(list),
+          Stream.fromSubscription(queue).pipe(
+            Stream.filter((id) => id === threadId),
+            Stream.mapEffect(() => list),
+          ),
+        );
+      }),
+    );
+  const cancel: LocalReviewService["Service"]["cancel"] = Effect.fn("LocalReviewService.cancel")(
+    function* (ref) {
+      yield* workspace(ref.threadId);
+      const previous = yield* store.get(ref);
+      if (terminal(previous.status)) return previous;
+      const cancelled = { ...previous, status: "cancelled" as const, updatedAt: yield* now };
+      if (!(yield* store.replace(previous, cancelled))) return yield* cancel(ref);
+      yield* FiberMap.remove(fibers, previous.id);
+      yield* publish(ref.threadId);
+      return cancelled;
+    },
+    Effect.uninterruptible,
+  );
+  return LocalReviewService.of({
+    onCompleted: Effect.fn("LocalReviewService.onCompleted")((listener) =>
+      Effect.sync(() => {
+        completedListener = listener;
+      }),
+    ),
+    requestFix,
+    policy,
+    configure: Effect.fn("LocalReviewService.configure")(function* (input) {
+      yield* workspace(input.threadId);
+      yield* store.configure(input.threadId, input.policy);
+      yield* publish(input.threadId);
+      return yield* policy(input.threadId);
+    }),
+    get: Effect.fn("LocalReviewService.get")(function* (ref) {
+      const location = yield* workspace(ref.threadId);
+      const record = yield* store.get(ref);
+      if (record.status !== "completed" || record.target.kind === "design") return record;
+      const current =
+        record.target.sourceKind === "commit" ||
+        (yield* isCurrent(record, location.cwd).pipe(Effect.orElseSucceed(() => false)));
+      return { ...record, current };
+    }),
+    watch,
+    start: Effect.fn("LocalReviewService.start")(function* (input, trigger) {
+      const location = yield* workspace(input.threadId);
+      return yield* lock.withPermit(
+        Effect.gen(function* () {
+          const existing = yield* store.list(input.threadId);
+          const duplicate = yield* store.findRequest(input.threadId, input.requestId);
+          if (duplicate) return duplicate;
+          let target = input.target;
+          const repositories: Snapshot.ReviewRepositoryTarget[] = [];
+          const records = yield* projections
+            .getThreadRecords(input.threadId, ["checkpointScopes", "checkpoints"])
+            .pipe(Effect.mapError((cause) => new LocalReviewError({ reason: "snapshot", cause })));
+          if (target.kind === "changes" && target.sourceKind === "thread") {
+            for (const scope of records.checkpointScopes.filter(
+              (entry) => entry.kind === "root_run" || entry.repositoryPath !== undefined,
+            )) {
+              if (!(yield* snapshots.isGitRepository(scope.cwd))) continue;
+              const ready = records.checkpoints
+                .filter(
+                  (checkpoint) => checkpoint.scopeId === scope.id && checkpoint.status === "ready",
+                )
+                .toSorted((a, b) => a.ordinalWithinScope - b.ordinalWithinScope);
+              const baseline = ready.find(
+                (checkpoint) => checkpoint.ordinalWithinScope === 0 || checkpoint.runId === null,
+              );
+              const end = ready.at(-1);
+              if (!baseline || !end) return yield* new LocalReviewError({ reason: "incomplete" });
+              if (
+                records.checkpoints.some(
+                  (checkpoint) =>
+                    checkpoint.scopeId === scope.id &&
+                    checkpoint.ordinalWithinScope > end.ordinalWithinScope &&
+                    checkpoint.status !== "ready",
+                )
+              )
+                return yield* new LocalReviewError({ reason: "incomplete" });
+              if (end.ordinalWithinScope === baseline.ordinalWithinScope) continue;
+              repositories.push({
+                key: scope.repositoryPath ?? "root",
+                cwd: scope.cwd,
+                target: {
+                  kind: "changes",
+                  sourceKind: "thread",
+                  baseRef: baseline.ref,
+                  headRef: end.ref,
+                },
+              });
+            }
+            if (!repositories[0]) return yield* new LocalReviewError({ reason: "empty" });
+            target = repositories[0].target;
+          } else {
+            const candidates = [
+              { key: "root", cwd: location.cwd },
+              ...records.checkpointScopes
+                .filter((scope) => scope.repositoryPath !== undefined)
+                .map((scope) => ({ key: scope.repositoryPath!, cwd: scope.cwd })),
+            ];
+            const seen = new Set<string>();
+            for (const candidate of candidates) {
+              const normalized = normalizeProjectPathForComparison(candidate.cwd);
+              if (seen.has(normalized)) continue;
+              seen.add(normalized);
+              if (
+                input.repository &&
+                input.repository !== candidate.key &&
+                normalizeProjectPathForComparison(input.repository) !== normalized
+              )
+                continue;
+              if (yield* snapshots.isGitRepository(candidate.cwd))
+                repositories.push({ ...candidate, target });
+            }
+            if (
+              (repositories.length === 0 && target.kind !== "design") ||
+              (target.kind === "changes" &&
+                target.sourceKind === "commit" &&
+                repositories.length > 1)
+            )
+              return yield* new LocalReviewError({ reason: "unsupported" });
+          }
+          let fixRounds = 0;
+          let previousReviewId = input.previousReviewId;
+          let inheritedFindings: LocalReview["findings"] = [];
+          if (input.previousReviewId) {
+            let previous = yield* store.get({
+              threadId: input.threadId,
+              reviewId: input.previousReviewId,
+            });
+            fixRounds = previous.fixRounds ?? 0;
+            while (
+              (previous.status === "failed" || previous.status === "cancelled") &&
+              previous.previousReviewId
+            ) {
+              previous = yield* store.get({
+                threadId: input.threadId,
+                reviewId: previous.previousReviewId,
+              });
+              fixRounds = Math.max(fixRounds, previous.fixRounds ?? 0);
+            }
+            if (previous.target.kind !== input.target.kind)
+              return yield* new LocalReviewError({ reason: "unsupported" });
+            previousReviewId = previous.id;
+            inheritedFindings = previous.findings;
+          }
+          if (existing.some((review) => !terminal(review.status)))
+            return yield* new LocalReviewError({ reason: "busy" });
+          const at = yield* now;
+          const queued = yield* store.create({
+            ...input,
+            ...(previousReviewId ? { previousReviewId } : {}),
+            target,
+            id: `review-${yield* random.uuidV4()}`,
+            status: "queued",
+            createdAt: at,
+            updatedAt: at,
+            version: "",
+            verdict: null,
+            summary: "",
+            findings: inheritedFindings,
+            failure: null,
+            fixRounds,
+            automatic: trigger === "automatic",
+          });
+          yield* FiberMap.run(
+            fibers,
+            queued.id,
+            execute(queued, { ...location, repositories }).pipe(
+              Effect.catchCause((cause) => Effect.logError("Local review stopped", { cause })),
+            ),
+          );
+          yield* publish(input.threadId);
+          return queued;
+        }),
+      );
+    }),
+    cancel,
+    updateFinding: Effect.fn("LocalReviewService.updateFinding")(function* (input) {
+      yield* workspace(input.threadId);
+      return yield* lock.withPermit(
+        Effect.gen(function* () {
+          const previous = yield* store.get(input);
+          if (
+            previous.status !== "completed" ||
+            !previous.findings.some((f) => f.id === input.findingId)
+          )
+            return yield* new LocalReviewError({ reason: "not_found" });
+          const next = {
+            ...previous,
+            updatedAt: yield* now,
+            findings: previous.findings.map((finding) =>
+              finding.id === input.findingId
+                ? { ...finding, state: input.state, reason: input.reason }
+                : finding,
+            ),
+          };
+          if (!(yield* store.replace(previous, next)))
+            return yield* new LocalReviewError({ reason: "busy" });
+          yield* publish(input.threadId);
+          return next;
+        }),
+      );
+    }),
+    awaitResult: Effect.fn("LocalReviewService.awaitResult")(function* (ref) {
+      yield* watch(ref.threadId).pipe(
+        Stream.filter((reviews) =>
+          reviews.some((review) => review.id === ref.reviewId && terminal(review.status)),
+        ),
+        Stream.take(1),
+        Stream.runDrain,
+      );
+      return yield* store.get(ref);
+    }),
+  });
+});
+
+export const layer = Layer.effect(LocalReviewService, make);

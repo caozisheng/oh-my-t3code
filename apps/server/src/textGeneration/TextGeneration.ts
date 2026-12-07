@@ -47,6 +47,7 @@ type TextGenerationOp =
   | "generateBranchName"
   | "generateThreadTitle"
   | "generateReviewGuide"
+  | "generateLocalReview"
   | "generateTranscriptionPostProcessing";
 
 const resolveInstance = (
@@ -174,6 +175,42 @@ export const make = Effect.gen(function* () {
     );
   });
   return TextGeneration.of({
+    generateLocalReview: Effect.fn("TextGeneration.generateLocalReview")(function* (input) {
+      const instance = yield* registry.getInstance(input.modelSelection.instanceId);
+      const settings = yield* serverSettings.getSettings.pipe(
+        Effect.mapError(
+          (cause) =>
+            new TextGenerationError({
+              operation: "generateLocalReview",
+              detail: "Could not read reviewer settings.",
+              cause,
+            }),
+        ),
+      );
+      if (
+        !instance?.enabled ||
+        !resolveProjectProviderInstanceEnabled(
+          settings,
+          input.projectId ?? null,
+          input.modelSelection.instanceId,
+        ) ||
+        instance.textGeneration.supportsLocalReview !== true
+      )
+        return yield* new TextGenerationError({
+          operation: "generateLocalReview",
+          detail:
+            "The selected provider cannot review a checkout read-only. Choose an enabled reviewer that supports local review.",
+        });
+      const service = yield* resolveInstance(
+        registry,
+        "generateLocalReview",
+        input.modelSelection.instanceId,
+      );
+      return yield* installationGate.execute(
+        input.modelSelection.instanceId,
+        service.generateLocalReview(input),
+      );
+    }),
     generateCommitMessage: Effect.fn("TextGeneration.generateCommitMessage")(function (input) {
       return generate(
         "generateCommitMessage",

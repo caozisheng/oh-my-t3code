@@ -5,6 +5,7 @@ import type {
   ProjectId,
   PullRequestReviewGuide,
   TextGenerationError,
+  LocalReviewOutput,
 } from "@t3tools/contracts";
 import type * as Effect from "effect/Effect";
 
@@ -119,6 +120,16 @@ export interface TranscriptionPostProcessingResult {
 }
 
 export interface ProviderTextGeneration {
+  readonly supportsLocalReview?: boolean;
+  readonly generateLocalReview: (input: {
+    readonly cwd: string;
+    readonly projectCwd: string;
+    readonly kind: "design" | "changes";
+    readonly intent: string;
+    readonly context: string;
+    readonly modelSelection: ModelSelection;
+    readonly projectId?: ProjectId;
+  }) => Effect.Effect<LocalReviewOutput, TextGenerationError>;
   readonly generateTranscriptionPostProcessing: (
     input: TranscriptionPostProcessingInput,
   ) => Effect.Effect<TranscriptionPostProcessingResult, TextGenerationError>;

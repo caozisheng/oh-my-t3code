@@ -513,6 +513,7 @@ const COMMAND_LABELS: Partial<Record<KeybindingCommand, string>> = {
   "rightPanel.close": msg("Right Panel: Close"),
   "pullRequest.copyNumber": msg("Pull Request: Copy Number"),
   "diff.toggle": msg("Diff: Toggle"),
+  "review.open": msg("AI review"),
   "preview.toggle": msg("Preview: Toggle"),
   "specs.open": msg("Specs: Open"),
   "specs.refresh": msg("Specs: Refresh"),

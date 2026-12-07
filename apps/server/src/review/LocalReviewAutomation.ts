@@ -1,0 +1,146 @@
+import * as Context from "effect/Context";
+import * as Effect from "effect/Effect";
+import * as Layer from "effect/Layer";
+import * as Ref from "effect/Ref";
+import * as Stream from "effect/Stream";
+import * as Scope from "effect/Scope";
+import * as Base64Url from "effect/encoding/Base64Url";
+import {
+  isDelegatedAppThread,
+  type LocalReview,
+  type LocalReviewTarget,
+  type OrchestrationV2DomainEvent,
+} from "@t3tools/contracts";
+import * as Reviews from "./LocalReviewService.ts";
+import * as Store from "../persistence/LocalReviews.ts";
+import * as Projections from "../orchestration-v2/ProjectionStore.ts";
+import * as Threads from "../orchestration-v2/ThreadManagementService.ts";
+import * as Settings from "../serverSettings.ts";
+import { forkParked } from "../serverActivation.ts";
+import { shouldReviewCompletedRun } from "./localReviewEligibility.ts";
+
+export class LocalReviewAutomation extends Context.Service<
+  LocalReviewAutomation,
+  {
+    readonly start: Effect.Effect<void>;
+  }
+>()("t3/review/LocalReviewAutomation") {}
+
+const make = Effect.gen(function* () {
+  const reviews = yield* Reviews.LocalReviewService;
+  const store = yield* Store.LocalReviews;
+  const projections = yield* Projections.ProjectionStoreV2;
+  const threads = yield* Threads.ThreadManagementService;
+  const settings = yield* Settings.ServerSettingsService;
+  const scope = yield* Effect.scope;
+  const started = yield* Ref.make(false);
+  const handleResult = Effect.fn("LocalReviewAutomation.handleResult")(
+    function* (review: LocalReview) {
+      const policy = yield* reviews.policy(review.threadId);
+      if (
+        policy.autoFix &&
+        review.verdict === "request_changes" &&
+        !review.fixRunId &&
+        (review.fixRounds ?? 0) < policy.maxFixRounds
+      )
+        yield* reviews.requestFix({ threadId: review.threadId, reviewId: review.id });
+    },
+    Effect.catchCause((cause) => Effect.logWarning("Automatic review fix stopped", { cause })),
+  );
+  const handleEvent = Effect.fn("LocalReviewAutomation.handleEvent")(
+    function* (event: OrchestrationV2DomainEvent) {
+      if (
+        event.type !== "checkpoint.captured" ||
+        event.payload.status !== "ready" ||
+        !event.runId ||
+        event.payload.ordinalWithinScope === 0
+      )
+        return;
+      const thread = yield* projections.getThreadShell(event.threadId);
+      if (!thread || isDelegatedAppThread(thread) || thread.latestRunId !== event.runId) return;
+      const policy = yield* reviews.policy(event.threadId);
+      const fixed = yield* store.fixForRun(event.threadId, event.runId);
+      if (!policy.automatic && !fixed) return;
+      const records = yield* projections.getThreadRecords(event.threadId, [
+        "checkpointScopes",
+        "checkpoints",
+        "runs",
+        "plans",
+        "messages",
+      ]);
+      const checkpointScope = records.checkpointScopes.find(
+        (entry) => entry.id === event.payload.scopeId,
+      );
+      if (checkpointScope?.kind !== "root_run") return;
+      const run = records.runs.find((entry) => entry.id === event.runId);
+      if (
+        !run ||
+        !shouldReviewCompletedRun({
+          status: run.status,
+          checkpointId: run.checkpointId,
+          activeRunId: thread.activeRunId,
+          pendingChildren:
+            (thread.pendingBackgroundTasks?.length ?? 0) + (thread.pendingRuntimeRequest ? 1 : 0),
+          queuedRuns: records.runs.filter(
+            (entry) => entry.status === "queued" || entry.status === "preparing",
+          ).length,
+          interrupted: Boolean(thread.latestRunStopRequested),
+          hasChanges:
+            Boolean(fixed) ||
+            records.checkpoints.some(
+              (checkpoint) => checkpoint.ordinalWithinScope > 0 && checkpoint.files.length > 0,
+            ),
+        })
+      )
+        return;
+      let target: LocalReviewTarget = { kind: "changes", sourceKind: "thread" };
+      if (fixed?.target.kind === "design") {
+        const plan = records.plans.findLast(
+          (entry) => entry.kind === "proposed_plan" && entry.runId === run.id,
+        );
+        if (!plan || plan.kind !== "proposed_plan" || plan.markdown === fixed.target.text) return;
+        target = { kind: "design", text: plan.markdown };
+      }
+      const previous =
+        fixed ??
+        (yield* store.list(event.threadId)).find(
+          (review) =>
+            review.status === "completed" &&
+            review.target.kind === target.kind &&
+            (review.target.kind === "design" ||
+              (review.target.sourceKind === "thread" && review.repository === undefined)),
+        );
+      const defaults = yield* settings.getSettings;
+      const modelSelection =
+        fixed?.modelSelection ??
+        policy.modelSelection ??
+        defaults.reviewGuideModelSelection ??
+        defaults.textGenerationModelSelection;
+      const message = records.messages.find((entry) => entry.id === run.userMessageId);
+      yield* reviews.start(
+        {
+          threadId: event.threadId,
+          requestId: `auto-${Base64Url.encode(run.id)}`,
+          target,
+          modelSelection,
+          intent: previous?.intent ?? `${thread.title}\n${message?.text ?? ""}`.slice(0, 80_000),
+          ...(previous ? { previousReviewId: previous.id } : {}),
+        },
+        "automatic",
+      );
+    },
+    Effect.catchCause((cause) => Effect.logWarning("Automatic local review skipped", { cause })),
+  );
+
+  return LocalReviewAutomation.of({
+    start: Effect.gen(function* () {
+      if (yield* Ref.getAndSet(started, true)) return;
+      yield* reviews.onCompleted(handleResult);
+      yield* forkParked(Stream.runForEach(threads.streamDomainEvents, handleEvent)).pipe(
+        Effect.provideService(Scope.Scope, scope),
+      );
+    }),
+  });
+});
+
+export const layer = Layer.effect(LocalReviewAutomation, make);
