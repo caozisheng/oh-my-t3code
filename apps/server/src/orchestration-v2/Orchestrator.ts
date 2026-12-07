@@ -770,6 +770,7 @@ function commandThreadId(command: OrchestrationV2ServerCommand): ThreadId {
     case "delegated_task.request":
     case "delegated_task.remote.request":
     case "delegated_task.remote.complete":
+    case "delegated_task.remote.start":
     case "delegated_task.remote.stop":
     case "delegated_task.wake-policy":
     case "delegated_task.completion-delivery.acknowledge":
@@ -5512,6 +5513,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
             pinnedAt: null,
             pinOrderKey: null,
             activeOrderKey: null,
+            activeOrderAt: null,
             snoozedUntil: null,
             snoozedAt: null,
             updatedAt:
@@ -5602,6 +5604,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           return {
             ...thread,
             activeOrderKey: command.orderKey,
+            activeOrderAt: now,
             updatedAt: thread.updatedAt,
           };
         }
@@ -7877,7 +7880,21 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     effects: Ref.Ref<Array<PendingOrchestrationEffectV2>>,
   ) {
     yield* ensureWithinTurnInputLimit(command, command.text);
+    if (
+      command.specSync !== undefined &&
+      (command.createdBy !== "agent" ||
+        command.creationSource !== "server" ||
+        command.dispatchMode.type !== "queue_after_active")
+    ) {
+      return yield* new OrchestratorDispatchError({
+        commandId: command.commandId,
+        commandType: command.type,
+        cause: "Spec synchronization must be a server-created queued message.",
+      });
+    }
     const keepRunIds = [
+      command.specSync?.sourceRunId,
+      command.specSync?.afterRunId,
       command.manualContinuationOfRunId,
       command.restartContinuationOfRunId,
       command.usageLimitContinuationOfRunId,
@@ -7906,6 +7923,36 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           }
         : undefined,
     );
+    if (command.specSync !== undefined) {
+      const previous = projection.runs.find((run) => run.id === command.specSync?.afterRunId);
+      const latest = projection.runs.reduce<OrchestrationV2Run | undefined>(
+        (current, run) => (current === undefined || run.ordinal > current.ordinal ? run : current),
+        undefined,
+      );
+      if (
+        previous === undefined ||
+        previous.status !== "failed" ||
+        latest?.id !== previous.id ||
+        command.specSync.attempt !== (previous.specSync?.attempt ?? 0) + 1 ||
+        command.specSync.sourceRunId !== (previous.specSync?.sourceRunId ?? previous.id) ||
+        projection.thread.archivedAt !== null ||
+        projection.thread.deletedAt !== null ||
+        projection.thread.runtimeMode !== "full-access" ||
+        projection.thread.interactionMode !== "default" ||
+        (yield* stopReachedRun(command, command.threadId, previous.id))
+      ) {
+        yield* emit(
+          events,
+          command,
+        )({
+          type: "thread.metadata-updated",
+          threadId: command.threadId,
+          occurredAt: yield* DateTime.now,
+          payload: projection.thread,
+        });
+        return;
+      }
+    }
     if (command.steerFollowUpOfRunId !== undefined) {
       const source = projection.runs.find((run) => run.id === command.steerFollowUpOfRunId);
       if (
@@ -8929,6 +8976,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         ...(command.manualContinuationOfRunId === undefined
           ? {}
           : { manualContinuationOfRunId: command.manualContinuationOfRunId }),
+        ...(command.specSync === undefined ? {} : { specSync: command.specSync }),
         ...(command.usageLimitContinuationOfRunId === undefined
           ? {}
           : { usageLimitContinuationOfRunId: command.usageLimitContinuationOfRunId }),
@@ -9356,6 +9404,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         ...(command.manualContinuationOfRunId === undefined
           ? {}
           : { manualContinuationOfRunId: command.manualContinuationOfRunId }),
+        ...(command.specSync === undefined ? {} : { specSync: command.specSync }),
         ...(command.usageLimitContinuationOfRunId === undefined
           ? {}
           : { usageLimitContinuationOfRunId: command.usageLimitContinuationOfRunId }),
@@ -10213,6 +10262,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       ...(command.manualContinuationOfRunId === undefined
         ? {}
         : { manualContinuationOfRunId: command.manualContinuationOfRunId }),
+      ...(command.specSync === undefined ? {} : { specSync: command.specSync }),
       ...(command.usageLimitContinuationOfRunId === undefined
         ? {}
         : { usageLimitContinuationOfRunId: command.usageLimitContinuationOfRunId }),
@@ -11428,6 +11478,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       providerInstanceId: command.modelSelection.instanceId,
       occurredAt: now,
     };
+    const status = command.queued === true ? "pending" : "running";
     const emitEvent = emit(events, command);
     yield* emitEvent({
       ...common,
@@ -11439,7 +11490,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         parentNodeId: command.parentNodeId,
         rootNodeId: parentRun.rootNodeId,
         kind: "subagent",
-        status: "running",
+        status,
         countsForRun: false,
         providerThreadId: null,
         providerTurnId: null,
@@ -11471,7 +11522,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         model: command.modelSelection.model,
         modelSelection: command.modelSelection,
         ...(command.completionWake === undefined ? {} : { completionWake: command.completionWake }),
-        status: "running",
+        status,
         result: null,
         startedAt: now,
         completedAt: null,
@@ -11491,7 +11542,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         nativeItemRef: null,
         parentItemId: null,
         ordinal: yield* nextTurnItemOrdinal(parentProjection),
-        status: "running",
+        status,
         title: command.title ?? taskTitle,
         startedAt: now,
         completedAt: null,
@@ -11666,6 +11717,82 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           completedAt: now,
           updatedAt: now,
         } as OrchestrationV2TurnItem,
+      });
+    }
+  });
+
+  /** Runs a pending remote task: the queued run there that carries it started. */
+  const dispatchRemoteDelegatedTaskStart = Effect.fn(
+    "orchestrationV2.dispatch.remoteDelegatedTaskStart",
+  )(function* (
+    command: Extract<
+      OrchestrationV2InternalCommand,
+      { readonly type: "delegated_task.remote.start" }
+    >,
+    events: Ref.Ref<Array<OrchestrationV2DomainEvent>>,
+  ) {
+    const parentProjection = yield* projectionStore
+      .getThreadRecords(command.parentThreadId, ["subagents", "nodes", "turnItems"], {
+        subagentIds: [command.taskId],
+        nodeIds: [command.taskId],
+        turnItemNodeIds: [command.taskId],
+        turnItemTypes: ["subagent"],
+      })
+      .pipe(
+        Effect.mapError(
+          (cause) => new OrchestratorProjectionError({ threadId: command.parentThreadId, cause }),
+        ),
+      );
+    const task = parentProjection.subagents.find(
+      (candidate) =>
+        candidate.id === command.taskId &&
+        candidate.origin === "app_owned" &&
+        candidate.remoteChild !== undefined &&
+        candidate.status === "pending" &&
+        candidate.result === null,
+    );
+    if (task === undefined) {
+      return yield* new OrchestratorDispatchError({
+        commandId: command.commandId,
+        commandType: command.type,
+        cause: `Delegated task ${command.taskId} is not a pending remote task of thread ${command.parentThreadId}.`,
+      });
+    }
+    const now = yield* DateTime.now;
+    const emitEvent = emit(events, command);
+    yield* emitEvent({
+      type: "subagent.updated",
+      threadId: command.parentThreadId,
+      ...(task.runId === null ? {} : { runId: task.runId }),
+      nodeId: task.id,
+      driver: task.driver,
+      occurredAt: now,
+      payload: { ...task, status: "running", updatedAt: now },
+    });
+    const node = parentProjection.nodes.find((candidate) => candidate.id === task.id);
+    if (node !== undefined) {
+      yield* emitEvent({
+        type: "node.updated",
+        threadId: command.parentThreadId,
+        ...(node.runId === null ? {} : { runId: node.runId }),
+        nodeId: node.id,
+        driver: task.driver,
+        occurredAt: now,
+        payload: { ...node, status: "running" },
+      });
+    }
+    const item = parentProjection.turnItems.find(
+      (candidate) => candidate.type === "subagent" && candidate.subagentId === task.id,
+    );
+    if (item !== undefined) {
+      yield* emitEvent({
+        type: "turn-item.updated",
+        threadId: command.parentThreadId,
+        ...(item.runId === null ? {} : { runId: item.runId }),
+        ...(item.nodeId === null ? {} : { nodeId: item.nodeId }),
+        driver: task.driver,
+        occurredAt: now,
+        payload: { ...item, status: "running", updatedAt: now } as OrchestrationV2TurnItem,
       });
     }
   });
@@ -14711,6 +14838,19 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       queuedMessages.filter(isBufferedProviderNotification).map((message) => message.id),
     );
     for (const run of runs) {
+      if (run.status === "failed") {
+        const correction = yield* effectOutbox
+          .get(`effect:spec-sync.correct:${run.id}:${(run.specSync?.attempt ?? 0) + 1}`)
+          .pipe(mapDispatchError(input.command));
+        if (
+          Option.exists(
+            correction,
+            (effect) => effect.status === "pending" || effect.status === "running",
+          )
+        ) {
+          yield* markStoppedRun({ ...input, thread, run });
+        }
+      }
       // A resumed queue can have a lower ordinal than a pending continuation source.
       // Stop must reach those sources even when interrupting the resumed run succeeds.
       if (
@@ -17721,6 +17861,9 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         break;
       case "delegated_task.remote.complete":
         yield* dispatchRemoteDelegatedTaskComplete(command, events);
+        break;
+      case "delegated_task.remote.start":
+        yield* dispatchRemoteDelegatedTaskStart(command, events);
         break;
       case "delegated_task.remote.stop":
         yield* dispatchRemoteDelegatedTaskStop(command, events);

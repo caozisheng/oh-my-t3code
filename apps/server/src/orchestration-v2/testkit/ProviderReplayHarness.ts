@@ -1,3 +1,4 @@
+import * as SpecSyncService from "../../spec/SpecSyncService.ts";
 import * as OtelEnvironment from "@t3tools/shared/otelEnvironment";
 import { DEFAULT_SIGNAL_EXPORT } from "@t3tools/shared/observability";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
@@ -533,6 +534,9 @@ export function layerWithRegistry<Error>(
     ),
   );
   const layerCheckpointCaptureServiceProvided = CheckpointCaptureService.layer.pipe(
+    Layer.provide(
+      Layer.succeed(SpecSyncService.SpecSyncService, { check: () => Effect.undefined }),
+    ),
     Layer.provide(
       Layer.mergeAll(
         layerCheckpointServiceProvided,

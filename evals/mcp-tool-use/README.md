@@ -6,7 +6,7 @@ The model sees what it sees in T3 Code. A trimmed capture of a real harness turn
 
 ## Run
 
-`cases/session-harness.ndjson` covers issue #61: design journals, incidental references, posting opt-out, history continuation, uncertain sends, internal-note refusal and Plan-mode spec writes. Spec tool schemas come from the production toolkit. Dry runs validate request construction without model calls; API replay does not prove native Claude, Codex, Pi or OMP resume/compaction behavior. Those require separate manual acceptance.
+`cases/session-harness.ndjson` covers issue #61: design journals, incidental references, posting opt-out, history continuation, uncertain sends, internal-note refusal and Plan-mode spec writes. Issues #61 and #108 cover design journals, mandatory SPEC.md synchronization after a small code edit and an explanation-only control. Spec tool schemas come from the production toolkit. Dry runs validate request construction without model calls; API replay does not prove native Claude, Codex, Pi or OMP resume/compaction behavior. Those require separate manual acceptance.
 
 ```sh
 pnpm mcp-tool-use --cases mcp-tool-use/cases/session-harness.ndjson --model gpt-6-luna --samples 3 --out runs/session-harness

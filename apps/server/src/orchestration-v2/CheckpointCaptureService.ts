@@ -11,6 +11,7 @@ import {
   ThreadId,
 } from "@t3tools/contracts";
 import * as Context from "effect/Context";
+import * as Digest from "effect/crypto/Digest";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -23,6 +24,7 @@ import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
 import * as ProjectionStore from "./ProjectionStore.ts";
 import { makeInterruptResultTurnItem } from "./runInterruptResult.ts";
 import * as ThreadCommandExecutor from "./ThreadCommandExecutor.ts";
+import * as SpecSyncService from "../spec/SpecSyncService.ts";
 
 // Git processes are already capped server-wide; this keeps one thread from taking every slot.
 const REPOSITORY_CAPTURE_CONCURRENCY = 6;
@@ -60,6 +62,8 @@ export const layer: Layer.Layer<
   | IdAllocator.IdAllocatorV2
   | ProjectionStore.ProjectionStoreV2
   | ThreadCommandExecutor.ThreadCommandExecutor
+  | SpecSyncService.SpecSyncService
+  | Digest.Digest
 > = Layer.effect(
   CheckpointCaptureServiceV2,
   Effect.gen(function* () {
@@ -68,6 +72,8 @@ export const layer: Layer.Layer<
     const ids = yield* IdAllocator.IdAllocatorV2;
     const projections = yield* ProjectionStore.ProjectionStoreV2;
     const threadCommands = yield* ThreadCommandExecutor.ThreadCommandExecutor;
+    const specSync = yield* SpecSyncService.SpecSyncService;
+    const digest = yield* Digest.Digest;
 
     const execute = Effect.fn("orchestrationV2.checkpointCapture.execute")(function* (input: {
       readonly threadId: ThreadId;
@@ -81,7 +87,10 @@ export const layer: Layer.Layer<
         context;
       // Runs settle before capture; `waiting` is a run persisted before captures ran after settling.
       const settled =
-        run?.status === "completed" || run?.status === "interrupted" || run?.status === "cancelled";
+        run?.status === "completed" ||
+        run?.status === "interrupted" ||
+        run?.status === "cancelled" ||
+        run?.status === "failed";
 
       // A checkpoint on a settled run proves this at-least-once effect already committed.
       if (run !== undefined && run.checkpointId !== null && settled) {
@@ -209,6 +218,65 @@ export const layer: Layer.Layer<
           { concurrency: 2 },
         );
       const commandId = CommandId.make(`command:effect:checkpoint.capture:${run.id}`);
+      const thread = yield* projections.getThread(input.threadId);
+      let syncFailure: string | undefined;
+      if (!sideChat && run.status === "completed") {
+        const source =
+          run.specSync === undefined
+            ? run
+            : yield* projections.getRun(input.threadId, run.specSync.sourceRunId);
+        if (source === undefined || source.ordinal > run.ordinal) {
+          syncFailure = "The original code change could not be loaded for SPEC.md synchronization.";
+        } else {
+          const targets = [
+            { scope, checkpoint },
+            ...repositoryCaptures.flat().flatMap((capture) => {
+              const target = repositoryScopes.find(
+                (candidate) => candidate.id === capture.checkpoint.scopeId,
+              );
+              return target === undefined
+                ? []
+                : [{ scope: target, checkpoint: capture.checkpoint }];
+            }),
+          ];
+          for (const target of targets) {
+            if (target.checkpoint.status !== "ready") {
+              if (run.specSync === undefined) continue;
+              syncFailure =
+                "SPEC.md synchronization could not be verified because the workspace checkpoint is unavailable.";
+              break;
+            }
+            if (
+              run.specSync === undefined &&
+              !target.checkpoint.files.some((file) => !file.path.toLowerCase().endsWith(".md"))
+            )
+              continue;
+            const fromRef = yield* CheckpointService.checkpointRefForScopeOrdinal({
+              scopeId: target.scope.id,
+              ordinalWithinScope: Math.max(0, source.ordinal - 1),
+            }).pipe(Effect.provideService(Digest.Digest, digest));
+            const problem = yield* specSync
+              .check({
+                cwd: target.scope.cwd,
+                fromRef,
+                toRef: target.checkpoint.ref,
+                ...excluded(target.scope),
+              })
+              .pipe(
+                Effect.catchTags({
+                  SpecGraphError: () =>
+                    Effect.succeed(
+                      "SPEC.md synchronization could not be verified. Repair the checkpoint or spec graph and retry.",
+                    ),
+                }),
+              );
+            if (problem !== undefined) {
+              syncFailure = `${target.scope.cwd.slice(0, 1024)}: ${problem}`;
+              break;
+            }
+          }
+        }
+      }
       const checkpointEvent = (payload: OrchestrationV2Checkpoint) =>
         Effect.map(ids.allocate.event({ threadId: input.threadId, commandId }), (id) => ({
           id,
@@ -276,9 +344,17 @@ export const layer: Layer.Layer<
           const stopRequest = stopSignals.some((item) => item.type === "run_interrupt_result")
             ? undefined
             : stopSignals.find((item) => item.type === "run_interrupt_request");
+          const failedSync =
+            currentRun.status === "completed" &&
+            stopRequest === undefined &&
+            syncFailure !== undefined;
           const settledStatus =
-            stopRequest === undefined ? ("completed" as const) : ("interrupted" as const);
-          const settlesRun = legacyWaiting || stopRequest !== undefined;
+            stopRequest !== undefined
+              ? ("interrupted" as const)
+              : failedSync
+                ? ("failed" as const)
+                : ("completed" as const);
+          const settlesRun = legacyWaiting || stopRequest !== undefined || failedSync;
           // Omit delegatedCompletion to preserve cohort writes made after capture loaded the run.
           const { delegatedCompletion: _delegatedCompletion, ...runWithoutDelegatedCompletion } =
             currentRun;
@@ -287,8 +363,49 @@ export const layer: Layer.Layer<
             threadId: input.threadId,
             commandType: "checkpoint.capture",
             acceptedAt: capturedAt,
-            effects: [],
+            effects:
+              failedSync &&
+              run.delegatedTaskId === undefined &&
+              thread.runtimeMode === "full-access" &&
+              (run.specSync?.attempt ?? 0) < 2
+                ? [
+                    {
+                      id: `effect:spec-sync.correct:${run.id}:${(run.specSync?.attempt ?? 0) + 1}`,
+                      commandId,
+                      threadId: input.threadId,
+                      request: { type: "spec-sync.correct" as const, runId: run.id },
+                    },
+                  ]
+                : [],
             events: [
+              ...(!failedSync
+                ? []
+                : [
+                    {
+                      id: yield* ids.allocate.event({ threadId: input.threadId, commandId }),
+                      type: "turn-item.updated" as const,
+                      threadId: input.threadId,
+                      runId: run.id,
+                      nodeId: rootNode.id,
+                      providerInstanceId: run.providerInstanceId,
+                      occurredAt: capturedAt,
+                      payload: {
+                        ...makeCheckpointTurnItem({
+                          idAllocator: ids,
+                          run,
+                          rootNode,
+                          providerThread,
+                          checkpoint,
+                          completedAt: capturedAt,
+                        }),
+                        id: ids.derive.runSignalTurnItem({ runId: run.id, signal: "spec-sync" }),
+                        type: "system_notice" as const,
+                        title: "SPEC.md synchronization required",
+                        level: "error" as const,
+                        message: syncFailure ?? "SPEC.md synchronization failed.",
+                      },
+                    },
+                  ]),
               // Root records come last: a client that takes the latest ordinal-0 baseline gets the thread's.
               ...repositoryEvents.flat(),
               ...(threadStartCheckpoint === null
@@ -381,7 +498,7 @@ export const layer: Layer.Layer<
                   ? {
                       ...runWithoutDelegatedCompletion,
                       status: settledStatus,
-                      completedAt: capturedAt,
+                      completedAt: failedSync ? currentRun.completedAt : capturedAt,
                       checkpointId: checkpoint.id,
                     }
                   : { ...runWithoutDelegatedCompletion, checkpointId: checkpoint.id },
@@ -400,7 +517,7 @@ export const layer: Layer.Layer<
                       payload: {
                         ...rootNode,
                         status: settledStatus,
-                        completedAt: capturedAt,
+                        completedAt: failedSync ? rootNode.completedAt : capturedAt,
                         checkpointScopeId: scope.id,
                       },
                     },
@@ -432,7 +549,7 @@ function makeCheckpointTurnItem(input: {
   readonly providerThread: OrchestrationV2ProviderThread;
   readonly checkpoint: OrchestrationV2Checkpoint;
   readonly completedAt: DateTime.Utc;
-}): OrchestrationV2TurnItem {
+}): Extract<OrchestrationV2TurnItem, { type: "checkpoint" }> {
   return {
     id: input.idAllocator.derive.turnItemFromProviderItem({
       driver: input.providerThread.driver,
