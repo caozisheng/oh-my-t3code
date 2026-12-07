@@ -123,6 +123,8 @@ function selectedSettingsRowId(detail: SelectedSplitDetail | null): string | nul
       return "about";
     case "Archive":
       return "archive";
+    case "Dashboard":
+      return "dashboard";
     case "OverflowChats":
       return "overflow-threads";
     case "OverflowPullRequests":
@@ -174,6 +176,16 @@ function settingsSections(input: {
         ];
   return [
     ...overflowSection,
+    {
+      rows: [
+        {
+          id: "dashboard",
+          icon: "square.grid.2x2",
+          title: m(msg("Dashboard")),
+          open: openPage("Dashboard"),
+        },
+      ],
+    },
     {
       title: m(msg("Connections")),
       rows: [

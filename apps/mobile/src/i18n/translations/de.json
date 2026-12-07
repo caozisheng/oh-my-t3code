@@ -13769,5 +13769,10 @@
   "15cf1e5f6faf65ee": "Keine Stimme passt.",
   "2a2fa55f8a6965af": "Zielvorgabe",
   "a49ef781dc54ea85": "Ziel kopieren",
-  "8a4854e7c82b6069": "Zeigt die Zielvorgabe und die Nutzung an"
+  "8a4854e7c82b6069": "Zeigt die Zielvorgabe und die Nutzung an",
+  "86fb10c3c29624a0": "Dashboard",
+  "233e7dc856bfbcb0": "Noch keine Sitzungen",
+  "ed1006f043c734e1": "Deine nicht archivierten Sitzungen werden hier angezeigt.",
+  "9133aab202ae40be": ["Modell: ", ["model"]],
+  "5d91deb6e6c5cb88": "Bereit"
 }

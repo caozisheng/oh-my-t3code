@@ -1233,6 +1233,17 @@ function ChatsContent() {
         }}
         {...(headerFilterGroups.length > 0 ? { filters: filterMenu(headerFilterGroups) } : {})}
         railCompose
+        menu={{
+          title: m(msg("Thread list options")),
+          items: [
+            {
+              id: "dashboard",
+              title: m(msg("Dashboard")),
+              icon: "square.grid.2x2",
+              onPress: () => selectSplitDetail(stackNavigation, splitRole, "Dashboard"),
+            },
+          ],
+        }}
       />
       {hasAnyThreads ? (
         chatsList

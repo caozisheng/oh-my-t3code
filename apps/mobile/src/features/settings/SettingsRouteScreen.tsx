@@ -253,6 +253,9 @@ function useSettingsIndexSections(): SettingsListSection[] {
   // The same pages and groups as Settings on web, minus what mobile has no setting for.
   return [
     {
+      rows: [page("SettingsDashboard", "square.grid.2x2", gt`Dashboard`)],
+    },
+    {
       rows: [
         page("SettingsOrganization", "gearshape", gt`General`),
         page("SettingsAppearance", "paintbrush", gt`Appearance`),

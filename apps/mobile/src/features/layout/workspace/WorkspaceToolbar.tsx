@@ -1,7 +1,13 @@
 import { msg, useGT, useMessages } from "gt-react-native";
 import { useActiveNewTask } from "../../../state/active-new-task";
 import { Toolbar } from "../../../components/ui/Toolbar";
-import { useFocusEffect, useIsFocused, useNavigationState } from "@react-navigation/native";
+import {
+  StackActions,
+  useFocusEffect,
+  useIsFocused,
+  useNavigation,
+  useNavigationState,
+} from "@react-navigation/native";
 import { use, useCallback, useEffect, useRef } from "react";
 import { isDuoDevice } from "../../../lib/device-type";
 import { useDeviceType } from "../../../native/native-layout-metrics";
@@ -36,6 +42,7 @@ export function WorkspaceToolbar(props: {
   readonly sidebar?: boolean;
 }) {
   const gt = useGT();
+  const navigation = useNavigation();
   const m = useMessages();
   const workspace = useWorkspaceTabs()!;
   const activeNewTask = useActiveNewTask();
@@ -236,8 +243,28 @@ export function WorkspaceToolbar(props: {
         <Toolbar placement="right">
           {searchButton}
           {nativeToolbarCompose && foldedSearch ? <Toolbar.Spacer width={8} /> : null}
-          {selectedTab === "threads" && searchHistory.menu
-            ? createNativeHeaderMenu(searchHistory.menu)
+          {selectedTab === "threads"
+            ? createNativeHeaderMenu({
+                title: gt`Thread list options`,
+                icon: "ellipsis.circle",
+                items: [
+                  {
+                    id: "dashboard",
+                    title: gt`Dashboard`,
+                    icon: "square.grid.2x2",
+                    onPress: () => navigation.dispatch(StackActions.push("Dashboard")),
+                  },
+                  ...(searchHistory.menu
+                    ? [
+                        {
+                          id: "search-history",
+                          title: searchHistory.menu.title,
+                          items: searchHistory.menu.items,
+                        },
+                      ]
+                    : []),
+                ],
+              })
             : null}
           {composeButton}
           {headerComposeButton}

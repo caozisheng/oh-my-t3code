@@ -22050,5 +22050,13 @@
   "15cf1e5f6faf65ee": "一致する音声はありません。",
   "466fedece1f482ae": "モデル",
   "b04d07a7e53f477b": "音声入力を文字起こしする OpenRouter のモデル。",
-  "e7099a2abf7a2773": "tts 音声合成 読み上げ 音声 再生 Grok OpenRouter ElevenLabs"
+  "e7099a2abf7a2773": "tts 音声合成 読み上げ 音声 再生 Grok OpenRouter ElevenLabs",
+  "9f6b439458af058c": "接続中",
+  "6709f3d2bb833134": "再接続中",
+  "eaea9892f463184a": "承認待ち",
+  "6e1d559a3856612e": "入力待ち",
+  "9c1bd163f5d267d7": "リクエスト",
+  "a7c7e020c4e22e3b": "セットアップ中",
+  "9a8534c8e2ca9b28": "上限",
+  "5d91deb6e6c5cb88": "準備完了"
 }
