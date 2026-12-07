@@ -28,6 +28,10 @@ import {
   type CommandPaletteSubmenuItem,
 } from "./CommandPalette.logic";
 import type { ThreadActionMenuId } from "./threadActionMenu.logic";
+import { useGT } from "gt-react";
+import { localReviewExpandedAtom } from "../state/review";
+import { appAtomRegistry } from "../rpc/atomRegistry";
+import { useRightPanelStore } from "../rightPanelStore";
 
 const ICONS: Record<string, LucideIcon> = {
   archive: ArchiveIcon,
@@ -66,6 +70,7 @@ export function useCommandPaletteThreadActions(input: {
   readonly projectCwd: string | null;
 }): Array<CommandPaletteActionItem | CommandPaletteSubmenuItem> {
   const { readMenu } = useThreadActionMenu({ ...input, canShareWithGuest: false });
+  const gt = useGT();
   const menu = readMenu();
   if (!menu) return [];
 
@@ -105,5 +110,28 @@ export function useCommandPaletteThreadActions(input: {
     };
   };
 
-  return menu.items.flatMap((item) => toPaletteItem(item) ?? []);
+  return [
+    ...menu.items.flatMap((item) => toPaletteItem(item) ?? []),
+    ...(input.threadRef
+      ? [
+          {
+            kind: "action" as const,
+            value: "thread:local-review",
+            searchTerms: ["review", "local", "design", "changes"],
+            title: gt`AI review`,
+            icon: <CircleCheckIcon className={ITEM_ICON_CLASS} />,
+            run: async () => {
+              if (!input.threadRef) return;
+              appAtomRegistry.set(
+                localReviewExpandedAtom(
+                  `${input.threadRef.environmentId}:${input.threadRef.threadId}:changes`,
+                ),
+                true,
+              );
+              useRightPanelStore.getState().open(input.threadRef, "diff");
+            },
+          },
+        ]
+      : []),
+  ];
 }

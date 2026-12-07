@@ -475,9 +475,23 @@ const snapshotInstanceKey = (provider: ServerProvider): ProviderInstanceId => {
 const buildSnapshotSource = (instance: ProviderInstance): ProviderSnapshotSource => ({
   instanceId: instance.instanceId,
   driverKind: instance.driverKind,
-  getSnapshot: instance.snapshot.getSnapshot,
+  getSnapshot: instance.snapshot.getSnapshot.pipe(
+    Effect.map((snapshot) => ({
+      ...snapshot,
+      ...(instance.textGeneration.supportsLocalReview === true
+        ? { supportsLocalReview: true }
+        : {}),
+    })),
+  ),
   refresh: instance.snapshot.refresh,
-  streamChanges: instance.snapshot.streamChanges,
+  streamChanges: instance.snapshot.streamChanges.pipe(
+    Stream.map((snapshot) => ({
+      ...snapshot,
+      ...(instance.textGeneration.supportsLocalReview === true
+        ? { supportsLocalReview: true }
+        : {}),
+    })),
+  ),
 });
 
 export const layer = Layer.effect(

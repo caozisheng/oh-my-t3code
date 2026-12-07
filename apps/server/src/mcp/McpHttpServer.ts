@@ -117,6 +117,8 @@ import * as SpecHandlers from "./toolkits/spec/handlers.ts";
 import * as SpecMcpService from "./toolkits/spec/SpecMcpService.ts";
 import { SpecToolkit } from "./toolkits/spec/tools.ts";
 import { IssuesToolkit } from "./toolkits/issues/tools.ts";
+import { ReviewToolkit } from "./toolkits/review/tools.ts";
+import * as ReviewHandlers from "./toolkits/review/handlers.ts";
 import * as DeviceHandlers from "./toolkits/device/handlers.ts";
 import {
   DeviceScreenshotTool,
@@ -1644,6 +1646,7 @@ const layerSpecToolkit = toolkitRegistration(SpecToolkit, SpecHandlers.layer, {
     spec_delete: boundedToolContent,
   },
 }).pipe(Layer.provide(SpecMcpService.layer), Layer.provide(SpecGraphService.layer));
+const layerReviewToolkit = toolkitRegistration(ReviewToolkit, ReviewHandlers.layer);
 
 const layerDeviceStandardToolkitRegistration = toolkitRegistration(
   DeviceStandardToolkit,
@@ -1704,7 +1707,9 @@ export const layerTools = Layer.mergeAll(
   layerWorktreeToolkitRegistration,
   layerPullRequestsToolkit,
   layerIssuesToolkit,
+  layerReviewToolkit,
   layerSpecToolkit,
+
   layerDeviceToolkit,
   layerHtmlToolkit,
   layerMessageToolkit,

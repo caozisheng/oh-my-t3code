@@ -50,6 +50,8 @@ import { openDeviceSetupDialog } from "./ChatOverlayHosts";
 import { previewEnvironment } from "../../state/preview";
 import { useAtomCommand } from "../../state/use-atom-command";
 import type { ChatShortcutCommands } from "./useChatShortcuts";
+import { localReviewExpandedAtom } from "../../state/review";
+import { appAtomRegistry } from "../../rpc/atomRegistry";
 interface RightPanelActionsInput {
   readonly activeThreadRef: ScopedThreadRef | null;
   readonly activeProject: EnvironmentProject | null;
@@ -377,6 +379,16 @@ export function useRightPanelActions(input: RightPanelActionsInput) {
     },
     "threadPanel.toggle": () => toggleThreadPanel(),
     "diff.toggle": () => onToggleDiff(),
+    "review.open": () => {
+      if (!activeThreadRef) return;
+      appAtomRegistry.set(
+        localReviewExpandedAtom(
+          `${activeThreadRef.environmentId}:${activeThreadRef.threadId}:changes`,
+        ),
+        true,
+      );
+      useRightPanelStore.getState().open(activeThreadRef, "diff");
+    },
   } satisfies ChatShortcutCommands;
 
   return {

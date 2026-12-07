@@ -136,6 +136,7 @@ import { createGitDiffFileContentsLoader } from "../lib/diffFileContents";
 
 import { observeIntersection } from "~/lib/observeIntersection";
 import { useReviewFilePatches } from "./diffs/useReviewFilePatches";
+import { LocalReviewPanel } from "./diffs/LocalReviewPanel";
 import { DiffFileLoadingBoundary } from "./diffs/DiffFileLoadingBoundary";
 import { DiffFileStatus } from "./diffs/DiffFileStatus";
 import { useThreadRouteRef } from "../hooks/useThreadRouteTarget";
@@ -1829,6 +1830,30 @@ export default function DiffPanel({
 
   return (
     <DiffPanelShell mode={mode} header={headerRow}>
+      {panelThreadRef && serverThread ? (
+        <LocalReviewPanel
+          threadRef={panelThreadRef}
+          projectId={activeProjectId}
+          intent={serverThread.title}
+          repository={gitRepository?.repositoryPath ?? undefined}
+          onSelectFile={(path, repository) => {
+            const target = repository
+              ? gitRepositories.find((entry) => entry.repositoryPath === repository)
+              : null;
+            if (target) {
+              selectGitRepository(target.repositoryPath);
+              openDiffFilePrimaryAction({
+                threadRef: null,
+                filePath: path,
+                activeCwd: target.cwd,
+                openInEditor: (targetPath) => {
+                  void openInPreferredEditor(targetPath);
+                },
+              });
+            } else openDiffFile(path);
+          }}
+        />
+      ) : null}
       {!activeThread ? (
         <div className="flex flex-1 items-center justify-center px-5 text-center text-xs text-muted-foreground/70">
           <T>Select a thread to inspect turn diffs.</T>

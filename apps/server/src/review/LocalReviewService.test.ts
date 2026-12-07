@@ -1,0 +1,265 @@
+import { assert, it } from "@effect/vitest";
+import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
+import * as Effect from "effect/Effect";
+import * as Deferred from "effect/Deferred";
+import * as Layer from "effect/Layer";
+import {
+  ProviderInstanceId,
+  ProjectId,
+  ThreadId,
+  RunId,
+  type OrchestrationV2ThreadShell,
+} from "@t3tools/contracts";
+import * as ThreadManagement from "../orchestration-v2/ThreadManagementService.ts";
+import * as Settings from "../serverSettings.ts";
+import * as Store from "../persistence/LocalReviews.ts";
+import * as Sqlite from "../persistence/Sqlite.ts";
+import * as Projects from "../orchestration-v2/ProjectStore.ts";
+import * as Projections from "../orchestration-v2/ProjectionStore.ts";
+import * as TextGeneration from "../textGeneration/TextGeneration.ts";
+import * as Snapshot from "./LocalReviewSnapshot.ts";
+import * as Reviews from "./LocalReviewService.ts";
+
+it.effect(
+  "a review returns immediately, persists its checked verdict and binds findings to its thread",
+  () =>
+    Effect.gen(function* () {
+      const received = yield* Deferred.make<void>();
+      const answer = yield* Deferred.make<{
+        verdict: "request_changes";
+        summary: string;
+        findings: ReadonlyArray<{
+          severity: "bug";
+          body: string;
+          path: string;
+          startLine: number;
+          findingId?: string;
+        }>;
+      }>();
+      const threadId = ThreadId.make("thread");
+      const projectId = ProjectId.make("project");
+      let calls = 0;
+      let resolvedId: string | undefined;
+      let sends = 0;
+      let snapshotVersion = "v1";
+      let invalidResolution = false;
+      const layer = Reviews.layer.pipe(
+        Layer.provideMerge(Store.layer.pipe(Layer.provide(Sqlite.layerMemory))),
+        Layer.provide(NodeCrypto.layer),
+        Layer.provide(Settings.ServerSettingsService.layerTest()),
+        Layer.provide(
+          Layer.mock(ThreadManagement.ThreadManagementService)({
+            sendToThread: (input) =>
+              Effect.sync(() => {
+                sends++;
+                assert.strictEqual(input.mode, "queue");
+                assert.include(input.text, "finding-");
+                return {
+                  run: { id: RunId.make("fix-run") },
+                } as ThreadManagement.ThreadManagementSendResult;
+              }),
+          }),
+        ),
+        Layer.provide(
+          Layer.mock(Projects.ProjectStoreV2)({
+            getShell: () =>
+              Effect.succeedSome({
+                id: projectId,
+                title: "Project",
+                workspaceRoot: "/project",
+                defaultModelSelection: null,
+                scripts: [],
+                createdAt: "2026-01-01T00:00:00Z",
+                updatedAt: "2026-01-01T00:00:00Z",
+              }),
+          }),
+        ),
+        Layer.provide(
+          Layer.mock(Projections.ProjectionStoreV2)({
+            getThreadShell: () =>
+              Effect.succeed({
+                id: threadId,
+                projectId,
+                worktreePath: null,
+              } as OrchestrationV2ThreadShell),
+            getThreadRecords: <K extends Projections.ProjectionRecordField>() =>
+              Effect.succeed({
+                checkpointScopes: [],
+                checkpoints: [],
+              } as unknown as Projections.ProjectionRecords<K>),
+          }),
+        ),
+        Layer.provide(
+          Layer.succeed(
+            Snapshot.LocalReviewSnapshot,
+            Snapshot.LocalReviewSnapshot.of({
+              prepare: () =>
+                Effect.succeed({
+                  cwd: "/snapshot",
+                  version: snapshotVersion,
+                  context: "A fixed diff",
+                  paths: ["a.ts"],
+                }),
+              isCurrent: () => Effect.succeed(true),
+              isGitRepository: () => Effect.succeed(true),
+            }),
+          ),
+        ),
+        Layer.provide(
+          Layer.mock(TextGeneration.TextGeneration)({
+            generateLocalReview: () =>
+              ++calls === 1
+                ? Deferred.succeed(received, undefined).pipe(Effect.andThen(Deferred.await(answer)))
+                : Effect.succeed({
+                    verdict: "approve",
+                    summary: "No new problems",
+                    findings: [],
+                    ...(invalidResolution
+                      ? { resolvedFindingIds: ["unknown-finding"] }
+                      : resolvedId
+                        ? { resolvedFindingIds: [resolvedId] }
+                        : {}),
+                  }),
+          }),
+        ),
+      );
+      yield* Effect.gen(function* () {
+        const reviews = yield* Reviews.LocalReviewService;
+        const created = yield* reviews.start({
+          threadId,
+          requestId: "one",
+          target: { kind: "changes", sourceKind: "working-tree" },
+          modelSelection: { instanceId: ProviderInstanceId.make("codex"), model: "test" },
+          intent: "Handle empty input",
+        });
+        assert.strictEqual(created.status, "queued");
+        yield* Deferred.await(received);
+        yield* Deferred.succeed(answer, {
+          verdict: "request_changes",
+          summary: "An empty input throws",
+          findings: [
+            {
+              severity: "bug",
+              body: "Empty input dereferences undefined.",
+              path: "a.ts",
+              startLine: 2,
+              findingId: "model-generated-label",
+            },
+          ],
+        });
+        const completed = yield* reviews.awaitResult({ threadId, reviewId: created.id });
+        assert.strictEqual(completed.verdict, "request_changes");
+        assert.strictEqual(completed.findings.length, 1);
+        assert.match(completed.findings[0]!.id, /^finding-/);
+        assert.strictEqual(completed.version, "v1");
+        yield* reviews.requestFix({ threadId, reviewId: completed.id });
+        yield* reviews.requestFix({ threadId, reviewId: completed.id });
+        assert.strictEqual(sends, 1);
+        const store = yield* Store.LocalReviews;
+        const cached = {
+          ...created,
+          id: "older-approved",
+          requestId: "older-approved",
+          status: "completed" as const,
+          version: "v1",
+          verdict: "approve" as const,
+          summary: "Old approval",
+          fixRounds: 0,
+        };
+        yield* store.create(cached);
+        const previous = yield* store.get({ threadId, reviewId: created.id });
+        yield* store.replace(previous, { ...previous, fixRounds: 3 });
+        const retry = yield* reviews.start(
+          {
+            ...created,
+            requestId: "retry",
+            previousReviewId: created.id,
+          },
+          "automatic",
+        );
+        const checked = yield* reviews.awaitResult({ threadId, reviewId: retry.id });
+        assert.strictEqual(checked.verdict, "request_changes");
+        assert.strictEqual(checked.fixRounds, 3);
+        assert.strictEqual(checked.findings[0]?.id, completed.findings[0]?.id);
+        resolvedId = checked.findings[0]!.id;
+        yield* reviews.updateFinding({
+          threadId,
+          reviewId: retry.id,
+          findingId: resolvedId,
+          state: "addressed",
+          reason: "Fixed empty input guard",
+        });
+        invalidResolution = true;
+        const invalid = yield* reviews.start({
+          ...created,
+          requestId: "invalid",
+          previousReviewId: retry.id,
+        });
+        assert.strictEqual(
+          (yield* reviews.awaitResult({ threadId, reviewId: invalid.id })).failure,
+          "invalid_output",
+        );
+        invalidResolution = false;
+        resolvedId = undefined;
+        const recovery = yield* reviews.start({
+          ...created,
+          requestId: "recovery",
+          previousReviewId: invalid.id,
+        });
+        const recovered = yield* reviews.awaitResult({ threadId, reviewId: recovery.id });
+        assert.strictEqual(recovered.verdict, "request_changes");
+        assert.strictEqual(recovered.findings[0]?.id, completed.findings[0]?.id);
+        assert.strictEqual(recovered.fixRounds, 3);
+        resolvedId = recovered.findings[0]!.id;
+        const final = yield* reviews.start({
+          ...created,
+          requestId: "final",
+          previousReviewId: recovery.id,
+        });
+        const approved = yield* reviews.awaitResult({ threadId, reviewId: final.id });
+        assert.strictEqual(approved.verdict, "approve");
+        assert.strictEqual(approved.findings[0]?.state, "resolved");
+        const verifiedAgain = yield* reviews.start({
+          ...created,
+          requestId: "verified-again",
+          previousReviewId: final.id,
+        });
+        assert.strictEqual(
+          (yield* reviews.awaitResult({ threadId, reviewId: verifiedAgain.id })).verdict,
+          "approve",
+        );
+        const callsBeforeCache = calls;
+        const unchanged = yield* reviews.start(
+          { ...created, requestId: "cached-final", previousReviewId: final.id },
+          "automatic",
+        );
+        const reused = yield* reviews.awaitResult({ threadId, reviewId: unchanged.id });
+        assert.strictEqual(reused.verdict, "approve");
+        assert.strictEqual(reused.fixRounds, 3);
+        assert.strictEqual(calls, callsBeforeCache);
+        resolvedId = undefined;
+        snapshotVersion = "design:first";
+        const design = yield* reviews.start(
+          { ...created, requestId: "design-one", target: { kind: "design", text: "First design" } },
+          "automatic",
+        );
+        yield* reviews.awaitResult({ threadId, reviewId: design.id });
+        const beforeChangedDesign = calls;
+        snapshotVersion = "design:second";
+        const revised = yield* reviews.start(
+          {
+            ...created,
+            requestId: "design-two",
+            target: { kind: "design", text: "Revised design" },
+          },
+          "automatic",
+        );
+        yield* reviews.awaitResult({ threadId, reviewId: revised.id });
+        assert.strictEqual(calls, beforeChangedDesign + 1);
+        const failure = yield* reviews
+          .get({ threadId: ThreadId.make("other"), reviewId: created.id })
+          .pipe(Effect.flip);
+        assert.strictEqual(failure.reason, "not_found");
+      }).pipe(Effect.provide(layer));
+    }),
+);
