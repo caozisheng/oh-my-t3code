@@ -18,7 +18,11 @@ import SideThreadPane from "./SideThreadPane";
 import type { ComposerImageAttachment, DraftId } from "../../composerDraftStore";
 import type { ShortcutMatchContext } from "../../keybindings";
 import type { SideChatParentPanel } from "../../lib/sideChatPane";
-import { type RightPanelSurface, useRightPanelStore } from "../../rightPanelStore";
+import {
+  type FileTabMode,
+  type RightPanelSurface,
+  useRightPanelStore,
+} from "../../rightPanelStore";
 import {
   PersistentThreadTerminalPanel,
   type PersistentThreadTerminalPanelProps,
@@ -67,7 +71,12 @@ interface RightPanelFileProps {
   readonly workspaceRoot: string | undefined;
   readonly availableEditors: ReadonlyArray<EditorId>;
   readonly pendingSurfaceIds: ReadonlySet<string>;
-  readonly onOpenFile: (relativePath: string, line?: number, workspaceRoot?: string) => void;
+  readonly onOpenFile: (
+    relativePath: string,
+    line?: number,
+    workspaceRoot?: string,
+    tabMode?: FileTabMode,
+  ) => void;
   readonly onPendingChange: (relativePath: string, pending: boolean) => void;
 }
 
@@ -329,11 +338,12 @@ export function RightPanelSurfaceContent(props: {
             {...(attachment ? { attachment } : {})}
             revealLine={surface.kind === "file" ? (surface.revealLine ?? null) : null}
             revealRequestId={surface.kind === "file" ? surface.revealRequestId : 0}
-            onOpenFile={(relativePath: string) =>
+            onOpenFile={(relativePath, tabMode) =>
               files.onOpenFile(
                 relativePath,
                 undefined,
                 surface.kind === "file" ? surface.workspaceRoot : undefined,
+                tabMode,
               )
             }
             onAttachFile={files.onAttachFile}
@@ -343,7 +353,14 @@ export function RightPanelSurfaceContent(props: {
                 .navigateFolder(threadRef, surface.id, relativePath, folderTrail, keepSource)
             }
             folderTrail={surface.folderTrail}
-            onPendingChange={files.onPendingChange}
+            onPendingChange={(relativePath, pending) => {
+              if (pending && surface.kind === "file") {
+                useRightPanelStore
+                  .getState()
+                  .keepFile(threadRef, relativePath, surface.workspaceRoot);
+              }
+              files.onPendingChange(relativePath, pending);
+            }}
             selectedFilePending={surface.kind === "file" && files.pendingSurfaceIds.has(surface.id)}
             workspaceMutationId={props.workspaceMutationId}
           />
