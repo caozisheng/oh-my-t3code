@@ -70,6 +70,9 @@ import * as SecretRequests from "../secrets/SecretRequests.ts";
 import * as FeedbackStore from "../feedback/FeedbackStore.ts";
 import * as WorkspaceFolders from "../workspace/WorkspaceFolders.ts";
 import * as TaskFolderStore from "../workspace/TaskFolderStore.ts";
+import * as SpecSyncService from "../spec/SpecSyncService.ts";
+import * as SpecGraphService from "../spec/SpecGraphService.ts";
+import * as VcsProcess from "../vcs/VcsProcess.ts";
 
 export const layerEventInfrastructure = Layer.mergeAll(
   OrchestrationEventStore.layer,
@@ -238,6 +241,10 @@ const layerCheckpointCaptureServiceProvided = CheckpointCaptureService.layer.pip
       IdAllocator.layer,
       ProjectionStore.layer,
       ThreadCommandExecutor.layer,
+      SpecSyncService.layer.pipe(
+        Layer.provide(SpecGraphService.layer),
+        Layer.provide(VcsProcess.layer),
+      ),
     ),
   ),
 );

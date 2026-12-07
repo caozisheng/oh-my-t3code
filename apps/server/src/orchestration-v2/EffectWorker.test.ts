@@ -89,6 +89,7 @@ function layerExecutorFor(input: {
   readonly events: Ref.Ref<ReadonlyArray<string>>;
   readonly failFirstStart?: Ref.Ref<boolean>;
   readonly threads?: Partial<ThreadManagementService.ThreadManagementService["Service"]>;
+  readonly projections?: Partial<ProjectionStore.ProjectionStoreV2["Service"]>;
   readonly continueAfterRestart?: boolean;
   readonly interrupt?: ProviderTurnControlService.ProviderTurnControlServiceV2Shape["interrupt"];
   readonly rollback?: CheckpointRollbackService.CheckpointRollbackServiceV2Shape["execute"];
@@ -176,7 +177,7 @@ function layerExecutorFor(input: {
       Layer.mergeAll(
         layerDependencies,
         Layer.mock(ThreadManagementService.ThreadManagementService)(input.threads ?? {}),
-        Layer.mock(ProjectionStore.ProjectionStoreV2)({}),
+        Layer.mock(ProjectionStore.ProjectionStoreV2)(input.projections ?? {}),
         Layer.mock(ProjectionMaintenance.ProjectionMaintenanceV2)({}),
         ServerSettings.layerTest(
           input.continueAfterRestart === true ? { continueThreadsAfterServerUpdate: true } : {},
@@ -185,6 +186,69 @@ function layerExecutorFor(input: {
     ),
   );
 }
+
+it.effect.each([
+  "initial",
+  "second",
+  "exhausted",
+  "stopped",
+  "newer",
+  "archived",
+  "plan",
+  "permissions",
+])("bounds spec corrections and respects lifecycle changes: %s", (scenario) =>
+  Effect.gen(function* () {
+    const now = yield* DateTime.now;
+    const events = yield* Ref.make<ReadonlyArray<string>>([]);
+    const attempt = scenario === "exhausted" ? 2 : scenario === "second" ? 1 : 0;
+    const sourceRunId = attempt === 0 ? runId : RunId.make("run:spec-sync-source");
+    const projection = {
+      thread: {
+        archivedAt: scenario === "archived" ? now : null,
+        deletedAt: null,
+        runtimeMode: scenario === "permissions" ? "approval-required" : "full-access",
+        interactionMode: scenario === "plan" ? "plan" : "default",
+      },
+      runs: [
+        {
+          id: scenario === "newer" ? RunId.make("run:newer") : runId,
+          status: scenario === "stopped" ? "interrupted" : "failed",
+          ...(attempt === 0 ? {} : { specSync: { sourceRunId, afterRunId: sourceRunId, attempt } }),
+        },
+      ],
+    } as unknown as OrchestrationV2ThreadProjection;
+    const layer = layerExecutorFor({
+      events,
+      projections: { getThreadRecords: () => Effect.succeed(projection) },
+      threads: {
+        dispatch: (command) =>
+          Effect.gen(function* () {
+            assert.equal(command.type, "message.dispatch");
+            if (command.type !== "message.dispatch") return { sequence: 1, storedEvents: [] };
+            assert.deepEqual(command.specSync, {
+              sourceRunId,
+              afterRunId: runId,
+              attempt: attempt + 1,
+            });
+            assert.equal(command.messageId, `message:spec-sync.correct:${runId}:${attempt + 1}`);
+            yield* Ref.update(events, (current) => [...current, "correction"]);
+            return { sequence: 1, storedEvents: [] };
+          }),
+      },
+    });
+    yield* Effect.gen(function* () {
+      const executor = yield* EffectWorker.OrchestrationEffectExecutorV2;
+      yield* executor.execute({
+        ...restartEffect(now, { type: "detach" }),
+        request: { type: "spec-sync.correct", runId },
+      });
+    }).pipe(Effect.provide(layer));
+    assert.deepEqual(
+      yield* Ref.get(events),
+      scenario === "initial" || scenario === "second" ? ["correction"] : [],
+    );
+  }),
+);
 
 it.effect.each([
   {

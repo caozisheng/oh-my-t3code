@@ -1,3 +1,4 @@
+import * as SpecSyncService from "../spec/SpecSyncService.ts";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
@@ -153,6 +154,10 @@ const layerFor = (state: State, options: Options) => {
     layerCheckpoints,
     IdAllocator.layer,
     CheckpointCaptureService.layer.pipe(
+      Layer.provide(NodeCrypto.layer),
+      Layer.provide(
+        Layer.succeed(SpecSyncService.SpecSyncService, { check: () => Effect.undefined }),
+      ),
       Layer.provide(
         Layer.mergeAll(
           layerCheckpoints,
