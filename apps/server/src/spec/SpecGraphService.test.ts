@@ -1,6 +1,7 @@
 // @effect-diagnostics-next-line nodeBuiltinImport:off -- Count actual filesystem operations in the scan regression tests.
 import * as NodeFSP from "node:fs/promises";
 import * as NodeServices from "@effect/platform-node/NodeServices";
+import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import { it, expect } from "@effect/vitest";
 import { vi } from "vite-plus/test";
 import * as Effect from "effect/Effect";
@@ -8,8 +9,83 @@ import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
 import * as SpecGraphService from "./SpecGraphService.ts";
+import * as SpecSyncService from "./SpecSyncService.ts";
+import * as CheckpointStore from "../checkpointing/CheckpointStore.ts";
+import * as VcsDriverRegistry from "../vcs/VcsDriverRegistry.ts";
+import * as VcsProcess from "../vcs/VcsProcess.ts";
+import { CheckpointRef } from "@t3tools/contracts";
 
 vi.mock("node:fs/promises", { spy: true });
+
+it.layer(
+  SpecSyncService.layer.pipe(
+    Layer.provide(SpecGraphService.layer),
+    Layer.provideMerge(CheckpointStore.layer.pipe(Layer.provide(VcsDriverRegistry.layer))),
+    Layer.provideMerge(VcsProcess.layer),
+    Layer.provideMerge(NodeServices.layer),
+    Layer.provide(NodeCrypto.layer),
+  ),
+)("Spec synchronization checkpoints", (it) => {
+  it.effect(
+    "requires indexed prose changes across correction turns and rejects an invalid graph",
+    () =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const root = yield* fs.makeTempDirectoryScoped();
+        const process = yield* VcsProcess.VcsProcess;
+        const checkpoints = yield* CheckpointStore.CheckpointStore;
+        const sync = yield* SpecSyncService.SpecSyncService;
+        yield* process.run({
+          cwd: root,
+          command: "git",
+          args: ["init", "-q"],
+          operation: "test.init",
+        });
+        const spec = path.join(root, "SPEC.md");
+        const header = "---\nid: retry\ntype: feature\ntitle: Retry policy\n---\n";
+        yield* fs.writeFileString(spec, `${header}# Retry policy\nRetry at most three times.\n`);
+        yield* fs.writeFileString(path.join(root, "retry.ts"), "export const limit = 3;\n");
+        const fromRef = CheckpointRef.make("refs/t3/checkpoints/spec-sync-before");
+        const toRef = CheckpointRef.make("refs/t3/checkpoints/spec-sync-after");
+        yield* checkpoints.captureCheckpoint({ cwd: root, checkpointRef: fromRef });
+
+        const check = Effect.gen(function* () {
+          yield* checkpoints.captureCheckpoint({ cwd: root, checkpointRef: toRef });
+          return yield* sync.check({ cwd: root, fromRef, toRef });
+        });
+        yield* fs.writeFileString(path.join(root, "README.md"), "Documentation only.\n");
+        expect(yield* check).toBeUndefined();
+        yield* fs.writeFileString(path.join(root, "retry.ts"), "export const limit = 4;\n");
+        expect(yield* check).toContain("prose");
+        yield* fs.writeFileString(
+          spec,
+          `${header.replace("Retry policy", "Updated retry policy")}# Retry policy\nRetry at most three times.\n`,
+        );
+        expect(yield* check).toContain("prose");
+        yield* fs.writeFileString(
+          spec,
+          `${header}# Retry policy\n\nRetry at most three times. <!-- synced -->\n`,
+        );
+        expect(yield* check).toContain("prose");
+        yield* fs.writeFileString(
+          spec,
+          `${header}# Updated retry policy\nRetry at most three times.\n\n## Changelog\nThe retry limit changed to four.\n`,
+        );
+        expect(yield* check).toContain("prose");
+        // The correction edits only documentation; it must still compare with the original code baseline.
+        yield* fs.writeFileString(spec, `${header}# Retry policy\nRetry at most four times.\n`);
+        expect(yield* check).toBeUndefined();
+        yield* fs.writeFileString(
+          path.join(root, "duplicate.md"),
+          `${header}Duplicate identity.\n`,
+        );
+        expect(yield* check).toContain("graph");
+        yield* fs.remove(spec);
+        expect(yield* check).toContain("frontmatter");
+      }),
+  );
+});
 
 it.layer(SpecGraphService.layer.pipe(Layer.provideMerge(NodeServices.layer)))(
   "SpecGraphService",

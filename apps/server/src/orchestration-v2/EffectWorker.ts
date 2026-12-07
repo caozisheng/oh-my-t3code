@@ -1,4 +1,4 @@
-import { CommandId, type RunId } from "@t3tools/contracts";
+import { CommandId, MessageId, type RunId } from "@t3tools/contracts";
 import * as Cause from "effect/Cause";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
@@ -180,6 +180,54 @@ export const layerExecutor: Layer.Layer<
                   ? Effect.void
                   : threads.recoverDelegatedTask(effect.threadId, { sourceRunId }),
               ),
+              Effect.mapError(
+                (cause) =>
+                  new OrchestrationEffectExecutionError({
+                    effectId: effect.id,
+                    effectType: effect.request.type,
+                    cause,
+                  }),
+              ),
+            );
+          }
+          case "spec-sync.correct": {
+            const runId = effect.request.runId;
+            return Effect.gen(function* () {
+              const { thread, runs } = yield* projectionStore.getThreadRecords(
+                effect.threadId,
+                ["runs"],
+                { latestRunLimit: 1 },
+              );
+              const run = runs[0];
+              if (
+                run?.id !== runId ||
+                run.status !== "failed" ||
+                run.delegatedTaskId !== undefined ||
+                thread.archivedAt !== null ||
+                thread.deletedAt !== null ||
+                thread.runtimeMode !== "full-access" ||
+                thread.interactionMode !== "default"
+              )
+                return;
+              const attempt = (run.specSync?.attempt ?? 0) + 1;
+              if (attempt > 2) return;
+              yield* threads.dispatch({
+                type: "message.dispatch",
+                commandId: CommandId.make(`command:spec-sync.correct:${runId}:${attempt}`),
+                threadId: effect.threadId,
+                messageId: MessageId.make(`message:spec-sync.correct:${runId}:${attempt}`),
+                text: "The code change failed the mandatory SPEC.md synchronization check. Read the synchronization error in this thread. Update SPEC.md prose to describe the implemented functionality, boundaries and design; preserve existing guidance and update related specs as needed. Ensure SPEC.md has unique id and type frontmatter. Run spec_validate and repair errors. Do not merely touch metadata, add a changelog, or repeat the final answer. Respect the user's scope and current permissions. If blocked, explain the blocker instead of claiming completion.",
+                specSync: {
+                  sourceRunId: run.specSync?.sourceRunId ?? run.id,
+                  afterRunId: run.id,
+                  attempt,
+                },
+                attachments: [],
+                dispatchMode: { type: "queue_after_active" },
+                createdBy: "agent",
+                creationSource: "server",
+              });
+            }).pipe(
               Effect.mapError(
                 (cause) =>
                   new OrchestrationEffectExecutionError({

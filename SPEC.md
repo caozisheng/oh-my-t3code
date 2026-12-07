@@ -1,0 +1,47 @@
+---
+id: t3-code
+type: product
+title: T3 Code
+---
+
+# T3 Code
+
+T3 Code lets users run coding agents with their existing provider subscriptions and
+control their work from web, desktop and mobile clients. Execution and workspace
+files belong to the connected environment. Remote clients, relays and tunnels
+carry authenticated commands and state; they do not substitute their own local
+filesystem or credentials.
+
+## Execution boundaries
+
+The server serializes intent into durable events and runs side effects after the
+transaction commits. Provider adapters own protocol differences. Clients render
+shared contracts and persisted state rather than independently deciding when a
+task has settled. Provider execution ending and workspace finalization are separate
+milestones; finalization must preserve Stop, cancellation and rollback behavior.
+
+## Code and specification synchronization
+
+Code changes require the changed workspace folder's root `SPEC.md` to describe the
+resulting functionality, boundaries and design. Related specifications continue to
+own their detailed decisions. A missing root specification must be created with a
+unique `id` and a `type` in YAML frontmatter so it participates in the spec graph.
+Read-only and documentation-only turns do not require a specification edit.
+
+The environment checks code and specification changes against the turn's captured
+baseline before workspace finalization succeeds. A frontmatter-only edit, comment,
+whitespace change or unchanged body cannot satisfy the prose requirement. The spec
+graph must be complete and free of structural errors. Imported Git changes are
+excluded from the code changes attributed to the agent.
+
+A failed check records a visible error and fails the run. For a main thread in
+Full access and Default mode, the server can request at most two correction turns.
+Corrections retain the original code baseline, so a documentation-only correction
+must still satisfy the original code change. Stop, cancellation, a newer user turn,
+archival or a permission change must prevent an obsolete correction from starting.
+Delegated tasks report the failure to their parent for recovery rather than
+starting an independent correction after their result has been delivered.
+
+The automatic check proves a substantive body change and a valid graph, not the
+semantic correctness of natural-language prose. The agent must inspect the final
+diff, describe the actual behavior, and report any remaining blocker honestly.

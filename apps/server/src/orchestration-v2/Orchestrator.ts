@@ -7880,7 +7880,21 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     effects: Ref.Ref<Array<PendingOrchestrationEffectV2>>,
   ) {
     yield* ensureWithinTurnInputLimit(command, command.text);
+    if (
+      command.specSync !== undefined &&
+      (command.createdBy !== "agent" ||
+        command.creationSource !== "server" ||
+        command.dispatchMode.type !== "queue_after_active")
+    ) {
+      return yield* new OrchestratorDispatchError({
+        commandId: command.commandId,
+        commandType: command.type,
+        cause: "Spec synchronization must be a server-created queued message.",
+      });
+    }
     const keepRunIds = [
+      command.specSync?.sourceRunId,
+      command.specSync?.afterRunId,
       command.manualContinuationOfRunId,
       command.restartContinuationOfRunId,
       command.usageLimitContinuationOfRunId,
@@ -7909,6 +7923,36 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           }
         : undefined,
     );
+    if (command.specSync !== undefined) {
+      const previous = projection.runs.find((run) => run.id === command.specSync?.afterRunId);
+      const latest = projection.runs.reduce<OrchestrationV2Run | undefined>(
+        (current, run) => (current === undefined || run.ordinal > current.ordinal ? run : current),
+        undefined,
+      );
+      if (
+        previous === undefined ||
+        previous.status !== "failed" ||
+        latest?.id !== previous.id ||
+        command.specSync.attempt !== (previous.specSync?.attempt ?? 0) + 1 ||
+        command.specSync.sourceRunId !== (previous.specSync?.sourceRunId ?? previous.id) ||
+        projection.thread.archivedAt !== null ||
+        projection.thread.deletedAt !== null ||
+        projection.thread.runtimeMode !== "full-access" ||
+        projection.thread.interactionMode !== "default" ||
+        (yield* stopReachedRun(command, command.threadId, previous.id))
+      ) {
+        yield* emit(
+          events,
+          command,
+        )({
+          type: "thread.metadata-updated",
+          threadId: command.threadId,
+          occurredAt: yield* DateTime.now,
+          payload: projection.thread,
+        });
+        return;
+      }
+    }
     if (command.steerFollowUpOfRunId !== undefined) {
       const source = projection.runs.find((run) => run.id === command.steerFollowUpOfRunId);
       if (
@@ -8932,6 +8976,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         ...(command.manualContinuationOfRunId === undefined
           ? {}
           : { manualContinuationOfRunId: command.manualContinuationOfRunId }),
+        ...(command.specSync === undefined ? {} : { specSync: command.specSync }),
         ...(command.usageLimitContinuationOfRunId === undefined
           ? {}
           : { usageLimitContinuationOfRunId: command.usageLimitContinuationOfRunId }),
@@ -9359,6 +9404,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         ...(command.manualContinuationOfRunId === undefined
           ? {}
           : { manualContinuationOfRunId: command.manualContinuationOfRunId }),
+        ...(command.specSync === undefined ? {} : { specSync: command.specSync }),
         ...(command.usageLimitContinuationOfRunId === undefined
           ? {}
           : { usageLimitContinuationOfRunId: command.usageLimitContinuationOfRunId }),
@@ -10216,6 +10262,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       ...(command.manualContinuationOfRunId === undefined
         ? {}
         : { manualContinuationOfRunId: command.manualContinuationOfRunId }),
+      ...(command.specSync === undefined ? {} : { specSync: command.specSync }),
       ...(command.usageLimitContinuationOfRunId === undefined
         ? {}
         : { usageLimitContinuationOfRunId: command.usageLimitContinuationOfRunId }),
@@ -14791,6 +14838,19 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       queuedMessages.filter(isBufferedProviderNotification).map((message) => message.id),
     );
     for (const run of runs) {
+      if (run.status === "failed") {
+        const correction = yield* effectOutbox
+          .get(`effect:spec-sync.correct:${run.id}:${(run.specSync?.attempt ?? 0) + 1}`)
+          .pipe(mapDispatchError(input.command));
+        if (
+          Option.exists(
+            correction,
+            (effect) => effect.status === "pending" || effect.status === "running",
+          )
+        ) {
+          yield* markStoppedRun({ ...input, thread, run });
+        }
+      }
       // A resumed queue can have a lower ordinal than a pending continuation source.
       // Stop must reach those sources even when interrupting the resumed run succeeds.
       if (

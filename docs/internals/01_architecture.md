@@ -52,6 +52,11 @@ A provider turn ending and follow-up work settling (checkpoints, diffs, PR sync)
 milestones. Late finalization must not keep the client showing provider work as active or extend
 recorded provider duration.
 
+Workspace finalization also checks code/spec synchronization. A successful provider turn can
+still fail finalization when `SPEC.md` has not changed with the code or the spec graph is invalid.
+Correction turns compare with the original code baseline, not their own documentation-only diff;
+otherwise a correction that does nothing would incorrectly pass. See [the product spec](../../SPEC.md).
+
 A run is `completed` when its provider turn ends; the turn-end checkpoint is captured afterwards as
 an outbox effect on the thread's effect lane. Until that capture commits, readers treat the missing
 checkpoint as pending, and command decisions still see the run as `waiting`, so steers, queued

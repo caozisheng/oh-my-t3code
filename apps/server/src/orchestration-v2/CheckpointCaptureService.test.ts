@@ -1,3 +1,4 @@
+import * as SpecSyncService from "../spec/SpecSyncService.ts";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
@@ -24,6 +25,7 @@ import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
 import * as Ref from "effect/Ref";
 import * as SqlClient from "effect/sql/SqlClient";
+import * as TestClock from "effect/testing/TestClock";
 
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import * as CheckpointDiffQuery from "../checkpointing/CheckpointDiffQuery.ts";
@@ -82,11 +84,12 @@ const modelSelection = {
 
 it.layer(layerProjectionStoreTest)("CheckpointCaptureServiceV2", (it) => {
   it.effect.each([
-    { ordinal: 1, refLookupFails: false },
-    { ordinal: 128, refLookupFails: false },
+    { ordinal: 1, refLookupFails: false, syncFails: false },
+    { ordinal: 128, refLookupFails: false, syncFails: false },
+    { ordinal: 1, refLookupFails: false, syncFails: true },
   ])(
-    "captures without decoding history or losing newer delegated completion, ordinal=$ordinal, ref lookup fails=$refLookupFails",
-    ({ ordinal, refLookupFails }) =>
+    "captures without decoding history or losing newer delegated completion, ordinal=$ordinal, ref lookup fails=$refLookupFails, spec sync fails=$syncFails",
+    ({ ordinal, refLookupFails, syncFails }) =>
       Effect.gen(function* () {
         const projectionStore = yield* ProjectionStore.ProjectionStoreV2;
         const now = yield* DateTime.now;
@@ -196,7 +199,9 @@ it.layer(layerProjectionStoreTest)("CheckpointCaptureServiceV2", (it) => {
           appRunOrdinal: ordinal,
           ref: CheckpointRef.make("checkpoint-ref:captured-1"),
           status: "ready" as const,
-          files: [],
+          files: syncFails
+            ? [{ path: "retry.ts", kind: "modified", additions: 1, deletions: 1 }]
+            : [],
           capturedAt: now,
         };
 
@@ -316,7 +321,14 @@ it.layer(layerProjectionStoreTest)("CheckpointCaptureServiceV2", (it) => {
         );
 
         const committed = yield* Ref.make<ReadonlyArray<OrchestrationV2DomainEvent>>([]);
+        const scheduled = yield* Ref.make<ReadonlyArray<string>>([]);
         const layerCapture = CheckpointCaptureService.layer.pipe(
+          Layer.provide(NodeCrypto.layer),
+          Layer.provide(
+            Layer.succeed(SpecSyncService.SpecSyncService, {
+              check: () => (syncFails ? Effect.succeed("Update SPEC.md prose.") : Effect.undefined),
+            }),
+          ),
           Layer.provide(
             Layer.mergeAll(
               IdAllocator.layer,
@@ -356,6 +368,12 @@ it.layer(layerProjectionStoreTest)("CheckpointCaptureServiceV2", (it) => {
               Layer.mock(EventSink.EventSinkV2)({
                 commitCommand: (input) =>
                   Ref.set(committed, input.events).pipe(
+                    Effect.andThen(
+                      Ref.set(
+                        scheduled,
+                        input.effects.map((effect) => effect.request.type),
+                      ),
+                    ),
                     Effect.as({
                       commandId: input.commandId,
                       committed: true,
@@ -375,6 +393,7 @@ it.layer(layerProjectionStoreTest)("CheckpointCaptureServiceV2", (it) => {
             .execute({ threadId, runId, scopeId: CheckpointScopeId.make("missing-scope") })
             .pipe(Effect.flip);
           assert.instanceOf(incomplete, CheckpointCaptureService.CheckpointCaptureExecutionError);
+          if (syncFails) yield* TestClock.adjust("1 second");
           yield* service.execute({ threadId, runId, scopeId });
 
           const events = yield* Ref.get(committed);
@@ -383,10 +402,14 @@ it.layer(layerProjectionStoreTest)("CheckpointCaptureServiceV2", (it) => {
           if (runUpdated?.type !== "run.updated") {
             return;
           }
-          // The run completed when its provider turn ended; capture only attaches the checkpoint.
-          assert.equal(runUpdated.payload.status, "completed");
+          // A failed spec check overrides provider success during checkpoint finalization.
+          assert.equal(runUpdated.payload.status, syncFails ? "failed" : "completed");
+          assert.deepEqual(yield* Ref.get(scheduled), syncFails ? ["spec-sync.correct"] : []);
           assert.deepEqual(runUpdated.payload.completedAt, now);
-          assert.isFalse(events.some((event) => event.type === "node.updated"));
+          assert.equal(
+            events.some((event) => event.type === "node.updated"),
+            syncFails,
+          );
           const capturedEvent = events.find((event) => event.type === "checkpoint.captured");
           assert.equal(
             runUpdated.payload.checkpointId,
@@ -422,7 +445,7 @@ it.layer(layerProjectionStoreTest)("CheckpointCaptureServiceV2", (it) => {
             scopeId,
           })).run;
           assert.isDefined(projectedRun);
-          assert.equal(projectedRun?.status, "completed");
+          assert.equal(projectedRun?.status, syncFails ? "failed" : "completed");
           assert.equal(projectedRun?.checkpointId, runUpdated.payload.checkpointId);
           assert.deepEqual(projectedRun?.delegatedCompletion, newerCohort);
           assert.equal(projectedRun?.delegatedCompletion?.delivery?.messageId, deliveryMessageId);
@@ -630,6 +653,10 @@ it.layer(layerProjectionStoreTest)("CheckpointCaptureServiceV2", (it) => {
 
       const committed = yield* Ref.make<ReadonlyArray<OrchestrationV2DomainEvent>>([]);
       const layerCapture = CheckpointCaptureService.layer.pipe(
+        Layer.provide(NodeCrypto.layer),
+        Layer.provide(
+          Layer.succeed(SpecSyncService.SpecSyncService, { check: () => Effect.undefined }),
+        ),
         Layer.provide(
           Layer.mergeAll(
             IdAllocator.layer,
@@ -833,6 +860,10 @@ it.layer(layerProjectionStoreTest)("CheckpointCaptureServiceV2", (it) => {
 
         const committed = yield* Ref.make<ReadonlyArray<OrchestrationV2DomainEvent>>([]);
         const layerCapture = CheckpointCaptureService.layer.pipe(
+          Layer.provide(NodeCrypto.layer),
+          Layer.provide(
+            Layer.succeed(SpecSyncService.SpecSyncService, { check: () => Effect.undefined }),
+          ),
           Layer.provide(
             Layer.mergeAll(
               IdAllocator.layer,
@@ -1073,6 +1104,10 @@ it.layer(layerProjectionStoreTest)("CheckpointCaptureServiceV2", (it) => {
         };
         const commits = yield* Ref.make(0);
         const layerCapture = CheckpointCaptureService.layer.pipe(
+          Layer.provide(NodeCrypto.layer),
+          Layer.provide(
+            Layer.succeed(SpecSyncService.SpecSyncService, { check: () => Effect.undefined }),
+          ),
           Layer.provide(
             Layer.mergeAll(
               IdAllocator.layer,
@@ -1305,6 +1340,10 @@ it.layer(layerProjectionStoreTest)("CheckpointCaptureServiceV2", (it) => {
       yield* Effect.forEach(events, (candidate) => projectionStore.apply(candidate));
       const gitUnavailable = () => Effect.die("side chats must not snapshot the shared worktree");
       const layerCapture = CheckpointCaptureService.layer.pipe(
+        Layer.provide(NodeCrypto.layer),
+        Layer.provide(
+          Layer.succeed(SpecSyncService.SpecSyncService, { check: () => Effect.undefined }),
+        ),
         Layer.provide(
           Layer.mergeAll(
             IdAllocator.layer,
@@ -1433,6 +1472,10 @@ it.layer(layerProjectionStoreTest)("CheckpointCaptureServiceV2", (it) => {
         layerVcsProcess,
         layerCheckpointService,
         CheckpointCaptureService.layer.pipe(
+          Layer.provide(NodeCrypto.layer),
+          Layer.provide(
+            Layer.succeed(SpecSyncService.SpecSyncService, { check: () => Effect.undefined }),
+          ),
           Layer.provide(
             Layer.mergeAll(
               IdAllocator.layer,
