@@ -13589,5 +13589,10 @@
   "15cf1e5f6faf65ee": "Ingen röst matchar.",
   "2a2fa55f8a6965af": "Målbeskrivning",
   "a49ef781dc54ea85": "Kopiera mål",
-  "8a4854e7c82b6069": "Visar målbeskrivning och användning"
+  "8a4854e7c82b6069": "Visar målbeskrivning och användning",
+  "86fb10c3c29624a0": "Översikt",
+  "233e7dc856bfbcb0": "Inga sessioner ännu",
+  "ed1006f043c734e1": "Dina oarkiverade sessioner visas här.",
+  "9133aab202ae40be": ["Modell: ", ["model"]],
+  "5d91deb6e6c5cb88": "Klar"
 }

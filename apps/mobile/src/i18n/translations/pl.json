@@ -14786,5 +14786,10 @@
   "15cf1e5f6faf65ee": "Żaden głos nie pasuje.",
   "2a2fa55f8a6965af": "Cel",
   "a49ef781dc54ea85": "Kopiuj cel",
-  "8a4854e7c82b6069": "Pokazuje cel i zużycie"
+  "8a4854e7c82b6069": "Pokazuje cel i zużycie",
+  "86fb10c3c29624a0": "Panel",
+  "233e7dc856bfbcb0": "Nie ma jeszcze sesji",
+  "ed1006f043c734e1": "Tutaj pojawią się Twoje niezarchiwizowane sesje.",
+  "9133aab202ae40be": ["Model: ", ["model"]],
+  "5d91deb6e6c5cb88": "Gotowe"
 }

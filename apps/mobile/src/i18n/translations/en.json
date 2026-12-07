@@ -13516,5 +13516,10 @@
   "15cf1e5f6faf65ee": "No voice matches.",
   "2a2fa55f8a6965af": "Goal objective",
   "a49ef781dc54ea85": "Copy goal",
-  "8a4854e7c82b6069": "Shows the goal objective and usage"
+  "8a4854e7c82b6069": "Shows the goal objective and usage",
+  "86fb10c3c29624a0": "Dashboard",
+  "233e7dc856bfbcb0": "No sessions yet",
+  "ed1006f043c734e1": "Your unarchived sessions will appear here.",
+  "9133aab202ae40be": ["Model: ", ["model"]],
+  "5d91deb6e6c5cb88": "Ready"
 }

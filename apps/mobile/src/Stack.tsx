@@ -146,6 +146,7 @@ import { SettingsProjectGroupingRouteScreen } from "./features/settings/Settings
 import { SettingsProjectOverviewRouteScreen } from "./features/settings/SettingsProjectOverviewRouteScreen";
 import { UsageLimitAccountScreen } from "./features/usage/UsageLimitsPooled";
 import { UsageRouteScreen } from "./features/usage/UsageRouteScreen";
+import { DashboardScreen } from "./features/dashboard/DashboardScreen";
 import { WorkflowRunRouteScreen } from "./features/workflows/WorkflowRunRouteScreen";
 import { WorkflowStepSheet } from "./features/workflows/WorkflowStepSheet";
 import { SettingsAboutRouteScreen } from "./features/settings/SettingsAboutRouteScreen";
@@ -213,6 +214,8 @@ const ROUTE_TITLES: Readonly<Record<string, string | Msg>> = {
   SettingsOpenSourceLicenses: msg("Open source licenses"),
   SettingsOpenSourceLicense: msg("License notice"),
   SettingsUsage: msg("Usage"),
+  Dashboard: msg("Dashboard"),
+  SettingsDashboard: msg("Dashboard"),
   ComponentCatalog: msg("UI components"),
   NewTaskProject: msg("Choose project"),
   NewTaskEnvironment: msg("Environment"),
@@ -241,6 +244,11 @@ const THREAD_SETTINGS_ROUTE = sheetRoute({
 const SEARCH_SHEET_ROUTE = sheetRoute({ detent: 0.75, android: "card", itemStyle: "editor" });
 
 const SETTINGS_SCREENS = {
+  SettingsDashboard: createNativeStackScreen({
+    screen: DashboardScreen,
+    linking: "settings/dashboard",
+    options: settingsPage(),
+  }),
   Settings: createNativeStackScreen({
     screen: SettingsRouteScreen,
     linking: "settings",
@@ -597,6 +605,11 @@ const RootStackConfig = createWorkspaceStackNavigator({
         contentStyle: { backgroundColor: "transparent" },
         ...compactBrandHeaderOptions,
       },
+    }),
+    Dashboard: createNativeStackScreen({
+      screen: DashboardScreen,
+      linking: "dashboard",
+      options: pageRoute({ itemStyle: "standard" }),
     }),
     PullRequest: createNativeStackScreen({
       screen: PullRequestRouteScreen,

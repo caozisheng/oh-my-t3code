@@ -4,6 +4,7 @@ import { createStackNavigator } from "nitro-ui-navigation";
 import { BrowserPreviewScreen } from "../features/browser/BrowserPreviewScreen.tsx";
 import { LocalPreviewScreen } from "../features/browser/LocalPreviewScreen.tsx";
 import { DevicePreviewScreen } from "../features/devices/DevicePreviewScreen.tsx";
+import { DashboardScreen } from "../features/dashboard/DashboardScreen.tsx";
 import { ThreadArrangementSheet } from "../features/home/ThreadArrangementSheet.tsx";
 import { ThreadAttachmentScreen } from "../features/files/AttachmentScreen.tsx";
 import { ImagePreviewScreen } from "../features/files/FilePreviews.tsx";
@@ -68,6 +69,12 @@ const DetailStack = createStackNavigator<DetailRoutes>();
 export function detailScreens(m: MessageResolver) {
   return (
     <>
+      <DetailStack.Screen
+        name="Dashboard"
+        component={DashboardScreen}
+        getId={() => "Dashboard"}
+        options={{ title: m(msg("Dashboard")) }}
+      />
       <DetailStack.Screen
         name="NewChat"
         component={NewChatScreen}

@@ -1,6 +1,6 @@
 import { useGT } from "gt-react-native";
 import { useEffect, useRef, useState } from "react";
-import { useNavigation, useNavigationState } from "@react-navigation/native";
+import { StackActions, useNavigation, useNavigationState } from "@react-navigation/native";
 import { BackHandler, Keyboard, type TextInputInstance } from "react-native";
 
 import { AppBar } from "../../../components/ui/AppBar";
@@ -89,28 +89,30 @@ export function WorkspaceListHeader(props: WorkspaceListHeaderProps) {
         onSubmit: () => searchHistory.remember(search.value),
         onClear: () => searchHistory.remember(search.value),
       }}
-      menus={
-        connectionState.hasConnections
-          ? [
-              {
-                title: gt`Filter threads`,
-                icon: workspaceListFilterIcon(props.filter.customized),
-                items: [
-                  ...props.filter.items,
-                  ...(searchHistory.menu
-                    ? [
-                        {
-                          id: "search-history",
-                          title: searchHistory.menu.title,
-                          items: searchHistory.menu.items,
-                        },
-                      ]
-                    : []),
-                ],
-              },
-            ]
-          : undefined
-      }
+      menus={[
+        {
+          title: gt`Thread list options`,
+          icon: workspaceListFilterIcon(props.filter.customized),
+          items: [
+            {
+              id: "dashboard",
+              title: gt`Dashboard`,
+              icon: "square.grid.2x2",
+              onPress: () => navigation.dispatch(StackActions.push("Dashboard")),
+            },
+            ...(connectionState.hasConnections ? props.filter.items : []),
+            ...(searchHistory.menu
+              ? [
+                  {
+                    id: "search-history",
+                    title: searchHistory.menu.title,
+                    items: searchHistory.menu.items,
+                  },
+                ]
+              : []),
+          ],
+        },
+      ]}
     />
   );
 }

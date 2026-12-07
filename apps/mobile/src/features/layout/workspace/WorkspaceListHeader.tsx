@@ -1,4 +1,5 @@
 import { useGT, useMessages } from "gt-react-native";
+import { StackActions, useNavigation } from "@react-navigation/native";
 import { useRef } from "react";
 import type { SearchBarCommands } from "react-native-screens";
 
@@ -22,6 +23,7 @@ function SidebarColumnHeader(
   },
 ) {
   const gt = useGT();
+  const navigation = useNavigation();
   const m = useMessages();
   const { search, sidebar } = props;
   const searchBarRef = useRef<SearchBarCommands>(null);
@@ -53,6 +55,12 @@ function SidebarColumnHeader(
       icon: workspaceListFilterIcon(props.filter.customized),
       title: gt`Thread list options`,
       items: [
+        {
+          id: "dashboard",
+          title: gt`Dashboard`,
+          icon: "square.grid.2x2",
+          onPress: () => navigation.dispatch(StackActions.push("Dashboard")),
+        },
         ...props.filter.items,
         ...(searchHistory.menu
           ? [
