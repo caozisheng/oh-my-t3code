@@ -256,7 +256,7 @@ it.layer(layerTest, { excludeTestServices: true })("WorkspaceEntries", (it) => {
   });
 
   describe("specGraph", () => {
-    it.effect("returns no specs when the agent workspace has not been created", () =>
+    it.effect("reports a missing workspace instead of a complete empty spec graph", () =>
       Effect.gen(function* () {
         const fileSystem = yield* FileSystem.FileSystem;
         const path = yield* Path.Path;
@@ -264,10 +264,9 @@ it.layer(layerTest, { excludeTestServices: true })("WorkspaceEntries", (it) => {
         const missingRoot = path.join(cwd, "agent-not-started");
         const workspaceEntries = yield* WorkspaceEntries.WorkspaceEntries;
 
-        expect(yield* workspaceEntries.specGraph({ cwd: missingRoot })).toEqual({
-          nodes: [],
-          truncated: false,
-        });
+        expect(
+          yield* workspaceEntries.specGraph({ cwd: missingRoot }).pipe(Effect.flip),
+        ).toMatchObject({ reason: "io_error" });
         expect(yield* fileSystem.exists(missingRoot)).toBe(false);
       }),
     );

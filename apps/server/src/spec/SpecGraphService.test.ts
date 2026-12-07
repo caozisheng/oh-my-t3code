@@ -54,7 +54,7 @@ it.layer(
           yield* checkpoints.captureCheckpoint({ cwd: root, checkpointRef: toRef });
           return yield* sync.check({ cwd: root, fromRef, toRef });
         });
-        yield* fs.writeFileString(path.join(root, "README.md"), "Documentation only.\n");
+        yield* fs.writeFileString(path.join(root, "README.md"), "x".repeat(512 * 1024 + 1));
         expect(yield* check).toBeUndefined();
         yield* fs.writeFileString(path.join(root, "retry.ts"), "export const limit = 4;\n");
         expect(yield* check).toContain("prose");
@@ -127,6 +127,9 @@ it.layer(SpecGraphService.layer.pipe(Layer.provideMerge(NodeServices.layer)))(
         expect((yield* service.snapshot({ cwd: root })).nodes[0]?.path).toBe("renamed.md");
         yield* fs.remove(path.join(root, "renamed.md"));
         expect(yield* service.snapshot({ cwd: root })).toEqual({ nodes: [], truncated: false });
+        expect(
+          (yield* service.validate({ cwd: path.join(root, "missing") }).pipe(Effect.flip)).reason,
+        ).toBe("io_error");
       }),
     );
     it.effect("skips generated and reference trees without probing every directory for .git", () =>
@@ -183,6 +186,108 @@ it.layer(SpecGraphService.layer.pipe(Layer.provideMerge(NodeServices.layer)))(
         yield* service.invalidate(root);
         expect(yield* service.validate({ cwd: root })).toEqual(first);
         expect(open).toHaveBeenCalledTimes(1);
+      }),
+    );
+    it.effect("ignores large plain Markdown but keeps oversized spec candidates incomplete", () =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const root = yield* fs.makeTempDirectoryScoped();
+        const specs = yield* SpecGraphService.SpecGraphService;
+        const header = "---\nid: root\ntype: module-design\ntitle: Root\n---\n";
+        yield* fs.writeFileString(path.join(root, "SPEC.md"), header + "Body\n");
+        yield* fs.writeFileString(path.join(root, "README.md"), "x".repeat(512 * 1024 + 1));
+        expect((yield* specs.validate({ cwd: root })).complete).toBe(true);
+        expect((yield* specs.validate({ cwd: root })).complete).toBe(true);
+        yield* specs.assertNewId(root, "new");
+        yield* fs.writeFileString(
+          path.join(root, "README.md"),
+          "\uFEFF  ---  \r\n" + "x".repeat(512 * 1024),
+        );
+        expect((yield* specs.validate({ cwd: root })).complete).toBe(false);
+        yield* fs.remove(path.join(root, "README.md"));
+        yield* fs.writeFileString(path.join(root, "candidate.md"), header + "x".repeat(512 * 1024));
+        expect((yield* specs.validate({ cwd: root })).complete).toBe(false);
+        expect((yield* specs.get({ cwd: root, id: "root" })).truncated).toBe(true);
+        expect((yield* specs.assertNewId(root, "new").pipe(Effect.flip)).reason).toBe(
+          "scan_incomplete",
+        );
+      }),
+    );
+    it.effect(
+      "reports clipped grep snippets and unresolved identities without stalling pages",
+      () =>
+        Effect.gen(function* () {
+          const fs = yield* FileSystem.FileSystem;
+          const path = yield* Path.Path;
+          const root = yield* fs.makeTempDirectoryScoped();
+          const specs = yield* SpecGraphService.SpecGraphService;
+          const references = Array.from({ length: 40 }, (_, index) => `missing-${index}`);
+          yield* fs.writeFileString(
+            path.join(root, "SPEC.md"),
+            `---\nid: root\ntype: module-design\ntitle: Root\nreferences: [${references.join(", ")}]\n---\n${"x".repeat(700)} needle\nneedle again\n`,
+          );
+          const first = yield* specs.grep({ cwd: root, pattern: "needle", limit: 1 });
+          expect(first.matches[0]?.snippet).toContain("needle");
+          expect(first.truncated).toBe(true);
+          expect(first.nextCursor).not.toBeNull();
+          const all = yield* specs.grep({ cwd: root, pattern: "needle" });
+          expect(all.truncated).toBe(true);
+          expect(all.nextCursor).toBeNull();
+          const next = yield* specs.grep({
+            cwd: root,
+            pattern: "needle",
+            limit: 1,
+            cursor: first.nextCursor!,
+          });
+          expect(next.matches[0]?.snippet).toBe("needle again");
+          expect(next.nextCursor).toBeNull();
+          const slice = yield* specs.slice({
+            cwd: root,
+            root: "root",
+            direction: "neighbors",
+            edge: "references",
+          });
+          expect(slice.unresolved).toHaveLength(32);
+          expect(slice.truncated).toBe(true);
+          const longId = "missing-" + "x".repeat(600);
+          yield* fs.writeFileString(
+            path.join(root, "SPEC.md"),
+            `---\nid: root\ntype: module-design\ntitle: Root\nreferences: [${longId}]\n---\n`,
+          );
+          expect(
+            (yield* specs.slice({
+              cwd: root,
+              root: "root",
+              direction: "neighbors",
+              edge: "references",
+            })).unresolved,
+          ).toEqual([longId]);
+        }),
+    );
+    it.effect("finds completed tasks through explicit lifecycle filters", () =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const root = yield* fs.makeTempDirectoryScoped();
+        const specs = yield* SpecGraphService.SpecGraphService;
+        yield* fs.writeFileString(
+          path.join(root, "done.md"),
+          "---\nid: done\ntype: task-spec\nstatus: done\ntitle: Retry\n---\nRetry failures.\n",
+        );
+        expect((yield* specs.search({ cwd: root, queries: ["retry"] })).hits).toEqual([]);
+        for (const filter of [
+          { type: "task-spec" },
+          { status: "done" },
+          { includeCompleted: true },
+        ]) {
+          expect(
+            (yield* specs.search({ cwd: root, queries: ["retry"], ...filter })).hits,
+          ).toHaveLength(1);
+          expect(
+            (yield* specs.grep({ cwd: root, pattern: "Retry", ...filter })).matches.length,
+          ).toBeGreaterThan(0);
+        }
       }),
     );
     it.effect(

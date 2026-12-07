@@ -24,6 +24,13 @@ The chat's right panel keeps project issue browsing and workspace specifications
 alongside pull requests. Pull request lists and details and issue details load on
 demand, so opening a thread does not load those panels before they are needed.
 
+Specification reads are bounded. Ordinary Markdown without opening frontmatter is
+identified from a bounded prefix; oversized or unreadable spec candidates keep the
+scan incomplete and block structural writes. Missing workspace roots fail rather
+than appearing as valid empty graphs. Reads report incomplete scans and clipped
+results, preserve relationship identities, and include completed tasks when callers
+explicitly select task specs, completed status, or completed-task visibility.
+
 ## Code and specification synchronization
 
 Code changes require the changed workspace folder's root `SPEC.md` to describe the

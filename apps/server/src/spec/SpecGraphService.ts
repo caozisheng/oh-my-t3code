@@ -25,7 +25,7 @@ import * as Layer from "effect/Layer";
 import * as KeyedLock from "@t3tools/shared/KeyedLock";
 import { buildGraph, type SpecNode } from "./model/graph.ts";
 import { parseFile, isSpec, list, scalar } from "./model/parse.ts";
-import { graphSlice, grepSpecs, isRetiredTaskSpec, type SpecContentEntry } from "./model/query.ts";
+import { graphSlice, grepSpecs, type SpecContentEntry } from "./model/query.ts";
 import { indexSections, searchSpecs, type SectionIndex } from "./model/search.ts";
 import { validateGraph } from "./model/validate.ts";
 const isSpecGraphError = Schema.is(SpecGraphError);
@@ -52,7 +52,6 @@ const MAX_FILE_BYTES = 512 * 1024;
 const MAX_ROOT_BYTES = 16 * 1024 * 1024;
 const MAX_RESULT_BYTES = 24 * 1024;
 const text = (value: string) => value.slice(0, 512);
-const strings = (values: string[]) => values.slice(0, 32).map(text);
 
 function wireNode(node: SpecNode): ProjectSpecGraphNode {
   const fm = node.frontmatter;
@@ -86,6 +85,7 @@ function wireNodes(nodes: readonly SpecNode[]) {
 
 interface FileRecord {
   signature: string;
+  bytes: number;
   content: string;
   entry: SpecContentEntry | null;
 }
@@ -162,7 +162,7 @@ async function scan(
     const absolute = NodePath.join(root, directory);
     const children = await NodeFSP.readdir(absolute, { withFileTypes: true }).catch(
       (cause: unknown) => {
-        if (index === 0 && (cause as NodeJS.ErrnoException).code === "ENOENT") return [];
+        if (index === 0) throw cause;
         complete = false;
         diagnostics.push(
           diagnostic(
@@ -202,9 +202,9 @@ async function scan(
         if (
           stat?.isFile() &&
           cached.signature === `${stat.mtimeMs}:${stat.ctimeMs}:${stat.size}` &&
-          bytes + stat.size <= MAX_ROOT_BYTES
+          bytes + cached.bytes <= MAX_ROOT_BYTES
         ) {
-          bytes += stat.size;
+          bytes += cached.bytes;
           addRecord(relative, cached);
           continue;
         }
@@ -226,7 +226,34 @@ async function scan(
       try {
         const stat = await handle.stat();
         if (!stat.isFile()) continue;
-        if (stat.size > MAX_FILE_BYTES || bytes + stat.size > MAX_ROOT_BYTES) {
+        const signature = `${stat.mtimeMs}:${stat.ctimeMs}:${stat.size}`;
+        const prefix = Buffer.alloc(Math.min(stat.size + 1, 4096, MAX_ROOT_BYTES - bytes));
+        let prefixBytes = 0;
+        while (prefixBytes < prefix.length) {
+          const part = await handle.read(
+            prefix,
+            prefixBytes,
+            prefix.length - prefixBytes,
+            prefixBytes,
+          );
+          if (part.bytesRead === 0) break;
+          prefixBytes += part.bytesRead;
+        }
+        bytes += prefixBytes;
+        const start = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(
+          prefix.subarray(0, prefixBytes),
+          { stream: true },
+        );
+        const firstLine = start
+          .replace(/^\uFEFF/u, "")
+          .split("\n", 1)[0]!
+          .trim();
+        // A partial line of whitespace or dashes may still become an opening fence.
+        if (firstLine !== "---" && (start.includes("\n") || !/^-{0,3}$/u.test(firstLine))) {
+          addRecord(relative, { signature, bytes: prefixBytes, content: start, entry: null });
+          continue;
+        }
+        if (stat.size > MAX_FILE_BYTES || bytes + stat.size - prefixBytes > MAX_ROOT_BYTES) {
           complete = false;
           diagnostics.push(
             diagnostic(
@@ -239,15 +266,15 @@ async function scan(
           );
           continue;
         }
-        bytes += stat.size;
-        const signature = `${stat.mtimeMs}:${stat.ctimeMs}:${stat.size}`;
         const buffer = Buffer.alloc(Math.min(stat.size + 1, MAX_FILE_BYTES + 1));
-        let bytesRead = 0;
+        prefix.copy(buffer, 0, 0, prefixBytes);
+        let bytesRead = prefixBytes;
         while (bytesRead < buffer.length) {
           const part = await handle.read(buffer, bytesRead, buffer.length - bytesRead, bytesRead);
           if (part.bytesRead === 0) break;
           bytesRead += part.bytesRead;
         }
+        bytes += bytesRead - prefixBytes;
         if (bytesRead > MAX_FILE_BYTES) {
           complete = false;
           continue;
@@ -257,7 +284,7 @@ async function scan(
         );
         const { frontmatter } = parseFile(content);
         const entry = isSpec(frontmatter) ? { path: relative, content, frontmatter } : null;
-        addRecord(relative, { signature, content, entry });
+        addRecord(relative, { signature, bytes: bytesRead, content, entry });
       } catch {
         complete = false;
         diagnostics.push(
@@ -425,11 +452,7 @@ const make = Effect.gen(function* () {
   const cache = new Map<string, Snapshot>();
   const load = Effect.fn("SpecGraphService.load")(function* (cwd: string, refresh = false) {
     const root = yield* Effect.tryPromise({
-      try: () =>
-        NodeFSP.realpath(NodePath.resolve(cwd)).catch((cause) => {
-          if ((cause as NodeJS.ErrnoException).code === "ENOENT") return NodePath.resolve(cwd);
-          throw cause;
-        }),
+      try: () => NodeFSP.realpath(NodePath.resolve(cwd)),
       catch: (cause) => new SpecGraphError({ reason: "io_error", paths: [], cause }),
     });
     return yield* lock.withLock(
@@ -470,16 +493,6 @@ const make = Effect.gen(function* () {
           ? cause
           : new SpecGraphError({ reason: "invalid_request", paths: [], cause }),
     }).pipe(Effect.withSpan(operation));
-  const filtered = (
-    snapshot: Snapshot,
-    filters: { includeCompleted?: boolean | undefined; status?: string | undefined },
-  ) =>
-    snapshot.entries.filter(
-      (entry) =>
-        (filters.includeCompleted || !isRetiredTaskSpec(entry.frontmatter)) &&
-        (!filters.status || scalar(entry.frontmatter, "status") === filters.status),
-    );
-
   return SpecGraphService.of({
     snapshot: Effect.fn("SpecGraphService.snapshot")(function* (input) {
       const snapshot = yield* load(input.cwd, input.refresh);
@@ -505,9 +518,10 @@ const make = Effect.gen(function* () {
           incoming,
           contentVersion: specContentVersion(snapshot.records.get(node.path)!.content),
           truncated:
+            !snapshot.complete ||
             outgoing.length + incoming.length <
-            snapshot.graph.edges.filter((edge) => edge.from === input.id || edge.to === input.id)
-              .length,
+              snapshot.graph.edges.filter((edge) => edge.from === input.id || edge.to === input.id)
+                .length,
         };
       });
     }),
@@ -535,8 +549,7 @@ const make = Effect.gen(function* () {
       const offset = yield* query("SpecGraphService.searchCursor", () =>
         pageOffset(cursor, snapshot.revision, request),
       );
-      const entries = filtered(snapshot, input);
-      const index = indexSections(entries, snapshot.sections);
+      const index = indexSections(snapshot.entries, snapshot.sections);
       if (!input.status && !input.includeCompleted) {
         for (const value of cache.values()) if (value !== snapshot) delete value.sections;
         snapshot.sections = index;
@@ -577,22 +590,33 @@ const make = Effect.gen(function* () {
       const offset = yield* query("SpecGraphService.grepCursor", () =>
         pageOffset(cursor, snapshot.revision, request),
       );
-      const result = grepSpecs(filtered(snapshot, input), {
+      const result = grepSpecs(snapshot.entries, {
         ...input,
         ignoreCase: input.caseSensitive !== true,
         limit: Math.min(input.limit ?? 50, 200),
         offset,
         maxBytes: MAX_RESULT_BYTES - 4096,
       });
-      const matches = bounded(
-        result.matches.map((match) => ({ ...match, snippet: text(match.snippet) })),
-      );
+      const clipped = result.matches.map((match) => {
+        if (match.snippet.length <= 512) return match;
+        const haystack = input.caseSensitive ? match.snippet : match.snippet.toLowerCase();
+        const needle = input.caseSensitive ? input.pattern : input.pattern.toLowerCase();
+        const start = Math.max(0, haystack.indexOf(needle) - 48);
+        return {
+          ...match,
+          snippet: match.snippet.slice(start, start + Math.max(512, needle.length + 48)),
+        };
+      });
+      const matches = bounded(clipped);
       const more = result.truncated || matches.length < result.matches.length;
       return {
         matches,
         nextCursor: more ? cursorFor(snapshot.revision, request, offset + matches.length) : null,
         revision: snapshot.revision,
-        truncated: !snapshot.complete || more,
+        truncated:
+          !snapshot.complete ||
+          more ||
+          matches.some((match, index) => match.snippet !== result.matches[index]!.snippet),
       };
     }),
     slice: Effect.fn("SpecGraphService.slice")(function* (input) {
@@ -605,13 +629,15 @@ const make = Effect.gen(function* () {
         result.edges.filter((edge) => visible.has(edge.from) || visible.has(edge.to)).slice(0, 400),
         6 * 1024,
       );
+      const unresolved = bounded(result.missing.slice(0, 32), 2 * 1024);
       return {
         nodes,
         edges,
-        unresolved: strings(result.missing),
+        unresolved,
         revision: snapshot.revision,
         truncated:
           !snapshot.complete ||
+          unresolved.length < result.missing.length ||
           nodes.length < result.nodes.length ||
           edges.length < result.edges.length,
       };
