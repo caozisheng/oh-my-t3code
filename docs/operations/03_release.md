@@ -41,6 +41,8 @@ Labeling a same-repo PR `relay:preview` deploys stage `pr-<number>` (cleaned up 
 
 This fork's **Android release** workflow (`.github/workflows/release-android.yml`) builds an APK from `main` and publishes it to GitHub Releases. It uses `EXPO_TOKEN` to read the fork's Expo production environment. `T3CODE_ANDROID_GOOGLE_SERVICES_FILE` is optional for this APK; without it, Android remote push notifications are unavailable. Other callers of the shared EAS local build action still require that file by default.
 
+Android release tags include the app version and full source commit (`android-v<version>-<commit>`); APK filenames include the version and the first 12 commit characters. Different commits can ship without changing the app version. Rebuilding the same commit reuses its release and replaces the APK asset, so a failed upload or publish can be retried without creating another draft. A new release stays a draft until its APK upload succeeds. Existing version-only releases are preserved.
+
 ## Windows payload topology and update validation
 
 This fork's `.github/workflows/release-windows.yml` publishes stable releases to `caozisheng/oh-my-t3code`; nightly updates and the update-channel selector are disabled. Dispatch it on `main` with an optional stable version. Leaving the version blank advances past the latest published version so an installer built from newer code can actually be offered as an update.

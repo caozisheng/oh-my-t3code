@@ -36,11 +36,11 @@ jobs:
           process.stdout.write(version);
           NODE
           )
-          name="t3-code-android-$version"
+          name="t3-code-android-$version-${commit:0:12}"
           {
             echo "commit=$commit"
             echo "version=$version"
-            echo "tag=android-v$version"
+            echo "tag=android-v$version-$commit"
             echo "name=$name"
           } >> "$GITHUB_OUTPUT"
 
@@ -72,13 +72,17 @@ jobs:
         run: |
           title="T3 Code Android $BUILD_VERSION (${BUILD_COMMIT:0:8})"
           apk="release/android/$APK_NAME.apk"
-          gh release create "$RELEASE_TAG" \
-            --repo "$GITHUB_REPOSITORY" \
-            --target "$BUILD_COMMIT" \
-            --title "$title" \
-            --notes 'Unsigned Android APK.' \
-            --draft
-          gh release upload "$RELEASE_TAG" "$apk" --repo "$GITHUB_REPOSITORY"
+          release_id=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
+            --jq ".[] | select(.tag_name == \"$RELEASE_TAG\") | .id")
+          if [[ -z "$release_id" ]]; then
+            gh release create "$RELEASE_TAG" \
+              --repo "$GITHUB_REPOSITORY" \
+              --target "$BUILD_COMMIT" \
+              --title "$title" \
+              --notes 'Unsigned Android APK.' \
+              --draft
+          fi
+          gh release upload "$RELEASE_TAG" "$apk" --repo "$GITHUB_REPOSITORY" --clobber
           gh release edit "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --draft=false --prerelease=false
           release_url=$(gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json url --jq .url)
           echo "Release: $release_url" >> "$GITHUB_STEP_SUMMARY"

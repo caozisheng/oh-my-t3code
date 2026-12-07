@@ -26,6 +26,12 @@ the distributed assets and check that they agree with their sources.
 
 ## Execution boundaries
 
+Android APK releases identify builds by application version and source commit.
+Different commits publish to distinct tags even when the app version is unchanged.
+Retries reuse the matching release and replace its APK asset; new releases remain
+drafts until the upload succeeds. Release lookup errors stop publication, and old
+version-only releases remain available.
+
 The server serializes intent into durable events and runs side effects after the
 transaction commits. Provider adapters own protocol differences. Clients render
 shared contracts and persisted state rather than independently deciding when a
