@@ -241,10 +241,16 @@ export const layer: Layer.Layer<
           ];
           for (const target of targets) {
             if (target.checkpoint.status !== "ready") {
+              if (run.specSync === undefined) continue;
               syncFailure =
                 "SPEC.md synchronization could not be verified because the workspace checkpoint is unavailable.";
               break;
             }
+            if (
+              run.specSync === undefined &&
+              !target.checkpoint.files.some((file) => !file.path.toLowerCase().endsWith(".md"))
+            )
+              continue;
             const fromRef = yield* CheckpointService.checkpointRefForScopeOrdinal({
               scopeId: target.scope.id,
               ordinalWithinScope: Math.max(0, source.ordinal - 1),
