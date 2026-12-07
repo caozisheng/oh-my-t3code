@@ -45,12 +45,17 @@ const DEFAULT_GREP_LIMIT = 200;
 
 export const TASK_SPEC_TYPE = "task-spec";
 
-export function isRetiredTaskSpec(fm: Frontmatter): boolean {
+function isRetiredTaskSpec(fm: Frontmatter): boolean {
   return scalar(fm, FIELDS.type) === TASK_SPEC_TYPE && scalar(fm, FIELDS.status) === "done";
 }
 
 export function matchesFilters(fm: Frontmatter, filters: SpecFilters): boolean {
-  if (!filters.includeCompleted && filters.type !== TASK_SPEC_TYPE && isRetiredTaskSpec(fm))
+  if (
+    !filters.includeCompleted &&
+    filters.type !== TASK_SPEC_TYPE &&
+    filters.status !== "done" &&
+    isRetiredTaskSpec(fm)
+  )
     return false;
   if (filters.status !== undefined && scalar(fm, FIELDS.status) !== filters.status) return false;
   if (filters.type !== undefined && scalar(fm, FIELDS.type) !== filters.type) return false;
