@@ -15,7 +15,7 @@ import sharp from "sharp";
 type IconVariant = "dev" | "nightly" | "prod";
 
 const ADAPTIVE_CANVAS = 432;
-const TEXT = { x: 7, y: 14, width: 114, height: 100 };
+const TEXT = { x: 0, y: 0, width: 128, height: 128 };
 const WORDMARK_FRACTION = 0.46;
 const SVG_DENSITY = 300;
 const OUTPUT_DIRECTORY = "apps/mobile/assets";
@@ -90,7 +90,7 @@ export const exportAndroidIcons = Effect.fn("androidIcons.export")(function* (ch
       "android-icon-mark.png",
       yield* renderForeground(repositoryRoot, ADAPTIVE_CANVAS, WORDMARK_FRACTION, true),
     ],
-    ["android-notification-icon.png", yield* renderForeground(repositoryRoot, 96, 0.83, true)],
+    ["android-notification-icon.png", yield* renderForeground(repositoryRoot, 96, 1, true)],
     [
       "android-icon-background-dev.png",
       yield* renderBackground(repositoryRoot, "dev", ADAPTIVE_CANVAS),

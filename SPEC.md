@@ -12,6 +12,18 @@ files belong to the connected environment. Remote clients, relays and tunnels
 carry authenticated commands and state; they do not substitute their own local
 filesystem or credentials.
 
+## Application identity
+
+Oh-My-t3code uses a bright blue (`#008CFF`) rail-style OMT3 icon on a square canvas.
+The foreground spans the full width and height without an outer transparent margin;
+the letter openings remain transparent. The same normalized vector geometry drives
+web, desktop and both mobile clients, including monochrome notification and widget
+templates. General icon exports preserve alpha. Apple launcher and touch artwork
+uses an opaque white backplate; macOS and Android adaptive launchers apply their
+platform safe areas separately, rather than embedding those margins in the master.
+Notification images fill their own canvas. Existing icon export commands regenerate
+the distributed assets and check that they agree with their sources.
+
 ## Execution boundaries
 
 The server serializes intent into durable events and runs side effects after the
