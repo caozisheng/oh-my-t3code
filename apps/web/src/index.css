@@ -664,7 +664,7 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
 @keyframes dashboard-session-border-breathe {
   0%,
   100% {
-    opacity: 0.55;
+    opacity: 0.15;
   }
 
   50% {
@@ -681,17 +681,8 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
     pointer-events: none;
     content: "";
     inset: 0;
-    padding: 1px;
+    border: 2px solid #f59e0b;
     border-radius: inherit;
-    background: #f59e0b;
-    -webkit-mask:
-      linear-gradient(#fff 0 0) content-box,
-      linear-gradient(#fff 0 0);
-    -webkit-mask-composite: xor;
-    mask:
-      linear-gradient(#fff 0 0) content-box,
-      linear-gradient(#fff 0 0);
-    mask-composite: exclude;
   }
 
   @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
