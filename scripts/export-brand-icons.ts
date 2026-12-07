@@ -116,19 +116,15 @@ const renderVariant = Effect.fn("brandIcons.renderVariant")(function* (
   );
   const text = yield* fs.readFileString(path.join(root, variant.source, "Assets/text.svg"));
   const body = (svg: string) => svg.replace(/^[\s\S]*?<svg[^>]*>/, "").replace(/<\/svg>\s*$/, "");
-  const layers = body(background) + body(text);
+  const mark = body(text);
   const svg = (content: string) =>
     '<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 128 128">' +
     content +
     "</svg>";
-  const fullBleed = svg(layers);
-  const rounded =
-    '<defs><clipPath id="tile"><rect width="128" height="128" rx="28"/></clipPath></defs><g clip-path="url(#tile)">' +
-    layers +
-    "</g>";
-  const universal = svg(rounded);
-  // Classic macOS icons use an 824px body inside a 1024px transparent canvas.
-  const macos = svg('<g transform="translate(12.5 12.5) scale(0.8046875)">' + rounded + "</g>");
+  // Apple launcher and touch icons need an opaque backplate; all other exports retain alpha.
+  const fullBleed = svg(body(background) + mark);
+  const universal = svg(mark);
+  const macos = svg('<g transform="translate(12.5 12.5) scale(0.8046875)">' + mark + "</g>");
   const generated = new Map<string, Buffer>();
   const putPng = Effect.fn("brandIcons.putPng")(function* (
     file: string,
