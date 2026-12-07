@@ -36,6 +36,16 @@ The chat's right panel keeps project issue browsing and workspace specifications
 alongside pull requests. Pull request lists and details and issue details load on
 demand, so opening a thread does not load those panels before they are needed.
 
+Forge and issue tracker drivers load when their operations first need them.
+Repository identity refinement only loads the driver that claimed the repository,
+or tries the available drivers when no provider has claimed it. This keeps unrelated
+integrations out of server startup while preserving provider-specific behavior.
+
+Mobile attachment flows support taking a photo, and the Nitro client supports
+image galleries, video previews and document attachments. Native pickers prepare
+uploads before sending; photo imports stream to files, and document selection
+avoids leaving redundant temporary copies.
+
 Specification reads are bounded. Ordinary Markdown without opening frontmatter is
 identified from a bounded prefix; oversized or unreadable spec candidates keep the
 scan incomplete and block structural writes. Missing workspace roots fail rather
