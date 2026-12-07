@@ -20,6 +20,10 @@ shared contracts and persisted state rather than independently deciding when a
 task has settled. Provider execution ending and workspace finalization are separate
 milestones; finalization must preserve Stop, cancellation and rollback behavior.
 
+The chat's right panel keeps project issue browsing and workspace specifications
+alongside pull requests. Pull request lists and details and issue details load on
+demand, so opening a thread does not load those panels before they are needed.
+
 ## Code and specification synchronization
 
 Code changes require the changed workspace folder's root `SPEC.md` to describe the
