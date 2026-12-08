@@ -589,8 +589,10 @@ describe("decodeMergeRequestWatchFingerprintJson", () => {
       pageInfo: { hasNextPage: moreBridges },
       nodes: [
         {
+          id: "gid://gitlab/Ci::Bridge/11",
           name: "deploy",
           status,
+          allowFailure: false,
           downstreamPipeline: { id: "gid://gitlab/Ci::Pipeline/10", status: downstream },
         },
       ],
@@ -654,5 +656,14 @@ describe("decodeMergeRequestWatchFingerprintJson", () => {
     expect(read({ userNotesCount: 3 })?.remarks).not.toBe(base?.remarks);
     // A target branch moving on leaves merge_status at can_be_merged on fast-forward projects.
     expect(read({ detailedMergeStatus: "NEED_REBASE" })?.status).not.toBe(base?.status);
+
+    expect(base?.coversDetail).toBe(true);
+    expect(read({ headPipeline: pipeline("RUNNING", "RUNNING", 0, true) })?.coversDetail).toBe(
+      false,
+    );
+    expect(
+      read({ headPipeline: { ...pipeline("RUNNING", "RUNNING"), jobs: null } })?.coversDetail,
+    ).toBe(false);
+    expect(read({ headPipeline: null })?.coversDetail).toBe(true);
   });
 });

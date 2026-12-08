@@ -56,6 +56,12 @@ The chat status groups watched pull requests into one activity indicator across
 clients. Relay activity updates are bounded per environment, and hosts back off
 when the relay reports that the environment has reached its limit.
 
+GitLab merge request watches fingerprint individual job identities, statuses and
+failure allowances alongside pipeline totals and downstream pipeline states. A
+retry or a different failing job triggers fresh CI details even when aggregate
+counts stay unchanged. Job reads stay bounded; incomplete job pages cannot claim
+complete coverage and keep detail polling active while work is pending.
+
 Forge and issue tracker drivers load when their operations first need them.
 Repository identity refinement only loads the driver that claimed the repository,
 or tries the available drivers when no provider has claimed it. This keeps unrelated
