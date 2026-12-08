@@ -44,6 +44,18 @@ shared contracts and persisted state rather than independently deciding when a
 task has settled. Provider execution ending and workspace finalization are separate
 milestones; finalization must preserve Stop, cancellation and rollback behavior.
 
+Experimental thread groups organize related threads across projects and linked
+machines when enabled on each host. Web and desktop manage group membership;
+mobile displays it. Disabling the setting hides groups without discarding them.
+Direct pairing of a route discovered through T3 Connect creates a renewable host
+pairing bound to the device's session key, so the route can survive relay outages.
+Signing out or switching Connect accounts removes these routes from the client.
+
+Terminal startup keeps the fork's reservation against overlapping workspace
+restores and uses the shared folder lease with a separate terminal startup lock.
+An unrelated Git commit or push therefore does not delay opening a terminal,
+while operations that rewrite its workspace still exclude startup.
+
 Generated branch names have a bounded response wait so a stalled naming request
 cannot block an agent from starting on its temporary branch. Shared text-generation
 runners enforce that wait unless the provider times its own response separately
