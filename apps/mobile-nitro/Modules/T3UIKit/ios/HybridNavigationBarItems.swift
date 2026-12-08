@@ -1046,7 +1046,7 @@ private final class BrandTitleView: UIView {
 
     let suffix = UILabel()
     suffix.attributedText = NSAttributedString(
-      string: "Oh-My-t3code",
+      string: "Oh-My-T3code",
       attributes: [
         .font: UIFont.systemFont(ofSize: 21, weight: .medium),
         .foregroundColor: UIColor.secondaryLabel,

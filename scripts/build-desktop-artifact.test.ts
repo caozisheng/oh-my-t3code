@@ -461,7 +461,7 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
         assert.equal(config.artifactName, "oh-my-t3code-${version}-12345678.${ext}");
         assert.equal(
           config.productName,
-          version.includes("nightly") ? "oh-my-t3code (Nightly)" : "oh-my-t3code",
+          version.includes("nightly") ? "Oh-My-T3code (Nightly)" : "Oh-My-T3code",
         );
       }
     }),

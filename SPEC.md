@@ -14,7 +14,14 @@ filesystem or credentials.
 
 ## Application identity
 
-Oh-My-t3code uses a bright blue (`#008CFF`) rail-style OMT3 icon on a square canvas.
+Desktop, web, and both mobile clients use `Oh-My-T3code` as the application display
+name, retaining their existing channel suffixes. Launch metadata, in-app wordmarks,
+and the documentation and marketing sites use the same capitalization. The desktop
+renderer receives its runtime brand through the preload bridge. Display branding
+preserves application IDs, protocol registration, user data paths, update repositories
+and release download names.
+
+Oh-My-T3code uses a bright blue (`#008CFF`) rail-style OMT3 icon on a square canvas.
 The foreground spans the full width and height without an outer transparent margin;
 the letter openings remain transparent. The same normalized vector geometry drives
 web, desktop and both mobile clients, including monochrome notification and widget
