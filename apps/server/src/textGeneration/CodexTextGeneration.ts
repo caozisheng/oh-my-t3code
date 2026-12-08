@@ -465,5 +465,7 @@ export const makeCodexTextGeneration = Effect.fn("makeCodexTextGeneration")(func
     }).pipe(Effect.ensuring(cleanup));
   });
 
-  return TextGenerationOperations.fromRunner("CodexTextGeneration", runCodexJson, true);
+  return TextGenerationOperations.fromRunner("CodexTextGeneration", runCodexJson, {
+    supportsLocalReview: true,
+  });
 });
