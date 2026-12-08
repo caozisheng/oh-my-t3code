@@ -152,6 +152,9 @@ The automatic check proves a substantive body change and a valid graph, not the
 semantic correctness of natural-language prose. The agent must inspect the final
 diff, describe the actual behavior, and report any remaining blocker honestly.
 
+CI build and test dependency installation uses responsive HTTPS Ubuntu mirrors
+with bounded connection waits and failover. Both hosted Ubuntu and Blacksmith
+mirror lists receive that configuration before package downloads begin.
 Remote typechecking records per-package task outcomes in its own run output,
 including failures without compiler diagnostics, so an aggregate failure can be
 traced to its owning task even while the desktop build runs concurrently. The eval
