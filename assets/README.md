@@ -1,4 +1,4 @@
-﻿# Oh-My-t3code icons
+﻿# Oh-My-T3code icons
 
 The OMT3 icon uses the approved nearly square rail-style artwork in bright blue (`#008CFF`),
 drawn as paths rather than a font. `prod/logo.svg` is the transparent master.

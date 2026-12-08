@@ -10,7 +10,7 @@ import { resolveMobileStageLabel } from "../lib/mobileBranding";
 import { useAndroidControlSizing } from "./ui/useAndroidControlSizing";
 
 const BRAND_MAX_FONT_SCALE = 1.4;
-const WORDMARK_SUFFIX = "Oh-My-t3code";
+const WORDMARK_SUFFIX = "Oh-My-T3code";
 
 export function brandTitleOffset(): number {
   if (Platform.OS !== "ios") return 0;
