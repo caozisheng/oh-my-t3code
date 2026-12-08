@@ -23,6 +23,7 @@ import { useTheme } from "../../ui/theme.ts";
 import { Note, SettingsPage } from "./controls.tsx";
 
 export const NAVIGATION_TAB_ICONS: Readonly<Record<NavigationTab, string>> = {
+  dashboard: "square.grid.2x2",
   threads: "text.bubble",
   pullRequests: "arrow.triangle.branch",
   usage: "chart.bar.xaxis",

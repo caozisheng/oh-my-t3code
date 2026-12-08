@@ -13,10 +13,11 @@ import {
 } from "./navigationTabs.ts";
 
 describe("navigationTabs", () => {
-  it("defaults to Chats, PRs, Usage in the bar and Issues in Settings overflow", () => {
+  it("defaults to Chats, Dashboard, PRs, Usage in the bar and Issues in Settings overflow", () => {
     expect(resolveNavigationTabOrder(undefined)).toEqual(NAVIGATION_TAB_ORDER);
     expect(visibleNavigationTabs(undefined, undefined, DEFAULT_NAVIGATION_TAB_CAPACITY)).toEqual([
       "threads",
+      "dashboard",
       "pullRequests",
       "usage",
     ]);
@@ -29,6 +30,7 @@ describe("navigationTabs", () => {
     expect(resolveNavigationTabOrder(["issues", "unknown", "threads", "issues"])).toEqual([
       "issues",
       "threads",
+      "dashboard",
       "pullRequests",
       "usage",
     ]);
@@ -38,11 +40,13 @@ describe("navigationTabs", () => {
     expect(moveNavigationTab(NAVIGATION_TAB_ORDER, "issues", 1)).toEqual([
       "threads",
       "issues",
+      "dashboard",
       "pullRequests",
       "usage",
     ]);
     expect(moveNavigationTab(NAVIGATION_TAB_ORDER, "threads", -5)).toEqual(NAVIGATION_TAB_ORDER);
     expect(moveNavigationTab(NAVIGATION_TAB_ORDER, "threads", 99)).toEqual([
+      "dashboard",
       "pullRequests",
       "usage",
       "issues",
@@ -55,11 +59,13 @@ describe("navigationTabs", () => {
     expect(resolveHiddenNavigationTabs(hidden)).toEqual(["usage"]);
     expect(enabledNavigationTabs(NAVIGATION_TAB_ORDER, hidden)).toEqual([
       "threads",
+      "dashboard",
       "pullRequests",
       "issues",
     ]);
     expect(visibleNavigationTabs(NAVIGATION_TAB_ORDER, hidden)).toEqual([
       "threads",
+      "dashboard",
       "pullRequests",
       "issues",
     ]);

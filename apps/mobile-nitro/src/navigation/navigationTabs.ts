@@ -1,12 +1,19 @@
 import { msg, type Msg } from "gt-i18n";
 
-export const NAVIGATION_TAB_ORDER = ["threads", "pullRequests", "usage", "issues"] as const;
+export const NAVIGATION_TAB_ORDER = [
+  "threads",
+  "dashboard",
+  "pullRequests",
+  "usage",
+  "issues",
+] as const;
 export type NavigationTab = (typeof NAVIGATION_TAB_ORDER)[number];
 
-/** Maximum customizable tabs shown in the bottom bar beside Settings (total 4 tabs + compose). */
-export const DEFAULT_NAVIGATION_TAB_CAPACITY = 3;
+/** Maximum customizable tabs shown in the bottom bar beside Settings. */
+export const DEFAULT_NAVIGATION_TAB_CAPACITY = 4;
 
 export const NAVIGATION_TAB_LABELS: Readonly<Record<NavigationTab, string | Msg>> = {
+  dashboard: msg("Dashboard"),
   threads: msg({ context: "navigation tab, list of chat threads" })`Chats`,
   pullRequests: msg({ context: "navigation tab, pull requests" })`PRs`,
   issues: msg({ context: "navigation tab, issues from an issue tracker" })`Issues`,
@@ -14,6 +21,7 @@ export const NAVIGATION_TAB_LABELS: Readonly<Record<NavigationTab, string | Msg>
 };
 
 export const NAVIGATION_TAB_SETTINGS_LABELS: Readonly<Record<NavigationTab, string | Msg>> = {
+  dashboard: msg("Dashboard"),
   threads: msg({ context: "navigation tab, list of chat threads" })`Chats`,
   pullRequests: msg("Pull requests"),
   issues: msg({ context: "navigation tab, issues from an issue tracker" })`Issues`,
@@ -27,7 +35,12 @@ export function isNavigationTab(value: unknown): value is NavigationTab {
 /** Complete older preferences without losing their order or retaining removed sections. */
 export function resolveNavigationTabOrder(saved?: readonly unknown[]): readonly NavigationTab[] {
   if (!saved?.length) return NAVIGATION_TAB_ORDER;
-  return [...new Set([...saved.filter(isNavigationTab), ...NAVIGATION_TAB_ORDER])];
+  const order = [...new Set([...saved.filter(isNavigationTab), ...NAVIGATION_TAB_ORDER])];
+  if (!saved.includes("dashboard")) {
+    order.splice(order.indexOf("dashboard"), 1);
+    order.splice(order.indexOf("threads") + 1, 0, "dashboard");
+  }
+  return order;
 }
 
 export function moveNavigationTab(
