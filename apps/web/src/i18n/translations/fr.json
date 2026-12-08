@@ -23190,7 +23190,6 @@
   "2263d9174fc07d1d": "Résolu",
   "321ba75cad248b55": "Périmètre de la revue",
   "7183c9128b366d76": "Modèle de revue",
-  "489cd91b9f7f2858": "La revue n'a pas pu se terminer. Réessayez avec un modèle disponible.",
   "6ff5f9c02b1af3e8": "Vérifier à nouveau",
   "4aa549a5d5d1abf0": "Lancer la revue",
   "419ae7d08f712fee": "Vérifiez les conceptions et modifications locales avant de les partager. Chaque fil peut remplacer ces valeurs.",
@@ -23226,5 +23225,9 @@
   "120ff281b16f588e": "Des modifications ont suivi cette revue. Vérifiez la nouvelle version avant de vous fier à cette approbation.",
   "d2170cc8554cbb05": "Nombre maximal de corrections",
   "9cbfb8fc9be6b579": ["Suivi des demandes de fusion ", ["references"]],
-  "8aa9ad39cfb09049": "Le relais limite les mises à jour d'activité de l'agent provenant de cet environnement."
+  "8aa9ad39cfb09049": "Le relais limite les mises à jour d'activité de l'agent provenant de cet environnement.",
+  "3c0085c672805310": "Le serveur s’est arrêté avant la fin de la revue. Relancez la revue.",
+  "94e91f6c7e9afbfb": "Le modèle de revue n’a pas pu terminer la demande. Vérifiez sa disponibilité et votre connexion, puis réessayez.",
+  "eec513ed2730494a": "Impossible de préparer la version à examiner. Vérifiez le dépôt et les révisions sélectionnées, ou réduisez le périmètre.",
+  "053d7577af9b273a": "Le modèle de revue a renvoyé un résultat invalide. Relancez la revue."
 }

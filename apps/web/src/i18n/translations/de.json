@@ -23154,7 +23154,6 @@
   "2263d9174fc07d1d": "Erledigt",
   "321ba75cad248b55": "Review-Umfang",
   "7183c9128b366d76": "Review-Modell",
-  "489cd91b9f7f2858": "Das Review wurde nicht abgeschlossen. Versuche es mit einem verfügbaren Reviewer erneut.",
   "6ff5f9c02b1af3e8": "Erneut prüfen",
   "4aa549a5d5d1abf0": "Review starten",
   "419ae7d08f712fee": "Prüfe Entwürfe und lokale Änderungen vor dem Teilen. Threads können diese Vorgaben überschreiben.",
@@ -23190,5 +23189,9 @@
   "120ff281b16f588e": "Nach diesem Review gab es Änderungen. Prüfe die neue Version, bevor du dieser Freigabe vertraust.",
   "d2170cc8554cbb05": "Maximale Korrekturrunden",
   "9cbfb8fc9be6b579": ["Pull Requests ", ["references"], " werden beobachtet"],
-  "8aa9ad39cfb09049": "Das Relay begrenzt Agentenaktivitäts-Updates von dieser Umgebung."
+  "8aa9ad39cfb09049": "Das Relay begrenzt Agentenaktivitäts-Updates von dieser Umgebung.",
+  "3c0085c672805310": "Der Server wurde vor Abschluss der Prüfung beendet. Starte die Prüfung erneut.",
+  "94e91f6c7e9afbfb": "Die Anfrage konnte nicht abgeschlossen werden. Prüfe die Verfügbarkeit des gewählten Modells und die Anmeldung und versuche es erneut.",
+  "eec513ed2730494a": "Der Prüfstand konnte nicht vorbereitet werden. Prüfe Repository und gewählte Revisionen oder verkleinere den Umfang.",
+  "053d7577af9b273a": "Das Prüfmodell hat ein ungültiges Ergebnis geliefert. Starte die Prüfung erneut."
 }

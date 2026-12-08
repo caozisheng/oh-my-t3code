@@ -13960,5 +13960,9 @@
   "f0d44e06c9d5e66f": ["Versão revisada: ", ["version"]],
   "37f626566af82d24": ["Modelo revisor: ", ["model"]],
   "9cbfb8fc9be6b579": ["Monitorando os pull requests ", ["references"]],
-  "8aa9ad39cfb09049": "O relay está limitando as atualizações de atividade do agente deste ambiente."
+  "8aa9ad39cfb09049": "O relay está limitando as atualizações de atividade do agente deste ambiente.",
+  "3c0085c672805310": "O servidor parou antes de concluir a revisão. Tente novamente.",
+  "94e91f6c7e9afbfb": "O revisor não conseguiu concluir a solicitação. Verifique a disponibilidade do modelo selecionado e o login e tente novamente.",
+  "eec513ed2730494a": "Não foi possível preparar a versão para revisão. Verifique o repositório e as revisões selecionadas ou reduza o escopo.",
+  "053d7577af9b273a": "O revisor retornou um resultado inválido. Tente novamente."
 }

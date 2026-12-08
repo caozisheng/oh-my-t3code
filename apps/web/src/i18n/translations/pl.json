@@ -24718,7 +24718,6 @@
   "2263d9174fc07d1d": "Rozwiązano",
   "321ba75cad248b55": "Zakres przeglądu",
   "7183c9128b366d76": "Model recenzenta",
-  "489cd91b9f7f2858": "Nie ukończono przeglądu. Spróbuj z dostępnym modelem.",
   "6ff5f9c02b1af3e8": "Sprawdź ponownie",
   "4aa549a5d5d1abf0": "Rozpocznij przegląd",
   "419ae7d08f712fee": "Sprawdzaj projekty i zmiany lokalne przed udostępnieniem. Wątki mogą zastąpić te ustawienia.",
@@ -24754,5 +24753,9 @@
   "120ff281b16f588e": "Po przeglądzie wprowadzono zmiany. Sprawdź nową wersję przed uznaniem zatwierdzenia.",
   "d2170cc8554cbb05": "Maksymalna liczba rund napraw",
   "9cbfb8fc9be6b579": ["Obserwowanie pull requestów ", ["references"]],
-  "8aa9ad39cfb09049": "Relay ogranicza aktualizacje aktywności agenta z tego środowiska."
+  "8aa9ad39cfb09049": "Relay ogranicza aktualizacje aktywności agenta z tego środowiska.",
+  "3c0085c672805310": "Serwer zatrzymał się przed zakończeniem przeglądu. Spróbuj ponownie.",
+  "94e91f6c7e9afbfb": "Model nie mógł ukończyć żądania. Sprawdź jego dostępność i stan logowania, a następnie spróbuj ponownie.",
+  "eec513ed2730494a": "Nie udało się przygotować migawki do przeglądu. Sprawdź repozytorium i wybrane rewizje lub zmniejsz zakres.",
+  "053d7577af9b273a": "Model zwrócił nieprawidłowy wynik. Spróbuj ponownie."
 }

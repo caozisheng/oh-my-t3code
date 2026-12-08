@@ -75,6 +75,7 @@ const make = Effect.gen(function* () {
           args,
           ...(stdin === undefined ? {} : { stdin }),
           maxOutputBytes: 256_000,
+          appendTruncationMarker: true,
         })
         .pipe(Effect.mapError((cause) => new LocalReviewError({ reason: "snapshot", cause })));
     const baseHead = (yield* git
@@ -123,10 +124,6 @@ const make = Effect.gen(function* () {
         base = (yield* execute(["merge-base", resolvedBase, baseHead])).stdout.trim();
       }
     }
-    const diff =
-      target.kind === "design"
-        ? { stdout: "", stdoutTruncated: false }
-        : yield* execute(["diff", "--no-ext-diff", "--no-textconv", base, head, "--"]);
     const files =
       target.kind === "design"
         ? { stdout: "", stdoutTruncated: false }
@@ -135,12 +132,7 @@ const make = Effect.gen(function* () {
       target.kind === "design"
         ? { stdout: "", stdoutTruncated: false }
         : yield* execute(["diff", "--numstat", base, head, "--"]);
-    if (
-      diff.stdoutTruncated ||
-      files.stdoutTruncated ||
-      stats.stdoutTruncated ||
-      /^-\t-\t/m.test(stats.stdout)
-    )
+    if (files.stdoutTruncated || stats.stdoutTruncated || /^-\t-\t/m.test(stats.stdout))
       return yield* new LocalReviewError({ reason: "incomplete" });
     const paths = files.stdout.split("\0").filter(Boolean);
     if (target.kind === "changes" && paths.length === 0 && !includeUnchanged)
@@ -152,6 +144,28 @@ const make = Effect.gen(function* () {
       .makeTempDirectoryScoped({ directory: config.worktreesDir, prefix: "local-review-" })
       .pipe(Effect.mapError((cause) => new LocalReviewError({ reason: "snapshot", cause })));
     const checkout = path.join(directory, "checkout");
+    const patchPath = path.join(directory, "changes.patch");
+    let patchContext = "";
+    if (target.kind === "changes") {
+      yield* execute([
+        "diff",
+        "--no-ext-diff",
+        "--no-textconv",
+        `--output=${patchPath}`,
+        base,
+        head,
+        "--",
+      ]);
+      const patch = yield* fs
+        .stat(patchPath)
+        .pipe(Effect.mapError((cause) => new LocalReviewError({ reason: "snapshot", cause })));
+      patchContext =
+        patch.size <= 64_000n
+          ? yield* fs
+              .readFileString(patchPath)
+              .pipe(Effect.mapError((cause) => new LocalReviewError({ reason: "snapshot", cause })))
+          : `Full patch: ${patchPath}\nThe patch is too large to inline. Read the complete patch in chunks and inspect the pinned checkout before reaching a verdict. You can also use git diff --no-ext-diff --no-textconv ${base} ${head} -- <path> in the pinned checkout to inspect individual files.\nChanged paths: ${JSON.stringify(paths)}`;
+    }
     yield* Effect.addFinalizer(() =>
       git.removeWorktree({ cwd, path: checkout, force: true }).pipe(Effect.ignore),
     );
@@ -174,7 +188,7 @@ const make = Effect.gen(function* () {
       cwd: checkout,
       version: `${base}:${head}:${tree}${designHash ? `:${designHash}` : ""}`,
       context:
-        target.kind === "design" ? target.text : `Pinned range ${base}..${head}\n\n${diff.stdout}`,
+        target.kind === "design" ? target.text : `Pinned range ${base}..${head}\n\n${patchContext}`,
       paths,
     };
   });

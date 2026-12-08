@@ -116,5 +116,24 @@ it.live("reviews a frozen working tree without changing HEAD, index or user file
     });
     assert.include(design.context, "Never truncate");
     assert.match(design.version, /^design:[a-f0-9]{64}$/);
+    const largeContent = `${"changed line\n".repeat(30_000)}last change\n`;
+    yield* fs.writeFileString(`${cwd}/a.txt`, largeContent);
+    const large = yield* snapshots.prepare({ cwd, id: "large", target });
+    assert.isBelow(new TextEncoder().encode(large.context).byteLength, 256_000);
+    assert.include(large.context, "Full patch:");
+    const patchPath = large.context.match(/Full patch: (.+)/)?.[1];
+    assert.isDefined(patchPath);
+    const patch = yield* fs.readFileString(patchPath!);
+    assert.include(patch, "+last change");
+    assert.isAbove(new TextEncoder().encode(patch).byteLength, 256_000);
+    assert.strictEqual(yield* fs.readFileString(`${large.cwd}/a.txt`), largeContent);
+    yield* fs.writeFileString(`${cwd}/a.txt`, "newer user work\n");
+    assert.include(yield* fs.readFileString(patchPath!), "+last change");
+    assert.notInclude(yield* fs.readFileString(patchPath!), "newer user work");
+    assert.strictEqual(yield* run(["rev-parse", "HEAD"]), head);
+    assert.strictEqual(yield* run(["diff", "--cached"]), index);
+    yield* fs.writeFile(`${cwd}/binary.bin`, new Uint8Array([0, 1, 2]));
+    const unsupported = yield* snapshots.prepare({ cwd, id: "binary", target }).pipe(Effect.flip);
+    assert.strictEqual(unsupported.reason, "incomplete");
   }).pipe(Effect.scoped, Effect.provide(layer)),
 );

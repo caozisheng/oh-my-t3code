@@ -7,7 +7,8 @@ import {
   type ProjectId,
   type ScopedThreadRef,
 } from "@t3tools/contracts";
-import { T, useGT } from "gt-react";
+import { T, useGT, useMessages } from "gt-react";
+import { localReviewFailureMessages } from "@t3tools/shared/localReviewCopy";
 import { useState } from "react";
 import { reviewEnvironment, localReviewExpandedAtom } from "../../state/review";
 import { serverEnvironment } from "../../state/server";
@@ -42,6 +43,7 @@ export function LocalReviewPanel({
   readonly onSelectFile?: (path: string, repository?: string) => void;
 }) {
   const gt = useGT();
+  const m = useMessages();
   const [expanded, setExpanded] = useAtom(
     localReviewExpandedAtom(
       `${threadRef.environmentId}:${threadRef.threadId}:${design ? "design" : "changes"}`,
@@ -338,7 +340,7 @@ export function LocalReviewPanel({
                 onClick={details.refresh}
               >{gt`Check version`}</Button>
               {details.data?.failure ? (
-                <p role="alert">{gt`The review could not finish. Retry with an available reviewer.`}</p>
+                <p role="alert">{m(localReviewFailureMessages[details.data.failure])}</p>
               ) : null}
               {details.data?.version ? (
                 <p className="break-all text-muted-foreground">{gt`Reviewed version: ${{ version: details.data.version }}`}</p>
