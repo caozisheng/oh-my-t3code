@@ -50,6 +50,10 @@ transaction commits. Provider adapters own protocol differences. Clients render
 shared contracts and persisted state rather than independently deciding when a
 task has settled. Provider execution ending and workspace finalization are separate
 milestones; finalization must preserve Stop, cancellation and rollback behavior.
+Queued requests that wait for a result remain attached to the selected message
+when Send now interrupts checkpoint work. Removing a queued request reports
+cancellation to its caller. Deleting a thread preserves a worktree still used by
+another thread, including a thread nested inside that worktree.
 
 Experimental thread groups organize related threads across projects and linked
 machines when enabled on each host. Web and desktop manage group membership;
@@ -73,6 +77,9 @@ alongside pull requests. Its Add panel surface menu lists Specs directly below
 Side chat; selecting Specs opens the workspace specifications in the right panel.
 Pull request lists and details and issue details load on
 demand, so opening a thread does not load those panels before they are needed.
+Thread details expose Repositories as an independent visibility choice. Existing
+Git actions preferences seed its initial visibility; later changes to Git actions
+preserve the repository section's visibility. Todo and Specs remain available.
 The chat status groups watched pull requests into one activity indicator across
 clients. Relay activity updates are bounded per environment, and hosts back off
 when the relay reports that the environment has reached its limit.
@@ -145,6 +152,9 @@ The automatic check proves a substantive body change and a valid graph, not the
 semantic correctness of natural-language prose. The agent must inspect the final
 diff, describe the actual behavior, and report any remaining blocker honestly.
 
+CI build and test dependency installation uses responsive HTTPS Ubuntu mirrors
+with bounded connection waits and failover. Both hosted Ubuntu and Blacksmith
+mirror lists receive that configuration before package downloads begin.
 Remote typechecking records per-package task outcomes in its own run output,
 including failures without compiler diagnostics, so an aggregate failure can be
 traced to its owning task even while the desktop build runs concurrently. The eval

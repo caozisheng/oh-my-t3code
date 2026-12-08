@@ -135,6 +135,10 @@ jobs:
             !/apps/mobile/modules/t3-terminal/Vendor/**/*.a
           sparse-checkout-cone-mode: false
 
+      - name: Configure APT mirror failover
+        if: needs.changes.outputs.build != 'false'
+        uses: ./.github/actions/setup-apt-mirrors
+
       # Xvfb is for the desktop launch check below.
       - name: Install browser secret helper build libraries
         id: build_dependencies
@@ -280,6 +284,9 @@ jobs:
             !/.repos/
             !/apps/mobile/modules/t3-terminal/Vendor/**/*.a
           sparse-checkout-cone-mode: false
+
+      - name: Configure APT mirror failover
+        uses: ./.github/actions/setup-apt-mirrors
 
       # The desktop tests compile the browser secret helper.
       - name: Install browser secret helper build libraries
