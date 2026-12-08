@@ -14021,5 +14021,6 @@
   "3c0085c672805310": "Le serveur s’est arrêté avant la fin de la revue. Relancez la revue.",
   "94e91f6c7e9afbfb": "Le modèle de revue n’a pas pu terminer la demande. Vérifiez sa disponibilité et votre connexion, puis réessayez.",
   "eec513ed2730494a": "Impossible de préparer la version à examiner. Vérifiez le dépôt et les révisions sélectionnées, ou réduisez le périmètre.",
-  "053d7577af9b273a": "Le modèle de revue a renvoyé un résultat invalide. Relancez la revue."
+  "053d7577af9b273a": "Le modèle de revue a renvoyé un résultat invalide. Relancez la revue.",
+  "9fd16cf7c64759a5": "Le modèle de revue n’a pas pu examiner les fichiers ou le correctif nécessaires. Vérifiez les droits de lecture et réessayez. Cette revue ne constitue pas une approbation."
 }

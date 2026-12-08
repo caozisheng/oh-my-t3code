@@ -250,6 +250,31 @@ function withFakeCodexEnv<A, E, R>(
 }
 
 it.layer(layerCodexTextGenerationTest)("CodexTextGeneration", (it) => {
+  it.effect("keeps local review read-only without an interactive approval channel", () =>
+    withFakeCodexEnv(
+      {
+        output: JSON.stringify({
+          verdict: "approve",
+          inspectionComplete: true,
+          summary: "Inspected",
+          findings: [],
+        }),
+        requireArg: '-s read-only --config approval_policy="never"',
+      },
+      (textGeneration) =>
+        Effect.gen(function* () {
+          const result = yield* textGeneration.generateLocalReview({
+            cwd: process.cwd(),
+            projectCwd: process.cwd(),
+            kind: "changes",
+            intent: "Review changes",
+            context: "Pinned checkout",
+            modelSelection: DEFAULT_TEST_MODEL_SELECTION,
+          });
+          expect(result.inspectionComplete).toBe(true);
+        }),
+    ),
+  );
   it.effect.each(["exec"] as const)(
     "kills a stalled %s CLI when its request is interrupted",
     (command) =>

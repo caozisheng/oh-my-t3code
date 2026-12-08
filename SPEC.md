@@ -145,3 +145,11 @@ Transport handlers decode, authorize and call domain service methods. Review exe
 Environment and project settings select the reviewer and automation defaults; thread controls can override them. The review policy is persisted as one complete settings value so sparse default removal cannot discard fields required to reload it. Web and mobile model pickers expose read-only reviewer capability, while the server enforces it. The command palette and the configurable review.open keyboard command open the same web review panel. Mobile findings open the owning repository's file and line through the existing file viewer.
 
 Review does not authorize a commit, push, pull request or user acceptance of a design. It does not introduce a Git commit gate or a TODO auto-commit policy. Reviewer tools do not modify source files; requested fixes run with the original agent's existing permission policy. Paths are validated per repository so equal filenames in separate repositories remain distinct.
+
+Reviewer output must explicitly confirm completed inspection. A blocked verdict,
+or an incomplete inspection even when labelled approve, fails the review with no
+approval and preserves prior findings and repair counts. Required reads denied by
+permissions must be reported as blocked, without escalation or invented findings.
+Headless Codex investigation retains its read-only sandbox and disables interactive
+approval requests. Approvals from the earlier protocol lack inspection confirmation
+and are exposed as failed until reviewed again; automatic review cannot reuse them.

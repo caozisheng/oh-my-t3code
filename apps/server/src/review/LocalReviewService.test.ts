@@ -26,6 +26,7 @@ it.effect(
     Effect.gen(function* () {
       const received = yield* Deferred.make<void>();
       const answer = yield* Deferred.make<{
+        inspectionComplete: true;
         verdict: "request_changes";
         summary: string;
         findings: ReadonlyArray<{
@@ -43,6 +44,7 @@ it.effect(
       let sends = 0;
       let snapshotVersion = "v1";
       let invalidResolution = false;
+      let inspectionBlocked = false;
       const layer = Reviews.layer.pipe(
         Layer.provideMerge(Store.layer.pipe(Layer.provide(Sqlite.layerMemory))),
         Layer.provide(NodeCrypto.layer),
@@ -111,7 +113,8 @@ it.effect(
               ++calls === 1
                 ? Deferred.succeed(received, undefined).pipe(Effect.andThen(Deferred.await(answer)))
                 : Effect.succeed({
-                    verdict: "approve",
+                    verdict: inspectionBlocked ? "blocked" : "approve",
+                    inspectionComplete: !inspectionBlocked,
                     summary: "No new problems",
                     findings: [],
                     ...(invalidResolution
@@ -135,6 +138,7 @@ it.effect(
         assert.strictEqual(created.status, "queued");
         yield* Deferred.await(received);
         yield* Deferred.succeed(answer, {
+          inspectionComplete: true,
           verdict: "request_changes",
           summary: "An empty input throws",
           findings: [
@@ -167,6 +171,18 @@ it.effect(
           fixRounds: 0,
         };
         yield* store.create(cached);
+        const oldApproval = yield* reviews.get({ threadId, reviewId: cached.id });
+        assert.strictEqual(oldApproval.status, "failed");
+        assert.strictEqual(oldApproval.verdict, null);
+        assert.strictEqual(oldApproval.failure, "blocked");
+        const afterLegacy = yield* reviews.start(
+          { ...created, requestId: "legacy-cache" },
+          "automatic",
+        );
+        assert.strictEqual(
+          (yield* reviews.awaitResult({ threadId, reviewId: afterLegacy.id })).verdict,
+          "request_changes",
+        );
         const previous = yield* store.get({ threadId, reviewId: created.id });
         yield* store.replace(previous, { ...previous, fixRounds: 3 });
         const retry = yield* reviews.start(
@@ -256,6 +272,19 @@ it.effect(
         );
         yield* reviews.awaitResult({ threadId, reviewId: revised.id });
         assert.strictEqual(calls, beforeChangedDesign + 1);
+        inspectionBlocked = true;
+        const denied = yield* reviews.start({
+          ...created,
+          requestId: "blocked",
+          previousReviewId: retry.id,
+        });
+        const incomplete = yield* reviews.awaitResult({ threadId, reviewId: denied.id });
+        assert.strictEqual(incomplete.status, "failed");
+        assert.strictEqual(incomplete.verdict, null);
+        assert.strictEqual(incomplete.failure, "blocked");
+        assert.strictEqual(incomplete.fixRounds, 3);
+        assert.strictEqual(incomplete.findings[0]?.id, completed.findings[0]?.id);
+        assert.strictEqual(incomplete.inspectionComplete, false);
         const failure = yield* reviews
           .get({ threadId: ThreadId.make("other"), reviewId: created.id })
           .pipe(Effect.flip);

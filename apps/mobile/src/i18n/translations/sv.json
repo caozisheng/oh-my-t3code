@@ -13826,5 +13826,6 @@
   "3c0085c672805310": "Servern stoppades innan granskningen blev klar. Försök igen.",
   "94e91f6c7e9afbfb": "Granskaren kunde inte slutföra begäran. Kontrollera att den valda modellen är tillgänglig och att du är inloggad och försök igen.",
   "eec513ed2730494a": "Det gick inte att förbereda en ögonblicksbild för granskning. Kontrollera arkivet och valda revisioner eller minska omfattningen.",
-  "053d7577af9b273a": "Granskaren returnerade ett ogiltigt resultat. Försök igen."
+  "053d7577af9b273a": "Granskaren returnerade ett ogiltigt resultat. Försök igen.",
+  "9fd16cf7c64759a5": "Granskaren kunde inte läsa de filer eller den patch som krävs. Kontrollera läsbehörigheten och försök igen. Den här granskningen är inget godkännande."
 }

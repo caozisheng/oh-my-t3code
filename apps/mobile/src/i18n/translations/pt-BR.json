@@ -13964,5 +13964,6 @@
   "3c0085c672805310": "O servidor parou antes de concluir a revisão. Tente novamente.",
   "94e91f6c7e9afbfb": "O revisor não conseguiu concluir a solicitação. Verifique a disponibilidade do modelo selecionado e o login e tente novamente.",
   "eec513ed2730494a": "Não foi possível preparar a versão para revisão. Verifique o repositório e as revisões selecionadas ou reduza o escopo.",
-  "053d7577af9b273a": "O revisor retornou um resultado inválido. Tente novamente."
+  "053d7577af9b273a": "O revisor retornou um resultado inválido. Tente novamente.",
+  "9fd16cf7c64759a5": "O revisor não conseguiu inspecionar os arquivos ou o patch necessários. Verifique as permissões de leitura e tente novamente. Esta revisão não é uma aprovação."
 }
