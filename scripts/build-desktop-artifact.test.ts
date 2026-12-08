@@ -827,7 +827,7 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
         const runtimeDir = path.join(fixture.packagedAppDir, "resources/app.asar.unpacked/runtime");
         yield* fs.makeDirectory(cacheDir, { recursive: true });
         yield* fs.makeDirectory(runtimeDir, { recursive: true });
-        for (let index = 0; index < 40; index += 1) {
+        for (let index = 0; index < 74; index += 1) {
           yield* fs.writeFileString(path.join(cacheDir, `cache-${index}`), "bytecode");
         }
         for (let index = 0; index < 62; index += 1) {
@@ -852,7 +852,7 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
         ]);
 
         assert.equal(result.packagedAppDir, fixture.packagedAppDir);
-        assert.equal(result.fileCount, 107);
+        assert.equal(result.fileCount, 141);
         assert.deepStrictEqual(result.unpackedFiles, ["node_modules/native/addon.node"]);
         assert.isBelow(result.fileCount, WINDOWS_PACKAGED_PAYLOAD_FILE_LIMIT);
         assert.deepStrictEqual(secondAsar, firstAsar);
@@ -978,7 +978,7 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
         const fs = yield* FileSystem.FileSystem;
         const path = yield* Path.Path;
         const fixture = yield* makeWindowsPayloadFixture({ copyUnpackedNatives: true });
-        for (let index = 0; index < 124; index += 1) {
+        for (let index = 0; index < WINDOWS_PACKAGED_PAYLOAD_FILE_LIMIT - 4; index += 1) {
           yield* fs.writeFileString(
             path.join(fixture.packagedAppDir, `unexpected-${index}`),
             "extra",
@@ -993,7 +993,7 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
 
         assert.instanceOf(error, WindowsPackagedPayloadValidationError);
         assert.equal(error.reason, "file-limit-exceeded");
-        assert.equal(error.fileCount, 129);
+        assert.equal(error.fileCount, WINDOWS_PACKAGED_PAYLOAD_FILE_LIMIT + 1);
         assert.equal(error.fileLimit, WINDOWS_PACKAGED_PAYLOAD_FILE_LIMIT);
       }),
     ),
