@@ -3,6 +3,7 @@ import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
+import * as Schema from "effect/Schema";
 import * as Digest from "effect/crypto/Digest";
 import type * as Scope from "effect/Scope";
 import { CheckpointRef, LocalReviewError, type LocalReviewTarget } from "@t3tools/contracts";
@@ -22,6 +23,8 @@ interface Snapshot {
     readonly checkout: string;
   }>;
 }
+
+const encodePaths = Schema.encodeEffect(Schema.fromJsonString(Schema.Array(Schema.String)));
 
 export interface ReviewRepositoryTarget {
   readonly key: string;
@@ -164,7 +167,7 @@ const make = Effect.gen(function* () {
           ? yield* fs
               .readFileString(patchPath)
               .pipe(Effect.mapError((cause) => new LocalReviewError({ reason: "snapshot", cause })))
-          : `Full patch: ${patchPath}\nThe patch is too large to inline. Read the complete patch in chunks and inspect the pinned checkout before reaching a verdict. You can also use git diff --no-ext-diff --no-textconv ${base} ${head} -- <path> in the pinned checkout to inspect individual files.\nChanged paths: ${JSON.stringify(paths)}`;
+          : `Full patch: ${patchPath}\nThe patch is too large to inline. Read the complete patch in chunks and inspect the pinned checkout before reaching a verdict. You can also use git diff --no-ext-diff --no-textconv ${base} ${head} -- <path> in the pinned checkout to inspect individual files.\nChanged paths: ${yield* encodePaths(paths).pipe(Effect.mapError((cause) => new LocalReviewError({ reason: "snapshot", cause })))}`;
     }
     yield* Effect.addFinalizer(() =>
       git.removeWorktree({ cwd, path: checkout, force: true }).pipe(Effect.ignore),
