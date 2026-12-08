@@ -44,9 +44,17 @@ shared contracts and persisted state rather than independently deciding when a
 task has settled. Provider execution ending and workspace finalization are separate
 milestones; finalization must preserve Stop, cancellation and rollback behavior.
 
+Generated branch names have a bounded response wait so a stalled naming request
+cannot block an agent from starting on its temporary branch. Shared text-generation
+runners enforce that wait unless the provider times its own response separately
+from startup. Read-only local review capability remains an independent declaration.
+
 The chat's right panel keeps project issue browsing and workspace specifications
 alongside pull requests. Pull request lists and details and issue details load on
 demand, so opening a thread does not load those panels before they are needed.
+The chat status groups watched pull requests into one activity indicator across
+clients. Relay activity updates are bounded per environment, and hosts back off
+when the relay reports that the environment has reached its limit.
 
 Forge and issue tracker drivers load when their operations first need them.
 Repository identity refinement only loads the driver that claimed the repository,
