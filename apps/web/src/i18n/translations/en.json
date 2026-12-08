@@ -22786,7 +22786,6 @@
   "2263d9174fc07d1d": "Resolved",
   "321ba75cad248b55": "Review range",
   "7183c9128b366d76": "Reviewer model",
-  "489cd91b9f7f2858": "The review could not finish. Retry with an available reviewer.",
   "6ff5f9c02b1af3e8": "Review again",
   "4aa549a5d5d1abf0": "Start review",
   "419ae7d08f712fee": "Review designs and local changes before sharing them. Threads can override these defaults.",
@@ -22822,5 +22821,9 @@
   "120ff281b16f588e": "Changes were made after this review. Review the new version before relying on this approval.",
   "d2170cc8554cbb05": "Maximum fix rounds",
   "9cbfb8fc9be6b579": ["Watching pull requests ", ["references"]],
-  "8aa9ad39cfb09049": "Relay is limiting agent activity updates from this environment."
+  "8aa9ad39cfb09049": "Relay is limiting agent activity updates from this environment.",
+  "3c0085c672805310": "The server stopped before this review finished. Retry the review.",
+  "94e91f6c7e9afbfb": "The reviewer could not complete the request. Check the selected model's availability and sign-in, then retry.",
+  "eec513ed2730494a": "The review could not prepare a fixed version of the changes. Check the repository and selected revisions, or choose a smaller range.",
+  "053d7577af9b273a": "The reviewer returned an invalid result. Retry the review."
 }

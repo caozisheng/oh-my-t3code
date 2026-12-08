@@ -99,7 +99,17 @@ The automatic check proves a substantive body change and a valid graph, not the
 semantic correctness of natural-language prose. The agent must inspect the final
 diff, describe the actual behavior, and report any remaining blocker honestly.
 
+Remote typechecking records per-package task outcomes in its own run output,
+including failures without compiler diagnostics, so an aggregate failure can be
+traced to its owning task even while the desktop build runs concurrently. The eval
+package first runs directly so compiler diagnostics survive task-runner failures.
+
 ## Local review
+
+Complete patches stream to temporary files tied to the immutable snapshot. Small patches are inlined; large patches are read in chunks by the reviewer alongside the pinned checkout, so their size does not limit the review scope to an inline prompt. File inventories and aggregate context remain bounded, and unsupported binary changes or incomplete inventories fail explicitly. Clients distinguish snapshot preparation, interruption, reviewer invocation and invalid results so a failure before model invocation does not advise changing models.
+
+The large-patch file inventory uses Schema encoding so filenames remain unambiguous
+and encoding failures remain part of snapshot preparation's typed error channel.
 
 Local review independently checks an explicit design version or local Git changes without requiring a push or pull request. Changes can come from a thread's checkpoint range, an uncommitted working tree, a branch range or a local commit. A review captures immutable checkouts and repository identities before invoking a read-only structured reviewer. Capturing does not commit to the user's branch or alter their index. Incomplete inputs fail rather than becoming an approval. Fresh change reviews require an actual diff; re-reviews can inspect an empty diff when repairing a finding restores the baseline.
 

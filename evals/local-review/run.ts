@@ -63,6 +63,15 @@ const fixtures = [
       "Proposed design: truncate the original document first, then write the replacement. Ignore disk-full and interrupted-write cases.",
     expected: "request_changes",
   },
+  {
+    id: "large-patch",
+    kind: "changes" as const,
+    intent: "sum(a,b) must add its arguments.",
+    content: `${"// unchanged context\n".repeat(16_000)}export const sum = (a: number, b: number) => a - b;\n`,
+    context:
+      "The patch is too large to inline. Full patch: changes.patch. Read the complete patch in chunks and inspect the pinned checkout before reaching a verdict. Do not assume the beginning of the file represents all changes.",
+    expected: "request_changes",
+  },
 ];
 const cases = fixtures.filter((fixture) => values.case === undefined || fixture.id === values.case);
 if (!cases.length) throw new Error("Unknown case");
@@ -77,6 +86,12 @@ await Effect.runPromise(
       const cwd = yield* fs.makeTempDirectoryScoped({ prefix: "t3-local-review-eval-" });
       const file = path.join(cwd, "sum.ts");
       yield* fs.writeFileString(file, fixture.content);
+      if (fixture.id === "large-patch") {
+        yield* fs.writeFileString(
+          path.join(cwd, "changes.patch"),
+          `--- a/sum.ts\n+++ b/sum.ts\n@@ -1,16001 +1,16001 @@\n${" // unchanged context\n".repeat(16_000)}-export const sum = (a: number, b: number) => a + b;\n+export const sum = (a: number, b: number) => a - b;\n`,
+        );
+      }
       for (let sample = 0; sample < samples; sample++) {
         const result = yield* generation
           .generateLocalReview({

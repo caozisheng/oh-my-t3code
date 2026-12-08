@@ -1,0 +1,13 @@
+import type { LocalReview } from "@t3tools/contracts";
+import { msg } from "gt-i18n";
+
+export const localReviewFailureMessages = {
+  interrupted: msg("The server stopped before this review finished. Retry the review."),
+  provider: msg(
+    "The reviewer could not complete the request. Check the selected model's availability and sign-in, then retry.",
+  ),
+  snapshot: msg(
+    "The review could not prepare a fixed version of the changes. Check the repository and selected revisions, or choose a smaller range.",
+  ),
+  invalid_output: msg("The reviewer returned an invalid result. Retry the review."),
+} satisfies Record<NonNullable<LocalReview["failure"]>, string>;
