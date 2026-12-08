@@ -161,8 +161,9 @@ describe("add surface launcher", () => {
       </RightPanelTabs>,
     );
     await userEvent.click(screen.getByRole("button", { name: "Add panel surface" }));
-    const menu = document.querySelector<HTMLElement>('[role="menu"]')!;
-    const menuText = menu.textContent ?? "";
+    const menu = page.getByRole("menu");
+    await expect.element(menu).toBeVisible();
+    const menuText = menu.element().textContent ?? "";
     expect(menuText.indexOf("Side chat")).toBeLessThan(menuText.indexOf("Specs"));
     await userEvent.click(page.getByRole("menuitem", { name: /Specs/ }));
     expect(onAddSpecs).toHaveBeenCalledOnce();
