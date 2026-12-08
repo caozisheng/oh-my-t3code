@@ -77,6 +77,14 @@ chats in the default order. Its existing session cards open threads and Back
 returns to Dashboard. The Settings index no longer lists Dashboard as a settings
 page; navigation preferences continue to control tab order and visibility.
 
+React Native Dashboard session cards show a gold breathing outline while their
+resolved status is working or preparing. The outline animates opacity on the
+native driver without fading card content or blocking list interactions. It stops
+when the card unmounts, Dashboard loses focus, or the app becomes inactive;
+reduced-motion users see a steady outline. Idle and attention-required sessions
+keep their ordinary borders. The Nitro Dashboard retains its static card styling
+until its renderer exposes an accessible repeating animation primitive.
+
 Specification reads are bounded. Ordinary Markdown without opening frontmatter is
 identified from a bounded prefix; oversized or unreadable spec candidates keep the
 scan incomplete and block structural writes. Missing workspace roots fail rather
