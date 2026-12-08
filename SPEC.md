@@ -69,7 +69,9 @@ runners enforce that wait unless the provider times its own response separately
 from startup. Read-only local review capability remains an independent declaration.
 
 The chat's right panel keeps project issue browsing and workspace specifications
-alongside pull requests. Pull request lists and details and issue details load on
+alongside pull requests. Its Add panel surface menu lists Specs directly below
+Side chat; selecting Specs opens the workspace specifications in the right panel.
+Pull request lists and details and issue details load on
 demand, so opening a thread does not load those panels before they are needed.
 The chat status groups watched pull requests into one activity indicator across
 clients. Relay activity updates are bounded per environment, and hosts back off
