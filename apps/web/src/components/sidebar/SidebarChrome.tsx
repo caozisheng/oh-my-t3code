@@ -203,7 +203,7 @@ function SidebarBrandMark({ onBackdrop }: { onBackdrop: boolean }) {
         )}
       >
         {/* oxlint-disable-next-line t3code/no-untranslated-copy -- product wordmark */}
-        {"Oh-My-t3code"}
+        {"Oh-My-T3code"}
       </span>
     </span>
   );

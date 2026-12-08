@@ -184,9 +184,9 @@ describe("DesktopAppIdentity", () => {
 
         const runtimeName = calls.setName[0];
         assert.isDefined(runtimeName);
-        assert.equal(runtimeName, `oh-my-t3code ${stage}`);
+        assert.equal(runtimeName, `Oh-My-T3code ${stage}`);
         assert.match(runtimeName.replaceAll(" ", ""), /^[!#$%&'*+\-.^_`|~0-9A-Za-z]+$/);
-        assert.equal(calls.setAboutPanelOptions[0]?.applicationName, `oh-my-t3code (${stage})`);
+        assert.equal(calls.setAboutPanelOptions[0]?.applicationName, `Oh-My-T3code (${stage})`);
       }),
       { calls, environment },
     );
