@@ -20,7 +20,7 @@ import { useProject } from "../../state/entities";
 import { environmentThreadShells } from "../../state/threads";
 import { SettingsScreen } from "../settings/components/SettingsScreen";
 
-export function DashboardScreen() {
+export function DashboardScreen(props: { readonly workspaceRoot?: boolean }) {
   const gt = useGT();
   const insets = useSafeAreaInsets();
   const threads = visibleDashboardThreads(
@@ -28,7 +28,7 @@ export function DashboardScreen() {
   );
 
   return (
-    <SettingsScreen title={gt`Dashboard`}>
+    <SettingsScreen title={gt`Dashboard`} workspaceRoot={props.workspaceRoot}>
       <LegendList
         data={threads}
         keyExtractor={(thread) => JSON.stringify([thread.environmentId, thread.id])}

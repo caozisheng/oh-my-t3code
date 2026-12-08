@@ -376,6 +376,7 @@ export type TabStackRoutes = {
 } & DetailRoutes;
 
 export type TabRoutes = {
+  DashboardTab: undefined;
   Chats: undefined;
   PullRequests: undefined;
   IssuesTab: undefined;

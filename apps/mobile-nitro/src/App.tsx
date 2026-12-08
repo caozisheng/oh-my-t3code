@@ -24,6 +24,7 @@ import { UsageScreen } from "./features/usage/UsageScreen.tsx";
 import { WidgetSyncCoordinator } from "./widgets/WidgetSyncCoordinator.tsx";
 import { useMessages } from "./i18n/messages.ts";
 import { createSheetSplitNavigator } from "./navigation/createSheetSplitNavigator.tsx";
+import { createSheetStackNavigator } from "./navigation/createSheetStackNavigator.tsx";
 import { detailScreens } from "./navigation/detailScreens.tsx";
 import {
   NAVIGATION_TAB_LABELS,
@@ -41,7 +42,7 @@ import {
 } from "./navigation/rootNavigation.ts";
 import { SplitEmptyDetail } from "./navigation/SplitEmptyDetail.tsx";
 import { subscribeTabSplitLayout } from "./navigation/splitView.ts";
-import type { RootRoutes, TabRoutes, TabStackRoutes, UsageRoutes } from "./routes.ts";
+import type { DetailRoutes, RootRoutes, TabRoutes, TabStackRoutes, UsageRoutes } from "./routes.ts";
 import { beginNewChat } from "./state/newChat.ts";
 import { loadPreferences, preferencesAtom } from "./state/preferences.ts";
 import { resolveAndroidNavigationStyle } from "./state/preferences.logic.ts";
@@ -56,6 +57,7 @@ import { installComposeTab, setAlertButtonTitles, setAndroidNavigationStyle } fr
 const Tabs = createBottomTabNavigator<TabRoutes>();
 const RootStack = createStackNavigator<RootRoutes>();
 const UsageStack = createStackNavigator<UsageRoutes>();
+const DashboardStack = createSheetStackNavigator<DetailRoutes>();
 // Tab roots sit in native split navigators (collapsing to a single stack on phones and expanding
 // to sidebar + detail columns on iPad, iPhone Duo, foldables, and tablets).
 const TabStack = createSheetSplitNavigator<TabStackRoutes>();
@@ -122,6 +124,15 @@ function IssuesTab() {
   );
 }
 
+function DashboardTab() {
+  const m = useMessages();
+  return (
+    <DashboardStack.Navigator initialRouteName="Dashboard" screenOptions={routePresentation}>
+      {detailScreens(m)}
+    </DashboardStack.Navigator>
+  );
+}
+
 function UsageTab() {
   const m = useMessages();
   return (
@@ -141,6 +152,7 @@ function UsageTab() {
 }
 
 const ROUTE_FOR_TAB: Readonly<Record<NavigationTab, keyof TabRoutes>> = {
+  dashboard: "DashboardTab",
   threads: "Chats",
   pullRequests: "PullRequests",
   issues: "IssuesTab",
@@ -253,6 +265,21 @@ function TabsScreen() {
       <Tabs.Navigator key={visibleTabsKey} initialRouteName={initialRouteName}>
         {visibleTabs.map((tab) => {
           switch (tab) {
+            case "dashboard":
+              return (
+                <Tabs.Screen
+                  key="DashboardTab"
+                  name="DashboardTab"
+                  component={DashboardTab}
+                  options={{
+                    title: m(NAVIGATION_TAB_LABELS.dashboard),
+                    tabBarIcon: Platform.select({
+                      ios: { sfSymbol: "square.grid.2x2" },
+                      android: androidSymbolIcons["square.grid.2x2"],
+                    }),
+                  }}
+                />
+              );
             case "threads":
               return (
                 <Tabs.Screen

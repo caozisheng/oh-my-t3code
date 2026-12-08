@@ -66,6 +66,11 @@ image galleries, video previews and document attachments. Native pickers prepare
 uploads before sending; photo imports stream to files, and document selection
 avoids leaving redundant temporary copies.
 
+Both mobile clients expose Dashboard as a main navigation tab, immediately after
+chats in the default order. Its existing session cards open threads and Back
+returns to Dashboard. The Settings index no longer lists Dashboard as a settings
+page; navigation preferences continue to control tab order and visibility.
+
 Specification reads are bounded. Ordinary Markdown without opening frontmatter is
 identified from a bounded prefix; oversized or unreadable spec candidates keep the
 scan incomplete and block structural writes. Missing workspace roots fail rather
