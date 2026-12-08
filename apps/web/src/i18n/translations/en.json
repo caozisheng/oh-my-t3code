@@ -22825,5 +22825,6 @@
   "3c0085c672805310": "The server stopped before this review finished. Retry the review.",
   "94e91f6c7e9afbfb": "The reviewer could not complete the request. Check the selected model's availability and sign-in, then retry.",
   "eec513ed2730494a": "The review could not prepare a fixed version of the changes. Check the repository and selected revisions, or choose a smaller range.",
-  "053d7577af9b273a": "The reviewer returned an invalid result. Retry the review."
+  "053d7577af9b273a": "The reviewer returned an invalid result. Retry the review.",
+  "9fd16cf7c64759a5": "The reviewer could not inspect the required files or patch. Check read access and retry. This review is not an approval."
 }

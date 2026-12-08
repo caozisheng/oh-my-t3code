@@ -66,19 +66,35 @@ const now = DateTime.now.pipe(Effect.map(DateTime.formatIso));
 const encodeFindings = Schema.encodeEffect(Schema.fromJsonString(Schema.Array(LocalReviewFinding)));
 const decodeOutput = Schema.decodeEffect(LocalReviewOutput);
 const terminal = (status: LocalReview["status"]) => status !== "queued" && status !== "running";
-const summary = (review: LocalReview): LocalReviewSummary => ({
-  id: review.id,
-  threadId: review.threadId,
-  kind: review.target.kind,
-  status: review.status,
-  verdict: review.verdict,
-  summary: review.summary,
-  version: review.version,
-  updatedAt: review.updatedAt,
-  findingCount: review.findings.filter(
-    (finding) => finding.state === "open" || finding.state === "addressed",
-  ).length,
-});
+const checkedReview = (review: LocalReview): LocalReview =>
+  review.status === "completed" &&
+  review.verdict === "approve" &&
+  review.inspectionComplete !== true
+    ? {
+        ...review,
+        status: "failed",
+        verdict: null,
+        failure: "blocked",
+        summary:
+          "This approval did not confirm a completed inspection. Review again before relying on it.",
+      }
+    : review;
+const summary = (record: LocalReview): LocalReviewSummary => {
+  const review = checkedReview(record);
+  return {
+    id: review.id,
+    threadId: review.threadId,
+    kind: review.target.kind,
+    status: review.status,
+    verdict: review.verdict,
+    summary: review.summary,
+    version: review.version,
+    updatedAt: review.updatedAt,
+    findingCount: review.findings.filter(
+      (finding) => finding.state === "open" || finding.state === "addressed",
+    ).length,
+  };
+};
 
 const make = Effect.gen(function* () {
   const store = yield* LocalReviews.LocalReviews;
@@ -136,7 +152,7 @@ const make = Effect.gen(function* () {
     return yield* lock.withPermit(
       Effect.gen(function* () {
         const previous = yield* store.get(ref);
-        if (previous.fixRunId) return previous;
+        if (previous.fixRunId) return checkedReview(previous);
         if (previous.status !== "completed" || previous.verdict !== "request_changes")
           return yield* new LocalReviewError({ reason: "unsupported" });
         if (previous.target.kind === "changes" && !(yield* isCurrent(previous, location.cwd)))
@@ -227,6 +243,7 @@ const make = Effect.gen(function* () {
                 ))) &&
             review.target.kind === queued.target.kind &&
             review.status === "completed" &&
+            review.inspectionComplete === true &&
             (queued.target.kind !== "design" ||
               (review.target.kind === "design" && review.target.text === queued.target.text)) &&
             review.version.split(":")[0] === snapshot.version.split(":")[0] &&
@@ -251,6 +268,7 @@ const make = Effect.gen(function* () {
           yield* store.replace(current, {
             ...current,
             status: "completed",
+            inspectionComplete: true,
             verdict: prior.findings.some(
               (finding) => finding.state === "open" || finding.state === "addressed",
             )
@@ -280,6 +298,19 @@ const make = Effect.gen(function* () {
       const output = yield* decodeOutput(raw).pipe(
         Effect.mapError((cause) => new LocalReviewError({ reason: "invalid_output", cause })),
       );
+      if (output.verdict === "blocked") {
+        yield* store.replace(current, {
+          ...current,
+          status: "failed",
+          verdict: null,
+          failure: "blocked",
+          inspectionComplete: false,
+          summary: output.summary,
+          updatedAt: yield* now,
+        });
+        return;
+      }
+      const verdict = output.verdict;
       yield* lock.withPermit(
         Effect.gen(function* () {
           const previous = queued.previousReviewId
@@ -349,9 +380,10 @@ const make = Effect.gen(function* () {
           yield* store.replace(current, {
             ...current,
             status: "completed",
-            verdict: blocked ? "request_changes" : output.verdict,
+            inspectionComplete: true,
+            verdict: blocked ? "request_changes" : verdict,
             summary:
-              output.verdict === "approve" && blocked
+              verdict === "approve" && blocked
                 ? "Earlier findings still need independent verification."
                 : output.summary,
             findings: combined,
@@ -409,7 +441,7 @@ const make = Effect.gen(function* () {
     function* (ref) {
       yield* workspace(ref.threadId);
       const previous = yield* store.get(ref);
-      if (terminal(previous.status)) return previous;
+      if (terminal(previous.status)) return checkedReview(previous);
       const cancelled = { ...previous, status: "cancelled" as const, updatedAt: yield* now };
       if (!(yield* store.replace(previous, cancelled))) return yield* cancel(ref);
       yield* FiberMap.remove(fibers, previous.id);
@@ -434,7 +466,7 @@ const make = Effect.gen(function* () {
     }),
     get: Effect.fn("LocalReviewService.get")(function* (ref) {
       const location = yield* workspace(ref.threadId);
-      const record = yield* store.get(ref);
+      const record = checkedReview(yield* store.get(ref));
       if (record.status !== "completed" || record.target.kind === "design") return record;
       const current =
         record.target.sourceKind === "commit" ||
@@ -448,7 +480,7 @@ const make = Effect.gen(function* () {
         Effect.gen(function* () {
           const existing = yield* store.list(input.threadId);
           const duplicate = yield* store.findRequest(input.threadId, input.requestId);
-          if (duplicate) return duplicate;
+          if (duplicate) return checkedReview(duplicate);
           let target = input.target;
           const repositories: Snapshot.ReviewRepositoryTarget[] = [];
           const records = yield* projections
@@ -611,7 +643,7 @@ const make = Effect.gen(function* () {
         Stream.take(1),
         Stream.runDrain,
       );
-      return yield* store.get(ref);
+      return checkedReview(yield* store.get(ref));
     }),
   });
 });

@@ -2,6 +2,9 @@ import type { LocalReview } from "@t3tools/contracts";
 import { msg } from "gt-i18n";
 
 export const localReviewFailureMessages = {
+  blocked: msg(
+    "The reviewer could not inspect the required files or patch. Check read access and retry. This review is not an approval.",
+  ),
   interrupted: msg("The server stopped before this review finished. Retry the review."),
   provider: msg(
     "The reviewer could not complete the request. Check the selected model's availability and sign-in, then retry.",

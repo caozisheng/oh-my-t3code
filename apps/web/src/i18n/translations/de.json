@@ -23193,5 +23193,6 @@
   "3c0085c672805310": "Der Server wurde vor Abschluss der Prüfung beendet. Starte die Prüfung erneut.",
   "94e91f6c7e9afbfb": "Die Anfrage konnte nicht abgeschlossen werden. Prüfe die Verfügbarkeit des gewählten Modells und die Anmeldung und versuche es erneut.",
   "eec513ed2730494a": "Der Prüfstand konnte nicht vorbereitet werden. Prüfe Repository und gewählte Revisionen oder verkleinere den Umfang.",
-  "053d7577af9b273a": "Das Prüfmodell hat ein ungültiges Ergebnis geliefert. Starte die Prüfung erneut."
+  "053d7577af9b273a": "Das Prüfmodell hat ein ungültiges Ergebnis geliefert. Starte die Prüfung erneut.",
+  "9fd16cf7c64759a5": "Das Prüfmodell konnte die erforderlichen Dateien oder den Patch nicht prüfen. Prüfe die Leserechte und versuche es erneut. Diese Prüfung ist keine Freigabe."
 }

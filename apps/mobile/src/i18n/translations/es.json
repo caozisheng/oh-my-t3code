@@ -13976,5 +13976,6 @@
   "3c0085c672805310": "El servidor se detuvo antes de terminar la revisión. Vuelve a intentarlo.",
   "94e91f6c7e9afbfb": "El revisor no pudo completar la solicitud. Comprueba la disponibilidad del modelo seleccionado y el inicio de sesión, y vuelve a intentarlo.",
   "eec513ed2730494a": "No se pudo preparar la versión para revisar. Comprueba el repositorio y las revisiones seleccionadas, o reduce el alcance.",
-  "053d7577af9b273a": "El revisor devolvió un resultado no válido. Vuelve a intentar la revisión."
+  "053d7577af9b273a": "El revisor devolvió un resultado no válido. Vuelve a intentar la revisión.",
+  "9fd16cf7c64759a5": "El revisor no pudo inspeccionar los archivos o el parche necesarios. Comprueba los permisos de lectura y vuelve a intentarlo. Esta revisión no es una aprobación."
 }

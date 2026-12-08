@@ -54,13 +54,19 @@ export const LocalReviewFindingOutput = Schema.Struct({
 );
 
 export const LocalReviewOutput = Schema.Struct({
-  verdict: Schema.Literals(["approve", "request_changes"]),
+  verdict: Schema.Literals(["approve", "request_changes", "blocked"]),
+  inspectionComplete: Schema.Boolean,
   summary: TrimmedNonEmptyString.check(Schema.isMaxLength(8000)),
   findings: Schema.Array(LocalReviewFindingOutput).check(Schema.isMaxLength(100)),
   resolvedFindingIds: Schema.optionalKey(Schema.Array(ReviewId).check(Schema.isMaxLength(100))),
 }).check(
   Schema.makeFilter((output) =>
-    output.verdict === "approve" ? output.findings.length === 0 : output.findings.length > 0,
+    output.verdict === "blocked"
+      ? !output.inspectionComplete &&
+        output.findings.length === 0 &&
+        (output.resolvedFindingIds?.length ?? 0) === 0
+      : output.inspectionComplete &&
+        (output.verdict === "approve" ? output.findings.length === 0 : output.findings.length > 0),
   ),
 );
 export type LocalReviewOutput = typeof LocalReviewOutput.Type;
@@ -114,8 +120,9 @@ export const LocalReview = Schema.Struct({
   summary: Schema.String,
   findings: Schema.Array(LocalReviewFinding),
   failure: Schema.NullOr(
-    Schema.Literals(["interrupted", "provider", "snapshot", "invalid_output"]),
+    Schema.Literals(["interrupted", "provider", "snapshot", "invalid_output", "blocked"]),
   ),
+  inspectionComplete: Schema.optionalKey(Schema.Boolean),
   previousReviewId: Schema.optionalKey(ReviewId),
   current: Schema.optionalKey(Schema.Boolean),
   fixRounds: Schema.optionalKey(Schema.Int.check(Schema.isGreaterThanOrEqualTo(0))),

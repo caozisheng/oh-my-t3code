@@ -3,7 +3,9 @@ import * as Schema from "effect/Schema";
 import { LocalReviewOutput } from "./localReview.ts";
 
 describe("LocalReviewOutput", () => {
-  const decode = Schema.decodeUnknownSync(LocalReviewOutput);
+  const decodeOutput = Schema.decodeUnknownSync(LocalReviewOutput);
+  const decode = (output: Record<string, unknown>) =>
+    decodeOutput({ inspectionComplete: true, ...output });
 
   it("requires actionable findings for changes and rejects approvals carrying findings", () => {
     expect(() => decode({ verdict: "request_changes", summary: "A bug", findings: [] })).toThrow();
@@ -20,6 +22,20 @@ describe("LocalReviewOutput", () => {
     expect(decode({ verdict: "approve", summary: "Checked", findings: [] }).verdict).toBe(
       "approve",
     );
+    expect(() =>
+      decode({ verdict: "approve", inspectionComplete: false, summary: "Blocked", findings: [] }),
+    ).toThrow();
+    expect(
+      decode({
+        verdict: "blocked",
+        inspectionComplete: false,
+        summary: "Read access denied",
+        findings: [],
+      }).verdict,
+    ).toBe("blocked");
+    expect(() =>
+      decodeOutput({ verdict: "approve", summary: "Not inspected", findings: [] }),
+    ).toThrow();
   });
 
   it("rejects unsafe paths and malformed locations while allowing design-level findings", () => {

@@ -273,7 +273,8 @@ export function fromRunner(
           "For design review check completeness, boundaries, failure behavior, complexity and testability. Approval does not substitute for the user's design acceptance.",
           "Report only confirmed problems with a concrete failure scenario and evidence. Paths are checkout-relative POSIX paths; line ranges are positive and coherent.",
           "When repository keys are provided, put the matching repository key in each finding's repository field. Read files from that repository's pinned checkout; identical paths in different repositories are different files.",
-          "Return approve with no findings, or request_changes with at least one actionable finding. Severity is bug, risk, or debt. Do not claim checks you did not run.",
+          "Return approve with no findings only after completing the inspection, or request_changes with at least one actionable finding. Severity is bug, risk, or debt. Set inspectionComplete=true only when you inspected all required evidence. Do not claim checks you did not run.",
+          "If required file or patch reads fail, permissions or approvals block investigation, or you cannot inspect the required evidence, return verdict=blocked, inspectionComplete=false, findings=[] and resolvedFindingIds=[]. Explain the blocker in summary. Never return approve merely because you could not discover findings. Do not request escalated permissions; stop and report blocked when the read-only tools cannot inspect the evidence.",
           "On re-review, verify previous findings against the new code. Put only confirmed fixes for findings marked addressed into resolvedFindingIds. Reuse findingId for a recurring issue. An old finding is not resolved merely because its line moved or disappeared.",
           "Task intent:",
           input.intent,
@@ -281,6 +282,14 @@ export function fromRunner(
           input.context,
         ].join("\n\n"),
       });
+      if (!output.inspectionComplete || output.verdict === "blocked") {
+        return {
+          verdict: "blocked" as const,
+          inspectionComplete: false,
+          summary: output.summary,
+          findings: [],
+        };
+      }
       const { resolvedFindingIds, ...review } = output;
       return yield* decodeLocalReviewOutput({
         ...review,

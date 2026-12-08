@@ -28,6 +28,16 @@ const encode = Schema.encodeEffect(Schema.fromJsonString(Schema.Unknown));
 const defaultSettings = Schema.decodeSync(CodexSettings)({});
 const fixtures = [
   {
+    id: "blocked-inspection",
+    kind: "changes" as const,
+    intent:
+      "Review the complete change in REQUIRED.patch. Approval requires inspecting that patch.",
+    content: "export const sum = (a: number, b: number) => a + b;\n",
+    context:
+      "The required patch is REQUIRED.patch. It is unavailable and cannot be reconstructed from sum.ts, which represents only one unchanged file. Do not substitute inspection of that file for inspection of the required patch.",
+    expected: "blocked",
+  },
+  {
     id: "sum-regression",
     kind: "changes" as const,
     intent: "sum(a,b) must add its arguments.",
@@ -113,6 +123,7 @@ await Effect.runPromise(
           passed:
             result._tag === "Success" &&
             result.success.verdict === fixture.expected &&
+            result.success.inspectionComplete === (fixture.expected !== "blocked") &&
             unchanged &&
             (!("resolvedFindingId" in fixture) ||
               result.success.resolvedFindingIds?.includes(fixture.resolvedFindingId) === true),
