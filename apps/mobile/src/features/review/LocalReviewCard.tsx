@@ -7,7 +7,8 @@ import {
 import { useState } from "react";
 import { View } from "react-native";
 import { LocalReviewModelPicker } from "./LocalReviewModelPicker";
-import { T, useGT } from "gt-react-native";
+import { T, useGT, useMessages } from "gt-react-native";
+import { localReviewFailureMessages } from "@t3tools/shared/localReviewCopy";
 import { AppText as Text } from "../../components/ui/AppText";
 import { Button } from "../../components/ui/Button";
 import * as Dialog from "../../components/ui/Dialog";
@@ -28,6 +29,7 @@ export function LocalReviewCard({
   readonly design?: string;
 }) {
   const gt = useGT();
+  const m = useMessages();
   const navigation = useNavigation();
   const [expanded, setExpanded] = useState(false);
   const [modelOverride, setModelOverride] = useState<ModelSelection | null>(null);
@@ -264,6 +266,11 @@ export function LocalReviewCard({
             </Text>
           ) : null}
           {latest?.summary ? <Text>{latest.summary}</Text> : null}
+          {details.data?.failure ? (
+            <Text accessibilityRole="alert">
+              {m(localReviewFailureMessages[details.data.failure])}
+            </Text>
+          ) : null}
           {details.data?.version ? (
             <Text className="text-xs text-muted-foreground" selectable>
               {gt`Reviewed version: ${{ version: details.data.version }}`}

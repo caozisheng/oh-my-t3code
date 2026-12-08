@@ -165,7 +165,17 @@ jobs:
         run: |
           (
             set +e
-            vpr typecheck
+            (
+              cd evals
+              vp exec effect-tsgo tsrs --noEmit --pretty false
+            )
+            eval_status=$?
+            if [ "$eval_status" -ne 0 ]; then
+              echo "evals typecheck exited with $eval_status"
+              echo "$eval_status" > "$RUNNER_TEMP/typecheck-status"
+              exit "$eval_status"
+            fi
+            vp run -r --cache --concurrency-limit 4 --verbose typecheck
             echo "$?" > "$RUNNER_TEMP/typecheck-status"
           ) > "$RUNNER_TEMP/typecheck.log" 2>&1 < /dev/null &
 

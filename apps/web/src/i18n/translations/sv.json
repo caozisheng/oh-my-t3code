@@ -22928,7 +22928,6 @@
   "2263d9174fc07d1d": "Löst",
   "321ba75cad248b55": "Granskningsomfång",
   "7183c9128b366d76": "Granskningsmodell",
-  "489cd91b9f7f2858": "Granskningen kunde inte slutföras. Försök med en tillgänglig modell.",
   "6ff5f9c02b1af3e8": "Granska igen",
   "4aa549a5d5d1abf0": "Starta granskning",
   "419ae7d08f712fee": "Granska design och lokala ändringar före delning. Trådar kan åsidosätta dessa standardvärden.",
@@ -22964,5 +22963,9 @@
   "120ff281b16f588e": "Ändringar har gjorts efter granskningen. Granska den nya versionen innan du litar på godkännandet.",
   "d2170cc8554cbb05": "Högsta antal åtgärdsomgångar",
   "9cbfb8fc9be6b579": ["Bevakar pull requests ", ["references"]],
-  "8aa9ad39cfb09049": "Reläet begränsar uppdateringar av agentaktivitet från den här miljön."
+  "8aa9ad39cfb09049": "Reläet begränsar uppdateringar av agentaktivitet från den här miljön.",
+  "3c0085c672805310": "Servern stoppades innan granskningen blev klar. Försök igen.",
+  "94e91f6c7e9afbfb": "Granskaren kunde inte slutföra begäran. Kontrollera att den valda modellen är tillgänglig och att du är inloggad och försök igen.",
+  "eec513ed2730494a": "Det gick inte att förbereda en ögonblicksbild för granskning. Kontrollera arkivet och valda revisioner eller minska omfattningen.",
+  "053d7577af9b273a": "Granskaren returnerade ett ogiltigt resultat. Försök igen."
 }

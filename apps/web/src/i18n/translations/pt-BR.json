@@ -23095,7 +23095,6 @@
   "2263d9174fc07d1d": "Resolvido",
   "321ba75cad248b55": "Escopo da revisão",
   "7183c9128b366d76": "Modelo revisor",
-  "489cd91b9f7f2858": "A revisão não terminou. Tente novamente com um revisor disponível.",
   "6ff5f9c02b1af3e8": "Revisar novamente",
   "4aa549a5d5d1abf0": "Iniciar revisão",
   "419ae7d08f712fee": "Revise designs e alterações locais antes de compartilhar. As conversas podem substituir esses padrões.",
@@ -23131,5 +23130,9 @@
   "120ff281b16f588e": "Houve alterações após esta revisão. Revise a nova versão antes de confiar nesta aprovação.",
   "d2170cc8554cbb05": "Máximo de rodadas de correção",
   "9cbfb8fc9be6b579": ["Monitorando os pull requests ", ["references"]],
-  "8aa9ad39cfb09049": "O relay está limitando as atualizações de atividade do agente deste ambiente."
+  "8aa9ad39cfb09049": "O relay está limitando as atualizações de atividade do agente deste ambiente.",
+  "3c0085c672805310": "O servidor parou antes de concluir a revisão. Tente novamente.",
+  "94e91f6c7e9afbfb": "O revisor não conseguiu concluir a solicitação. Verifique a disponibilidade do modelo selecionado e o login e tente novamente.",
+  "eec513ed2730494a": "Não foi possível preparar a versão para revisão. Verifique o repositório e as revisões selecionadas ou reduza o escopo.",
+  "053d7577af9b273a": "O revisor retornou um resultado inválido. Tente novamente."
 }

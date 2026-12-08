@@ -3,6 +3,7 @@
   "private": true,
   "type": "module",
   "exports": {
+    "./localReviewCopy": "./src/localReviewCopy.ts",
     "./taskPlan": {
       "types": "./src/taskPlan.ts",
       "import": "./src/taskPlan.ts"
