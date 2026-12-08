@@ -26,6 +26,12 @@ the distributed assets and check that they agree with their sources.
 
 ## Execution boundaries
 
+Windows desktop releases retain a bounded loose-file payload, including prepared
+server bytecode. The 160-file budget accommodates the current 141-file native
+build while rejecting unexpected unpacking growth. ASAR structure, required native
+files, optional WSL runtime archives and packaged runtime probes remain release
+checks.
+
 Android APK releases identify builds by application version and source commit.
 Different commits publish to distinct tags even when the app version is unchanged.
 Retries reuse the matching release and replace its APK asset; new releases remain
