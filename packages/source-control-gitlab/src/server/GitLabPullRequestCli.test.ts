@@ -2056,6 +2056,70 @@ layer("GitLabPullRequestCli.layer", (it) => {
       }),
   );
 
+  it.effect("detects job failures and retries when pipeline totals stay unchanged", () =>
+    Effect.gen(function* () {
+      let jobs = [
+        { id: "gid://gitlab/Ci::Build/1", name: "lint", status: "FAILED" },
+        { id: "gid://gitlab/Ci::Build/2", name: "test", status: "RUNNING" },
+      ];
+      mockedExecute.mockImplementation((request) => {
+        const { query } = JSON.parse(request.stdin ?? "{}") as { query: string };
+        // GitLab applies jobKind to the connection, so a bridge-only read omits both builds.
+        const nodes = /jobKind:\s*BRIDGE/.test(query) ? [] : jobs;
+        return Effect.succeed(
+          output(
+            JSON.stringify({
+              data: {
+                project: {
+                  mergeRequest: {
+                    state: "opened",
+                    mergeStatusEnum: "CAN_BE_MERGED",
+                    conflicts: false,
+                    diffHeadSha: "head",
+                    userPermissions: { updateMergeRequest: true },
+                    headPipeline: {
+                      id: "gid://gitlab/Ci::Pipeline/9",
+                      status: "RUNNING",
+                      succeeded: { count: 0 },
+                      failed: { count: 1 },
+                      stopped: { count: 0 },
+                      jobs: {
+                        pageInfo: { hasNextPage: false },
+                        nodes: nodes.map((job) => ({
+                          ...job,
+                          allowFailure: false,
+                          downstreamPipeline: null,
+                        })),
+                      },
+                    },
+                    userNotesCount: 0,
+                    notes: { nodes: [] },
+                  },
+                },
+              },
+            }),
+          ),
+        );
+      });
+      const cli = yield* GitLabPullRequestCli.GitLabPullRequestCli;
+      const reference = { cwd: "/w", repository: "acme/web", host: "gitlab.com", number: 7 };
+      const failed = yield* cli.getMergeRequestWatchFingerprint(reference);
+      jobs = jobs.map((job) => ({
+        ...job,
+        status: job.status === "FAILED" ? "RUNNING" : "FAILED",
+      }));
+      const swapped = yield* cli.getMergeRequestWatchFingerprint(reference);
+      jobs = jobs.map((job) => ({ ...job, id: `${job.id}0` }));
+      const retried = yield* cli.getMergeRequestWatchFingerprint(reference);
+      assert.isNotNull(failed);
+      assert.isNotNull(swapped);
+      assert.isNotNull(retried);
+      expect(swapped.status).not.toBe(failed.status);
+      expect(retried.status).not.toBe(swapped.status);
+      expect(swapped.remarks).toBe(failed.remarks);
+    }),
+  );
+
   describe("the head pipeline's stages", () => {
     const pipeline = {
       id: 9,

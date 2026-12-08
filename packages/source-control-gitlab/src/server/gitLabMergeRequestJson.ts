@@ -2189,8 +2189,8 @@ export function decodeMergeRequestFileStatsJson(raw: string): Result.Result<
 /**
  * One cheap read that tells a watch whether anything it reports on changed. Edits to comments
  * older than the newest 100 are missed here and left to the watch's periodic full reread.
- * Finished job counts move whenever one job settles while its pipeline still runs, and bridge
- * jobs are read because their downstream pipelines are checks of their own.
+ * Job identities and states catch retries and exchanged failures even when totals stay the same.
+ * Counts still detect progress beyond the bounded first page; incomplete pages keep full reads going.
  */
 export const MERGE_REQUEST_WATCH_FINGERPRINT_GRAPHQL_QUERY = `query($fullPath: ID!, $iid: String!) {
   project(fullPath: $fullPath) {
@@ -2202,9 +2202,9 @@ export const MERGE_REQUEST_WATCH_FINGERPRINT_GRAPHQL_QUERY = `query($fullPath: I
         succeeded: jobs(retried: false, statuses: [SUCCESS]) { count }
         failed: jobs(retried: false, statuses: [FAILED]) { count }
         stopped: jobs(retried: false, statuses: [CANCELED, SKIPPED]) { count }
-        jobs(jobKind: BRIDGE, retried: false, first: 100) {
+        jobs(retried: false, first: 100) {
           pageInfo { hasNextPage }
-          nodes { name status downstreamPipeline { id status } }
+          nodes { id name status allowFailure downstreamPipeline { id status } }
         }
       }
       userNotesCount
@@ -2217,8 +2217,6 @@ export const MERGE_REQUEST_WATCH_FINGERPRINT_GRAPHQL_QUERY = `query($fullPath: I
 
 const PipelineIdentitySchema = Schema.Struct({ id: Schema.String, status: Schema.String });
 const JobCountSchema = Schema.NullOr(Schema.Struct({ count: Schema.Int }));
-// GitLab's connection `count` stops at its default limit and answers `limit + 1` above it.
-const JOB_COUNT_LIMIT = 1000;
 
 const decodeMergeRequestWatchFingerprint = decodeJsonResult(
   Schema.Struct({
@@ -2245,8 +2243,10 @@ const decodeMergeRequestWatchFingerprint = decodeJsonResult(
                       nodes: Schema.Array(
                         Schema.NullOr(
                           Schema.Struct({
+                            id: Schema.NullOr(Schema.String),
                             name: Schema.NullOr(Schema.String),
                             status: Schema.NullOr(Schema.String),
+                            allowFailure: Schema.NullOr(Schema.Boolean),
                             downstreamPipeline: Schema.NullOr(PipelineIdentitySchema),
                           }),
                         ),
@@ -2295,18 +2295,31 @@ export function decodeMergeRequestWatchFingerprintJson(
   const jobCounts = [pipeline?.succeeded, pipeline?.failed, pipeline?.stopped].map(
     (jobs) => jobs?.count ?? null,
   );
-  // Past a capped count or the first bridge page, a job can settle without moving the status.
   const seesEveryJob =
-    pipeline?.jobs?.pageInfo.hasNextPage !== true &&
-    jobCounts.every((count) => count === null || count <= JOB_COUNT_LIMIT);
-  const bridges = (pipeline?.jobs?.nodes ?? [])
+    pipeline === null ||
+    (pipeline.jobs !== null &&
+      !pipeline.jobs.pageInfo.hasNextPage &&
+      pipeline.jobs.nodes.every(
+        (job) =>
+          job !== null &&
+          job.id !== null &&
+          job.name !== null &&
+          job.status !== null &&
+          job.allowFailure !== null,
+      ));
+  const jobs = (pipeline?.jobs?.nodes ?? [])
     .flatMap((job) =>
       job === null
         ? []
         : [
-            [job.name, job.status, job.downstreamPipeline?.id, job.downstreamPipeline?.status]
-              .map((part) => part ?? "")
-              .join(":"),
+            JSON.stringify([
+              job.id,
+              job.name,
+              job.status,
+              job.allowFailure,
+              job.downstreamPipeline?.id,
+              job.downstreamPipeline?.status,
+            ]),
           ],
     )
     .toSorted()
@@ -2321,7 +2334,7 @@ export function decodeMergeRequestWatchFingerprintJson(
       pipeline?.id ?? "",
       pipeline?.status ?? "",
       jobCounts.map((count) => count ?? "").join("/"),
-      bridges,
+      jobs,
     ].join(" "),
     remarks: [mr.userNotesCount ?? "", newestEdit].join(" "),
     // GraphQL never asks GitLab to recheck mergeability. The REST detail read does, but only for
