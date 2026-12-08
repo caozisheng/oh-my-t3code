@@ -23,6 +23,13 @@ it.effect.each(["merge"] as const)(
           TestSourceControlHost.layer({
             process: {
               run: (input) => {
+                if (input.command === "git") {
+                  return Effect.succeed(
+                    TestSourceControlHost.processOutput(
+                      `gitlab\thttps://${otherHost}/acme/web.git (fetch)\n`,
+                    ),
+                  );
+                }
                 // glab prefers a remote named `gitlab` to `origin`. The checkout's
                 // selected repository must still own every request and mutation.
                 const host = input.env?.GITLAB_API_HOST ?? input.env?.GITLAB_HOST ?? otherHost;

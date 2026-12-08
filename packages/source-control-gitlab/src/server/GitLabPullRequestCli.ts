@@ -1099,6 +1099,7 @@ export const make = Effect.gen(function* () {
     gitlab.execute({
       cwd: input.cwd,
       host: input.host,
+      inferApiProtocolFromRemote: true,
       args: [
         "api",
         input.path,

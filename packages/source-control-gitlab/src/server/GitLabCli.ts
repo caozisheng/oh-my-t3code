@@ -593,6 +593,7 @@ export const make = Effect.gen(function* () {
               const remoteUrl = line.trim().split(/\s+/)[1] ?? "";
               const remote = parseGitRemoteHost(remoteUrl);
               if (remote?.hostname !== hostname) continue;
+              if (host !== hostname && remote.host !== host) continue;
               const protocol = apiProtocolOf(remoteUrl);
               if (protocol !== undefined) return { host: remote.host, protocol };
             }
@@ -630,7 +631,9 @@ export const make = Effect.gen(function* () {
     mapError: (error: VcsError) => GitLabCliError,
   ) {
     const inferredApiHost =
-      input.inferApiProtocolFromRemote === true && input.host !== undefined
+      input.inferApiProtocolFromRemote === true &&
+      input.host !== undefined &&
+      apiProtocolOf(input.host) === undefined
         ? yield* Cache.get(
             remoteApiProtocols,
             remoteProtocolCacheKey(input.cwd, hostOf(input.host)),

@@ -10,6 +10,7 @@ import * as HostProcess from "@t3tools/shared/HostProcess";
 import type * as SourceControlHost from "@t3tools/source-control-core/server/SourceControlHost";
 import * as TestSourceControlHost from "@t3tools/source-control-testing/TestSourceControlHost";
 import * as GitLabCli from "./GitLabCli.ts";
+import * as GitLabPullRequestCli from "./GitLabPullRequestCli.ts";
 
 const mockedRun = vi.fn<SourceControlHost.SourceControlHost["Service"]["process"]["run"]>();
 const layer = it.layer(
@@ -357,40 +358,65 @@ layer("GitLabCli.layer", (it) => {
     }),
   );
 
-  it.effect("uses a matching HTTP remote when the named host has no scheme", () =>
-    Effect.gen(function* () {
-      mockedRun.mockImplementation((input) =>
-        Effect.succeed(
-          processOutput(
-            input.command === "git"
-              ? "origin\thttp://192.168.110.77:8929/rimelynx/platform/cyclehub.git (fetch)\n"
-              : "{}",
+  it.effect.each([
+    { host: "192.168.110.77", authority: "192.168.110.77:8929", protocol: "http" },
+    { host: "192.168.110.77:8443", authority: "192.168.110.77:8443", protocol: undefined },
+    { host: "https://192.168.110.77", authority: "192.168.110.77", protocol: "https" },
+  ])(
+    "resolves merge request watch address $host without overriding explicit addresses",
+    ({ host, authority, protocol }) =>
+      Effect.gen(function* () {
+        mockedRun.mockImplementation((input) =>
+          Effect.succeed(
+            processOutput(
+              input.command === "git"
+                ? "origin\thttp://192.168.110.77:8929/rimelynx/platform/cyclehub.git (fetch)\n"
+                : JSON.stringify({
+                    data: {
+                      project: {
+                        mergeRequest: {
+                          state: "opened",
+                          mergeStatusEnum: "CAN_BE_MERGED",
+                          conflicts: false,
+                          diffHeadSha: "head",
+                          userPermissions: { updateMergeRequest: true },
+                          headPipeline: null,
+                          userNotesCount: 0,
+                          notes: { nodes: [] },
+                        },
+                      },
+                    },
+                  }),
+            ),
           ),
-        ),
-      );
+        );
 
-      const glab = yield* GitLabCli.GitLabCli;
-      yield* glab.execute({
-        cwd: "/repo",
-        host: "192.168.110.77",
-        inferApiProtocolFromRemote: true,
-        args: ["api", "user"],
-      });
+        const glab = yield* GitLabCli.GitLabCli;
+        const cli = yield* GitLabPullRequestCli.make.pipe(
+          Effect.provideService(GitLabCli.GitLabCli, glab),
+        );
+        const fingerprint = yield* cli.getMergeRequestWatchFingerprint({
+          cwd: "/repo",
+          host,
+          repository: "rimelynx/platform/cyclehub",
+          number: 212,
+        });
+        expect(fingerprint?.coversDetail).toBe(true);
 
-      expect(mockedRun).toHaveBeenCalledWith(
-        expect.objectContaining({
-          command: "glab",
-          env: {
-            GITLAB_API_HOST: "192.168.110.77:8929",
-            GITLAB_HOST: "192.168.110.77:8929",
-            API_PROTOCOL: "http",
-            GITLAB_TOKEN: "",
-            GITLAB_ACCESS_TOKEN: "",
-            OAUTH_TOKEN: "",
-          },
-        }),
-      );
-    }),
+        expect(mockedRun).toHaveBeenCalledWith(
+          expect.objectContaining({
+            command: "glab",
+            env: {
+              GITLAB_API_HOST: authority,
+              GITLAB_HOST: authority,
+              ...(protocol === undefined ? {} : { API_PROTOCOL: protocol }),
+              GITLAB_TOKEN: "",
+              GITLAB_ACCESS_TOKEN: "",
+              OAUTH_TOKEN: "",
+            },
+          }),
+        );
+      }),
   );
 
   it.effect.each([

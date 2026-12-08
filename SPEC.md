@@ -82,6 +82,12 @@ failure allowances alongside pipeline totals and downstream pipeline states. A
 retry or a different failing job triggers fresh CI details even when aggregate
 counts stay unchanged. Job reads stay bounded; incomplete job pages cannot claim
 complete coverage and keep detail polling active while work is pending.
+Merge request API calls recover a matching checkout remote's HTTP protocol and
+custom port when a saved host contains only its hostname. Fingerprints, CI details
+and comments use that same cached address resolution, so existing watches can
+establish their baseline on self-hosted GitLab without being recreated. Explicit
+origins remain authoritative; protocol inference for a specified port requires a
+remote on that same authority.
 
 Forge and issue tracker drivers load when their operations first need them.
 Repository identity refinement only loads the driver that claimed the repository,
