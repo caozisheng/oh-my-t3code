@@ -310,6 +310,7 @@ const make = Effect.gen(function* () {
         });
         return;
       }
+      const verdict = output.verdict;
       yield* lock.withPermit(
         Effect.gen(function* () {
           const previous = queued.previousReviewId
@@ -380,9 +381,9 @@ const make = Effect.gen(function* () {
             ...current,
             status: "completed",
             inspectionComplete: true,
-            verdict: blocked ? "request_changes" : output.verdict,
+            verdict: blocked ? "request_changes" : verdict,
             summary:
-              output.verdict === "approve" && blocked
+              verdict === "approve" && blocked
                 ? "Earlier findings still need independent verification."
                 : output.summary,
             findings: combined,

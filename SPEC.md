@@ -148,7 +148,9 @@ Review does not authorize a commit, push, pull request or user acceptance of a d
 
 Reviewer output must explicitly confirm completed inspection. A blocked verdict,
 or an incomplete inspection even when labelled approve, fails the review with no
-approval and preserves prior findings and repair counts. Required reads denied by
+approval and preserves prior findings and repair counts. Only a completed inspection's
+approve or request_changes verdict can enter the final finding reconciliation.
+Required reads denied by
 permissions must be reported as blocked, without escalation or invented findings.
 Headless Codex investigation retains its read-only sandbox and disables interactive
 approval requests. Approvals from the earlier protocol lack inspection confirmation
