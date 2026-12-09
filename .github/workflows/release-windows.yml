@@ -2,11 +2,6 @@ name: Windows desktop release
 
 on:
   workflow_dispatch:
-    inputs:
-      version:
-        description: Internal app version (blank advances the updater version; release name follows upstream)
-        required: false
-        type: string
 
 concurrency:
   group: desktop-stable-release
@@ -39,7 +34,6 @@ jobs:
         id: build
         env:
           GH_TOKEN: ${{ github.token }}
-          REQUESTED_VERSION: ${{ inputs.version }}
         run: |
           $commit = (git rev-parse HEAD).Trim()
           if ($LASTEXITCODE -ne 0) { throw 'Could not resolve the main commit' }
@@ -47,14 +41,12 @@ jobs:
           if ($upstreamVersion -notmatch '^\d+\.\d+\.\d+$') { throw 'Expected a stable upstream version' }
           $releaseVersion = "$upstreamVersion.$($commit.Substring(0, 8))"
           $tag = "v$releaseVersion"
-          $version = $upstreamVersion
+          $version = "$upstreamVersion-g$($commit.Substring(0, 8))"
           $releases = gh release list --repo $env:GITHUB_REPOSITORY --limit 100 --json tagName,isDraft,isPrerelease,publishedAt | ConvertFrom-Json
           if ($LASTEXITCODE -ne 0) { throw 'Could not check published releases' }
           $existing = $releases | Where-Object tagName -eq $tag | Select-Object -First 1
-          $published = $null
           $stable = $releases | Where-Object { -not $_.isDraft -and -not $_.isPrerelease -and $_.tagName -match '^v\d+\.\d+\.\d+(?:\.[0-9a-f]{8})?$' } | Sort-Object publishedAt -Descending | Select-Object -First 1
           $metadataDir = Join-Path $env:RUNNER_TEMP 'windows-release-metadata'
-          $existingVersion = $null
           foreach ($source in @($existing, $stable) | Where-Object { $_ } | Sort-Object tagName -Unique) {
             $assets = gh release view $source.tagName --repo $env:GITHUB_REPOSITORY --json assets | ConvertFrom-Json
             if ($LASTEXITCODE -ne 0) { throw 'Could not read release assets' }
@@ -62,26 +54,26 @@ jobs:
               gh release download $source.tagName --pattern release.json --dir $metadataDir --clobber --repo $env:GITHUB_REPOSITORY
               if ($LASTEXITCODE -ne 0) { throw 'Could not read release compatibility metadata' }
               $metadata = Get-Content (Join-Path $metadataDir 'release.json') -Raw | ConvertFrom-Json
-              if ($metadata.version -notmatch '^\d+\.\d+\.\d+$') { throw 'Invalid internal release version' }
+              if ($metadata.version -notmatch '^\d+\.\d+\.\d+(?:-g[0-9a-f]{8})?$') { throw 'Invalid internal release version' }
               if ($source.tagName -eq $tag) {
-                if ($metadata.releaseVersion -ne $releaseVersion) { throw 'Existing release identity does not match its metadata' }
-                $existingVersion = $metadata.version
+                if ($metadata.releaseVersion -ne $releaseVersion -or $metadata.version -ne $version -or $metadata.commit -ne $commit) { throw 'Existing release identity does not match this build' }
+              } elseif ($metadata.version -match '^(\d+\.\d+\.\d+)-g[0-9a-f]{8}$') {
+                if ([version]$upstreamVersion -lt [version]$Matches[1]) { throw 'Upstream version must not go backwards' }
               }
-              if (-not $source.isDraft -and (-not $published -or [version]$metadata.version -gt $published)) { $published = [version]$metadata.version }
             } elseif (-not $source.isDraft) {
               throw 'Published release has no compatibility metadata'
             }
           }
-          if ($existingVersion) {
-            $version = $existingVersion
-            if ($env:REQUESTED_VERSION -and $env:REQUESTED_VERSION.Trim() -ne $version) { throw 'A retry must keep the existing app version' }
-          } elseif ($env:REQUESTED_VERSION) {
-            $version = $env:REQUESTED_VERSION.Trim()
-          } elseif ($published -and $published -ge [version]$version) {
-            $version = "$($published.Major).$($published.Minor).$($published.Build + 1)"
+          foreach ($source in @($existing, $stable) | Where-Object { $_ } | Sort-Object tagName -Unique) {
+            $sourceCommit = gh api "repos/$env:GITHUB_REPOSITORY/commits/$($source.tagName)" --jq .sha
+            if ($LASTEXITCODE -ne 0 -or $sourceCommit -notmatch '^[0-9a-f]{40}$') { throw 'Could not resolve published source commit' }
+            if ($source.tagName -eq $tag) {
+              if ($sourceCommit -ne $commit) { throw 'Release tag points to a different full commit' }
+            } else {
+              $comparison = gh api "repos/$env:GITHUB_REPOSITORY/compare/$sourceCommit...$($commit)?per_page=1" | ConvertFrom-Json
+              if ($LASTEXITCODE -ne 0 -or $comparison.status -ne 'ahead' -or $comparison.ahead_by -le 0 -or $comparison.behind_by -ne 0 -or $comparison.merge_base_commit.sha -ne $sourceCommit) { throw 'Release must be a fast-forward of the latest published build' }
+            }
           }
-          if ($version -notmatch '^\d+\.\d+\.\d+$') { throw 'Only stable versions can be released' }
-          if (-not $existingVersion -and $published -and [version]$version -le $published) { throw 'App version must be newer than the latest published version' }
           $name = "oh-my-t3code-$version-$($commit.Substring(0, 8))"
           "tag=$tag" >> $env:GITHUB_OUTPUT
           "release-version=$releaseVersion" >> $env:GITHUB_OUTPUT
@@ -125,11 +117,12 @@ jobs:
           $installer = "release/windows/$env:INSTALLER_NAME.exe"
           $feed = 'release/windows/latest.yml'
           if (-not (Test-Path $feed)) { throw 'The Windows updater manifest was not generated' }
+          "commit: $env:BUILD_COMMIT" | Add-Content $feed -Encoding utf8NoBOM
           $migration = Get-ChildItem apps/server/src/persistence/Migrations -Filter '*.ts' | ForEach-Object {
             if ($_.Name -match '^(\d+)_') { [int]$Matches[1] }
           } | Measure-Object -Maximum
           if ($null -eq $migration.Maximum) { throw 'Could not resolve the database migration version' }
-          @{ version = $env:BUILD_VERSION; releaseVersion = $env:RELEASE_VERSION; databaseMigration = [int]$migration.Maximum } |
+          @{ version = $env:BUILD_VERSION; releaseVersion = $env:RELEASE_VERSION; commit = $env:BUILD_COMMIT; databaseMigration = [int]$migration.Maximum } |
             ConvertTo-Json | Set-Content release/windows/release.json -Encoding utf8NoBOM
           $assets = @($installer, $feed, 'release/windows/release.json')
           $assets += @(Get-ChildItem release/windows -Filter '*.blockmap' | ForEach-Object { $_.FullName })

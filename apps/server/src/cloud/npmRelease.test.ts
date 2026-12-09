@@ -27,38 +27,43 @@ it.effect.each([
   { spec: version, identity: version },
   { spec: "latest", identity: "0.1.13.01234567" },
   { spec: "0.1.13.89abcdef", identity: "0.1.13.89abcdef" },
-])("reads $spec from release $identity and caches its internal app version", ({ spec, identity }) =>
-  Effect.gen(function* () {
-    const requests: string[] = [];
-    const source = spec === "latest" ? `${releaseUrl}/latest` : `${releaseUrl}/tags/v${identity}`;
-    const metadataSource = `https://github.com/caozisheng/oh-my-t3code/releases/download/v${identity}/release.json`;
-    const service = yield* makeService(
-      HttpClient.make((request) => {
-        requests.push(request.url);
-        expect([source, metadataSource]).toContain(request.url);
-        return Effect.succeed(
-          HttpClientResponse.fromWeb(
-            request,
-            Response.json(
-              request.url === source
-                ? { tag_name: `v${identity}`, draft: false, prerelease: false }
-                : {
-                    version,
-                    ...(identity !== version ? { releaseVersion: identity } : {}),
-                    databaseMigration: 42,
-                  },
+  { spec: "0.1.15-g01234567", identity: "0.1.15.01234567", appVersion: "0.1.15-g01234567" },
+  { spec: "latest", identity: "0.1.15.01234567", appVersion: "0.1.15-g01234567" },
+])(
+  "reads $spec from release $identity and caches its internal app version",
+  ({ spec, identity, appVersion = version }) =>
+    Effect.gen(function* () {
+      const requests: string[] = [];
+      const source = spec === "latest" ? `${releaseUrl}/latest` : `${releaseUrl}/tags/v${identity}`;
+      const metadataSource = `https://github.com/caozisheng/oh-my-t3code/releases/download/v${identity}/release.json`;
+      const service = yield* makeService(
+        HttpClient.make((request) => {
+          requests.push(request.url);
+          expect([source, metadataSource]).toContain(request.url);
+          return Effect.succeed(
+            HttpClientResponse.fromWeb(
+              request,
+              Response.json(
+                request.url === source
+                  ? { tag_name: `v${identity}`, draft: false, prerelease: false }
+                  : {
+                      version: appVersion,
+                      ...(appVersion.includes("-g") ? { commit: `01234567${"a".repeat(32)}` } : {}),
+                      ...(identity !== version ? { releaseVersion: identity } : {}),
+                      databaseMigration: 42,
+                    },
+              ),
             ),
-          ),
-        );
-      }),
-    );
-    expect(yield* service.get({ spec })).toEqual({ version, databaseMigration: 42 });
-    expect(yield* service.get({ spec })).toEqual({ version, databaseMigration: 42 });
-    expect(requests).toEqual([source, metadataSource]);
-    yield* TestClock.adjust("1 minute");
-    expect(yield* service.get({ spec })).toEqual({ version, databaseMigration: 42 });
-    expect(requests).toHaveLength(4);
-  }),
+          );
+        }),
+      );
+      expect(yield* service.get({ spec })).toEqual({ version: appVersion, databaseMigration: 42 });
+      expect(yield* service.get({ spec })).toEqual({ version: appVersion, databaseMigration: 42 });
+      expect(requests).toEqual([source, metadataSource]);
+      yield* TestClock.adjust("1 minute");
+      expect(yield* service.get({ spec })).toEqual({ version: appVersion, databaseMigration: 42 });
+      expect(requests).toHaveLength(4);
+    }),
 );
 
 it.effect.each([404, 403, 500])("handles GitHub HTTP %s without falling back to npm", (status) =>
@@ -100,6 +105,23 @@ it.effect.each([
   { identity: version, metadata: { version, databaseMigration: -1 } },
   { identity: version, metadata: { version, databaseMigration: 1.5 } },
   { identity: "0.1.13.01234567", metadata: { version, databaseMigration: 42 } },
+  {
+    identity: "0.1.15.01234567",
+    metadata: {
+      version: "0.1.15-g01234567",
+      releaseVersion: "0.1.15.01234567",
+      databaseMigration: 42,
+    },
+  },
+  {
+    identity: "0.1.15.01234567",
+    metadata: {
+      version: "0.1.15-g01234567",
+      releaseVersion: "0.1.15.01234567",
+      commit: "b".repeat(40),
+      databaseMigration: 42,
+    },
+  },
   {
     identity: "0.1.13.01234567",
     metadata: { version, releaseVersion: "0.1.13.89abcdef", databaseMigration: 42 },

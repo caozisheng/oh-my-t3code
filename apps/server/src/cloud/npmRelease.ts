@@ -8,6 +8,7 @@ import {
   RELEASE_METADATA_FILE,
   ReleaseMetadata,
   cliReleaseAssetUrl,
+  parseForkReleaseVersion,
 } from "@t3tools/shared/cliRelease";
 import * as Cache from "effect/Cache";
 import * as Context from "effect/Context";
@@ -44,7 +45,8 @@ export const make = Effect.fn("NpmRelease.make")(function* () {
     timeToLive: Duration.minutes(1),
     lookup: Effect.fn("NpmRelease.lookup")(
       function* (spec: string) {
-        const endpoint = spec === "latest" ? "latest" : `tags/v${spec}`;
+        const identity = parseForkReleaseVersion(spec)?.identity ?? spec;
+        const endpoint = spec === "latest" ? "latest" : `tags/v${identity}`;
         const response = yield* http.get(
           `https://api.github.com/repos/${CLI_RELEASE_REPOSITORY}/releases/${endpoint}`,
         );
@@ -61,7 +63,7 @@ export const make = Effect.fn("NpmRelease.make")(function* () {
         )
           return null;
         const version = release.tag_name.slice(1);
-        if (spec !== "latest" && spec !== version)
+        if (spec !== "latest" && identity !== version)
           return yield* new ServerNpmReleaseError({
             reason: "The release tag does not match the requested version.",
           });
@@ -71,10 +73,20 @@ export const make = Effect.fn("NpmRelease.make")(function* () {
             reason: "This release has no update compatibility metadata.",
           });
         const decoded = yield* decodeMetadata(yield* metadata.text);
+        if (parseForkReleaseVersion(spec) && decoded.version !== spec) {
+          return yield* new ServerNpmReleaseError({
+            reason: "The release metadata does not match the requested internal version.",
+          });
+        }
+        const fork = parseForkReleaseVersion(decoded.version);
         if (
           /^\d+\.\d+\.\d+$/.test(version)
             ? decoded.version !== version
-            : decoded.releaseVersion !== version
+            : decoded.releaseVersion !== version ||
+              (fork !== undefined &&
+                (fork.identity !== version ||
+                  decoded.commit === undefined ||
+                  !decoded.commit.startsWith(fork.sha)))
         )
           return yield* new ServerNpmReleaseError({
             reason: "The release compatibility metadata does not match its version.",
@@ -96,7 +108,7 @@ export const make = Effect.fn("NpmRelease.make")(function* () {
       const { spec } = yield* decodeInput(input).pipe(
         Effect.mapError(() => new ServerNpmReleaseError({ reason: "Invalid release version." })),
       );
-      if (spec !== "latest" && !/^\d+\.\d+\.\d+(?:\.[0-9a-f]{8})?$/.test(spec)) {
+      if (spec !== "latest" && !/^\d+\.\d+\.\d+(?:\.[0-9a-f]{8}|-g[0-9a-f]{8})?$/.test(spec)) {
         return yield* new ServerNpmReleaseError({
           reason: "Only stable oh-my-t3code releases are supported. Nightly updates are disabled.",
         });

@@ -66,7 +66,8 @@ This fork's **macOS desktop release** workflow (`.github/workflows/release-macos
 is manually dispatched and always builds the latest `main`. It supports Apple
 Silicon (`arm64`) only and uploads both a DMG installer and ZIP app bundle as an
 Actions artifact and a GitHub Release. It uses the desktop package version and
-eight source commit characters in `macos-v<version>.<sha8>` tags; rerunning the same commit
+eight source commit characters in `macos-v<version>.<sha8>` tags and uses internal
+`<version>-g<sha8>` app versions; rerunning the same commit
 reuses its release and replaces the files.
 
 These builds do not require Apple signing secrets and are not Developer ID signed
@@ -77,9 +78,11 @@ This workflow provides manual downloads; it does not promote a macOS updater fee
 
 ## Windows payload topology and update validation
 
-This fork's `.github/workflows/release-windows.yml` publishes stable releases to `caozisheng/oh-my-t3code`; nightly updates and the update-channel selector are disabled. Its release title and `v<identity>` tag use the checked-out upstream desktop version and eight source commit characters, for example `0.1.15.01234567`. Dispatch it on `main` with an optional internal app version. Leaving that input blank advances the internal SemVer past the previous published app version, so newer source can still be offered as an update without changing its public upstream identity. Repeating a source release reuses its recorded internal version and replaces its assets.
+This fork's `.github/workflows/release-windows.yml` publishes stable releases to `caozisheng/oh-my-t3code`; nightly updates and the update-channel selector are disabled. Its release title and `v<identity>` tag use the checked-out upstream desktop version and eight source commit characters, for example `0.1.15.01234567`. Dispatch it on `main`; the internal app version is the corresponding legal SemVer `0.1.15-g01234567`. A leading `g` keeps all-numeric SHAs with leading zeroes valid. Publication requires a fast-forward from the previous stable release. Retries retain the exact version and full commit and replace the same release's assets.
 
-The workflow publishes the updater feed and compatibility metadata with the installer before marking the release latest. Publishing the installer alone does not make it available to the updater. `release.json` records the internal `version`, public `releaseVersion` identity and database migration. Linux builds and release lookups validate the identity and use the internal version for compatibility. Legacy `vX.Y.Z` releases remain supported. Release version and database compatibility checks use GitHub Releases rather than the upstream npm package.
+The workflow publishes the updater feed and compatibility metadata with the installer before marking the release latest. Publishing the installer alone does not make it available to the updater. `release.json` records the internal `version`, public `releaseVersion`, full `commit` and database migration; the updater feed carries the same commit. Linux builds verify the tagged checkout against this full commit. Release lookups accept the public identity or internal version and validate their binding. Legacy `vX.Y.Z` metadata remains readable.
+
+Desktop updates use ThinkRail's commit ancestry strategy: GitHub compare must prove the candidate is a fast-forward of the installed full commit, and the upstream version cannot go backwards. This also governs retained downloads and remote update requests. SHA text is never sorted. An unavailable comparison fails the check and preserves the current installation. Older updater code that only understands numeric SemVer needs a one-time manual installation of the first `-g<sha8>` build, especially when its independently bumped version is higher than the upstream base. Thereafter builds sharing the same upstream version update by commit ancestry.
 
 Windows packages the bundled server and its unpacked native modules in `resources/server.asar` (+ `server.asar.unpacked`) and embeds the matching-architecture Linux CLI archive as `resources/wsl-runtime.tar.gz` + SHA-256 sidecar (passed via `--wsl-runtime`). Avoid whole-package smart unpacking (keeps unpacked file counts and NSIS differential blockmaps bounded). `scripts/build-desktop-artifact.ts` enforces all structural, native-load, and WSL archive checks at build time.
 

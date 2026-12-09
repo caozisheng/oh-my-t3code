@@ -1,6 +1,6 @@
 import type { DesktopUpdateChannel, DesktopUpdateReleaseNote } from "@t3tools/contracts";
 
-import { desktopUpdateChannelOf } from "@t3tools/shared/cliRelease";
+import { desktopUpdateChannelOf, parseForkReleaseVersion } from "@t3tools/shared/cliRelease";
 
 interface ElectronReleaseNoteInfo {
   readonly version: string;
@@ -186,7 +186,11 @@ export function releaseNotesOfOfferedVersion(info: {
   readonly releaseName?: string | null | undefined;
 }): unknown {
   if (typeof info.releaseNotes !== "string" || !info.releaseName) return info.releaseNotes;
-  const namesVersion = new RegExp(`(?:^|[^\\w.-])v?${escapeRegExp(info.version)}(?![\\w.-])`);
+  const identity = parseForkReleaseVersion(info.version)?.identity;
+  const versions = [info.version, ...(identity === undefined ? [] : [identity])]
+    .map(escapeRegExp)
+    .join("|");
+  const namesVersion = new RegExp(`(?:^|[^\\w.-])v?(?:${versions})(?![\\w.-])`);
   return namesVersion.test(info.releaseName) ? info.releaseNotes : undefined;
 }
 

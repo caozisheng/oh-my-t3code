@@ -27,6 +27,7 @@ import * as Schema from "effect/Schema";
 import * as Scope from "effect/Scope";
 import * as Semaphore from "effect/Semaphore";
 import * as Stream from "effect/Stream";
+import { HttpClient } from "effect/http";
 
 import * as DesktopBackendManager from "../backend/DesktopBackendManager.ts";
 import * as DesktopBackendPool from "../backend/DesktopBackendPool.ts";
@@ -46,7 +47,7 @@ import {
   releaseNotesOfOfferedVersion,
 } from "./releaseNotes.ts";
 import { CLI_RELEASE_REPOSITORY, desktopUpdateChannelOf } from "@t3tools/shared/cliRelease";
-import { compareSemverVersions } from "@t3tools/shared/semver";
+import { decodePackageIdentity, makeVersionComparison } from "./forkUpdates.ts";
 import {
   createInitialDesktopUpdateState,
   reduceDesktopUpdateStateOnCheckFailure,
@@ -211,6 +212,10 @@ export class DesktopUpdates extends Context.Service<
     readonly emitState: Effect.Effect<void>;
     readonly disabledReason: Effect.Effect<Option.Option<string>>;
     readonly configure: Effect.Effect<void, never, Scope.Scope>;
+    readonly compareVersions: (
+      candidate: string,
+      reference: string,
+    ) => Effect.Effect<number | null>;
     /** `minimumVersion` is a track switch's checked release; nothing older is offered after. */
     readonly setChannel: (
       channel: DesktopUpdateChannel,
@@ -400,6 +405,26 @@ export const make = Effect.gen(function* () {
   const fileSystem = yield* FileSystem.FileSystem;
   const desktopSettings = yield* DesktopAppSettings.DesktopAppSettings;
   const policy = yield* DesktopUpdatePolicy.DesktopUpdatePolicy;
+  const http = yield* HttpClient.HttpClient;
+  const commit = yield* fileSystem
+    .readFileString(environment.path.join(environment.appRoot, "package.json"))
+    .pipe(
+      Effect.flatMap(decodePackageIdentity),
+      Effect.map((identity) => identity.t3codeCommitHash),
+      Effect.orElseSucceed(() => undefined),
+    );
+  const compareVersionsStrict = makeVersionComparison(http, {
+    version: environment.appVersion,
+    commit,
+  });
+  const compareVersions = (candidate: string, reference: string) =>
+    compareVersionsStrict(candidate, reference).pipe(
+      Effect.catchCause((cause) =>
+        logUpdaterWarning("could not prove update version order", {
+          cause: describeUpdateErrorCause(cause),
+        }).pipe(Effect.as(null)),
+      ),
+    );
   // Any user can set the mock flag, so it never replaces an administrator's update source.
   const mockUpdates = config.mockUpdates && policy.message === null;
 
@@ -420,13 +445,14 @@ export const make = Effect.gen(function* () {
   const releaseFloorRef = yield* Ref.make(Option.none<string>());
   const offerable = (version: string, state: DesktopUpdateState) =>
     Ref.get(releaseFloorRef).pipe(
-      Effect.map(
-        (floor) =>
-          desktopUpdateChannelOf(version) === state.channel &&
-          (Option.isSome(floor)
-            ? compareSemverVersions(version, floor.value) >= 0
-            : desktopUpdateChannelOf(environment.appVersion) === state.channel),
-      ),
+      Effect.flatMap((floor) => {
+        if (desktopUpdateChannelOf(version) !== state.channel) return Effect.succeed(false);
+        return Option.isSome(floor)
+          ? compareVersions(version, floor.value).pipe(
+              Effect.map((order) => order !== null && order >= 0),
+            )
+          : Effect.succeed(desktopUpdateChannelOf(environment.appVersion) === state.channel);
+      }),
     );
   const updateStateRef = yield* Ref.make<DesktopUpdateState>(
     createInitialDesktopUpdateState(
@@ -735,7 +761,7 @@ export const make = Effect.gen(function* () {
         minimumVersion !== undefined &&
         (state.status !== "available" ||
           state.availableVersion === null ||
-          compareSemverVersions(state.availableVersion, minimumVersion) < 0)
+          ((yield* compareVersions(state.availableVersion, minimumVersion)) ?? -1) < 0)
       ) {
         yield* failDownload(`The update feed no longer offers ${minimumVersion}.`);
         return { accepted: true, completed: false };
@@ -1097,7 +1123,7 @@ export const make = Effect.gen(function* () {
       // electron-updater compares a stale feed with the running build, not the retained download.
       if (
         refreshed.availableVersion === null ||
-        compareSemverVersions(refreshed.availableVersion, retainedVersion) <= 0
+        ((yield* compareVersions(refreshed.availableVersion, retainedVersion)) ?? 0) <= 0
       ) {
         yield* setState(retained);
       } else {
@@ -1356,6 +1382,7 @@ export const make = Effect.gen(function* () {
 
   return DesktopUpdates.of({
     getState: Ref.get(updateStateRef),
+    compareVersions,
     isActionActive: activeUpdateAction.pipe(Effect.map(Option.isSome)),
     isInstallActive: activeUpdateAction.pipe(
       Effect.map((action) => Option.isSome(action) && action.value === "install"),
@@ -1373,6 +1400,17 @@ export const make = Effect.gen(function* () {
     ),
     configure: Effect.gen(function* () {
       const context = yield* Effect.context<never>();
+      yield* electronUpdater.setVersionComparison(
+        Effect.fn("desktop.updates.validateOffer")(function* (candidate, reference, offeredCommit) {
+          const order = yield* compareVersionsStrict(candidate, reference, offeredCommit);
+          if (order <= 0) return order;
+          // Resolve the floor before electron-updater emits its synchronous result event.
+          const floor = yield* Ref.get(releaseFloorRef);
+          if (Option.isSome(floor) && (yield* compareVersionsStrict(candidate, floor.value)) < 0)
+            return -1;
+          return order;
+        }),
+      );
       // Runs synchronously up to the first await, so a check's outcome is applied before the
       // check's promise resolves and wakes the actions waiting on it.
       const runEffect = (effect: Effect.Effect<void>) => {

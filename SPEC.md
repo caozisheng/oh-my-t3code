@@ -52,17 +52,21 @@ checks.
 GitHub Release identities combine the corresponding upstream application version
 and exactly eight source commit characters with a dot, such as `0.1.15.01234567`.
 Desktop tags use `v<identity>`; Android and macOS keep their platform prefixes.
-Public identities remain separate from installation versions because packaging
-and automatic updates require SemVer. Windows retains increasing internal app
-versions in its updater feed and compatibility metadata; repeating a source
-release reuses its recorded app version. Compatibility metadata binds both the
-public identity and internal version, and release lookups return the internal
-version after validating that binding. Existing three-part releases remain valid.
+Desktop installation versions use the same identity as legal SemVer
+`X.Y.Z-g<sha8>`. Release metadata and updater manifests bind that version to the
+full source commit. The updater rejects mismatched identities, upstream version
+regressions and commits that GitHub cannot prove are descendants of the installed
+commit; hashes never determine version order. Download replacement, recovery and
+remote update targets use that same ordering. Legacy builds with independent
+three-part versions can transition by their embedded full commit rather than by
+their unrelated version number. Older installed updater code needs a manual
+upgrade to adopt this comparison. Existing three-part release metadata remains
+readable; a repeated release must retain its version and full source identity.
 
 Linux desktop releases manually add x64 AppImage and Debian packages to an
 existing published stable release. An omitted identity selects the most recently
 published stable release without ordering commit hashes. Builds use that release's
-source tag and internal version and verify its database compatibility
+source tag and internal version and verify its full commit and database compatibility
 metadata before uploading packages, then the Linux updater feed. Retries replace
 Linux assets while preserving Windows assets, compatibility metadata and latest
 release selection. Linux and Windows workflows serialize publication to shared

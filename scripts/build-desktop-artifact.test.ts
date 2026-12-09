@@ -409,6 +409,7 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
       assert.deepStrictEqual(release.publish, [
         {
           provider: "github",
+          channel: "latest",
           owner: "caozisheng",
           repo: "oh-my-t3code",
           releaseType: "release",
@@ -436,7 +437,7 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
             owner: "caozisheng",
             repo: "oh-my-t3code",
             releaseType: channel === "nightly" ? "prerelease" : "release",
-            ...(channel === "nightly" ? { channel: "nightly" } : {}),
+            channel,
           });
         }
       }

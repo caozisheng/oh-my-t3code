@@ -33,6 +33,7 @@ jobs:
           commit=$(git rev-parse HEAD)
           version=$(jq -er '.version | select(test("^[0-9]+\\.[0-9]+\\.[0-9]+$"))' apps/desktop/package.json)
           release_version="$version.${commit:0:8}"
+          version="$version-g${commit:0:8}"
           {
             echo "commit=$commit"
             echo "version=$version"

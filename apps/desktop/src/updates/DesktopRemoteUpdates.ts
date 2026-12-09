@@ -11,7 +11,6 @@ import * as Option from "effect/Option";
 import * as Queue from "effect/Queue";
 import * as Ref from "effect/Ref";
 import { desktopUpdateChannelOf } from "@t3tools/shared/cliRelease";
-import { compareSemverVersions } from "@t3tools/shared/semver";
 import type * as Scope from "effect/Scope";
 import * as Stream from "effect/Stream";
 
@@ -352,7 +351,8 @@ export const listen: Effect.Effect<
                 request.targetVersion !== undefined &&
                 next.outcome === "up-to-date" &&
                 (crossing(state) ||
-                  compareSemverVersions(state.currentVersion, request.targetVersion) < 0)
+                  ((yield* updates.compareVersions(state.currentVersion, request.targetVersion)) ??
+                    -1) < 0)
                   ? {
                       outcome: "failed" as const,
                       reason: `The desktop app found no build of ${request.targetVersion}.`,
