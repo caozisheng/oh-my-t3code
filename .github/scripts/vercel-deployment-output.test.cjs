@@ -38,7 +38,7 @@ if (
         [
           "-c",
           'vp() { printf "%s\\n" "$FIXTURE_STDOUT"; return "$FIXTURE_EXIT"; }\n' +
-            'curl() { printf \'{"id":"fixture-project"}\\n\'; }\n' +
+            'curl() { printf \'{"id":"fixture-project","stargazers_count":1}\\n\'; }\n' +
             script.replace(/^          /gm, "").replace(/\$\{\{.*?\}\}/g, "fixture"),
         ],
         {
@@ -46,6 +46,7 @@ if (
           env: {
             PATH: process.env.PATH,
             VERCEL_TOKEN: "fixture-token",
+            GITHUB_TOKEN: "fixture-token",
             VERCEL_ORG_ID: "fixture-org",
             VERCEL_PROJECT_ID: "fixture-project",
             GITHUB_OUTPUT: outputFile,
