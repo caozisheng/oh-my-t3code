@@ -54,14 +54,22 @@ existing published stable release. An omitted version selects the newest stable
 version. Builds use that release's source tag and verify its database compatibility
 metadata before uploading packages, then the Linux updater feed. Retries replace
 Linux assets while preserving Windows assets, compatibility metadata and latest
-release selection. Both desktop workflows serialize publication through one
-concurrency group. Linux ARM64 is outside this workflow's scope.
+release selection. Linux and Windows workflows serialize publication to shared
+stable releases through one concurrency group. Linux ARM64 is outside this
+workflow's scope.
 
 Android APK releases identify builds by application version and source commit.
 Different commits publish to distinct tags even when the app version is unchanged.
 Retries reuse the matching release and replace its APK asset; new releases remain
 drafts until the upload succeeds. Release lookup errors stop publication, and old
 version-only releases remain available.
+
+macOS desktop releases are manually built from main for Apple Silicon only. The
+workflow uses the existing ARM64 desktop packager to produce a DMG and ZIP without
+Developer ID signing or notarization. Version-and-commit tags isolate these
+downloads from the Windows stable updater release. Retries replace the same
+release's assets; new releases stay drafts until both uploads succeed and never
+replace the repository's latest release.
 
 The server serializes intent into durable events and runs side effects after the
 transaction commits. Provider adapters own protocol differences. Clients render
