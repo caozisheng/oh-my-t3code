@@ -23193,5 +23193,13 @@
   "d5955ff43dc976f4": "Janelas destacadas de thread",
   "0419a86dcbff1088": "beta popout destacar flutuante independente thread janela",
   "458fd739cc11c99b": "Iniciar em um novo worktree",
-  "1c599c0dc5625130": "Selecionar um novo worktree por padrão para novas sessões. Você ainda pode escolher um espaço de trabalho antes de enviar."
+  "1c599c0dc5625130": "Selecionar um novo worktree por padrão para novas sessões. Você ainda pode escolher um espaço de trabalho antes de enviar.",
+  "c3b74ba91e0e8485": "Status indisponível",
+  "7f56e8401551bae4": "Status da revisão indisponível",
+  "2aa2c386aea859b1": "Aguardando correções",
+  "814d40432d2feb14": "Corrigindo problemas",
+  "b487f69759ed704b": "Aguardando revisão",
+  "0267bd21c7090c02": "Problemas pendentes",
+  "d712e2ba48082dbb": "Falha na correção",
+  "ac5ba796fb1b9faf": "Correção cancelada"
 }

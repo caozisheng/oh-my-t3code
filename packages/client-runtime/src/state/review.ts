@@ -190,11 +190,12 @@ export function createReviewEnvironmentAtoms<R, E>(
       return revision;
     });
   };
+  const localReviews = createEnvironmentRpcSubscriptionAtomFamily(runtime, {
+    label: "environment-data:review:runs",
+    tag: WS_METHODS.reviewWatch,
+  });
   return {
-    localReviews: createEnvironmentRpcSubscriptionAtomFamily(runtime, {
-      label: "environment-data:review:runs",
-      tag: WS_METHODS.reviewWatch,
-    }),
+    localReviews,
     startReview: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:review:start",
       tag: WS_METHODS.reviewStart,
@@ -220,6 +221,8 @@ export function createReviewEnvironmentAtoms<R, E>(
     reviewPolicy: createEnvironmentQueryAtomFamily(runtime, {
       label: "environment-data:review:policy",
       staleTimeMs: 0,
+      refreshTrigger: ({ environmentId, input }) =>
+        localReviews({ environmentId, input: { threadId: input.threadId } }),
       execute: (input: { readonly threadId: ThreadId; readonly revision: string }) =>
         request(WS_METHODS.reviewPolicy, { threadId: input.threadId }),
     }),

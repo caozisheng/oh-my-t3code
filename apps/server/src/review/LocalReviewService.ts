@@ -93,6 +93,8 @@ const summary = (record: LocalReview): LocalReviewSummary => {
     findingCount: review.findings.filter(
       (finding) => finding.state === "open" || finding.state === "addressed",
     ).length,
+    ...(review.fixRunId === undefined ? {} : { fixRunId: review.fixRunId }),
+    ...(review.fixRounds === undefined ? {} : { fixRounds: review.fixRounds }),
   };
 };
 

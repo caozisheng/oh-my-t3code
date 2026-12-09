@@ -3,6 +3,7 @@ import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as Effect from "effect/Effect";
 import * as Deferred from "effect/Deferred";
 import * as Layer from "effect/Layer";
+import * as Stream from "effect/Stream";
 import {
   ProviderInstanceId,
   ProjectId,
@@ -159,6 +160,9 @@ it.effect(
         yield* reviews.requestFix({ threadId, reviewId: completed.id });
         yield* reviews.requestFix({ threadId, reviewId: completed.id });
         assert.strictEqual(sends, 1);
+        const summaries = yield* reviews.watch(threadId).pipe(Stream.take(1), Stream.runCollect);
+        assert.propertyVal(summaries[0]?.[0], "fixRunId", "fix-run");
+        assert.propertyVal(summaries[0]?.[0], "fixRounds", 1);
         const store = yield* Store.LocalReviews;
         const cached = {
           ...created,

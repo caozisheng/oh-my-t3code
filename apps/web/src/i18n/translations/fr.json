@@ -23288,5 +23288,13 @@
   "d5955ff43dc976f4": "Fenêtres de fil détachées",
   "0419a86dcbff1088": "beta popout détacher flottante indépendante fil fenêtre",
   "458fd739cc11c99b": "Démarrer dans un nouveau worktree",
-  "1c599c0dc5625130": "Sélectionner un nouveau worktree par défaut pour les nouvelles sessions. Vous pouvez toujours choisir un espace de travail avant l’envoi."
+  "1c599c0dc5625130": "Sélectionner un nouveau worktree par défaut pour les nouvelles sessions. Vous pouvez toujours choisir un espace de travail avant l’envoi.",
+  "c3b74ba91e0e8485": "État indisponible",
+  "7f56e8401551bae4": "État de la revue indisponible",
+  "2aa2c386aea859b1": "En attente de correction",
+  "814d40432d2feb14": "Correction des problèmes",
+  "b487f69759ed704b": "En attente de revue",
+  "0267bd21c7090c02": "Problèmes à traiter",
+  "d712e2ba48082dbb": "Échec de la correction",
+  "ac5ba796fb1b9faf": "Correction annulée"
 }

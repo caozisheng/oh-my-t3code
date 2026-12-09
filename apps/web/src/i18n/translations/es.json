@@ -23177,5 +23177,13 @@
   "d5955ff43dc976f4": "Ventanas emergentes de hilos",
   "0419a86dcbff1088": "beta popout emergente separar flotante independiente hilo ventana",
   "458fd739cc11c99b": "Iniciar desde un nuevo worktree",
-  "1c599c0dc5625130": "Selecciona un nuevo worktree de forma predeterminada para las nuevas sesiones. Puedes elegir otro espacio de trabajo antes de enviar."
+  "1c599c0dc5625130": "Selecciona un nuevo worktree de forma predeterminada para las nuevas sesiones. Puedes elegir otro espacio de trabajo antes de enviar.",
+  "c3b74ba91e0e8485": "Estado no disponible",
+  "7f56e8401551bae4": "Estado de revisión no disponible",
+  "2aa2c386aea859b1": "Esperando correcciones",
+  "814d40432d2feb14": "Corrigiendo problemas",
+  "b487f69759ed704b": "Esperando revisión",
+  "0267bd21c7090c02": "Problemas pendientes",
+  "d712e2ba48082dbb": "Corrección fallida",
+  "ac5ba796fb1b9faf": "Corrección cancelada"
 }
