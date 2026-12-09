@@ -32,10 +32,13 @@ jobs:
         run: |
           commit=$(git rev-parse HEAD)
           version=$(jq -er '.version | select(test("^[0-9]+\\.[0-9]+\\.[0-9]+$"))' apps/desktop/package.json)
+          release_version="$version.${commit:0:8}"
+          version="$version-g${commit:0:8}"
           {
             echo "commit=$commit"
             echo "version=$version"
-            echo "tag=macos-v$version-$commit"
+            echo "release-version=$release_version"
+            echo "tag=macos-v$release_version"
             echo "name=T3-Code-$version-arm64"
           } >> "$GITHUB_OUTPUT"
 
@@ -72,8 +75,9 @@ jobs:
           BUILD_VERSION: ${{ steps.build.outputs.version }}
           ARTIFACT_NAME: ${{ steps.build.outputs.name }}
           RELEASE_TAG: ${{ steps.build.outputs.tag }}
+          RELEASE_VERSION: ${{ steps.build.outputs.release-version }}
         run: |
-          title="Oh-My-T3code macOS $BUILD_VERSION (${BUILD_COMMIT:0:8})"
+          title="Oh-My-T3code macOS $RELEASE_VERSION"
           dmg="release/macos/$ARTIFACT_NAME.dmg"
           zip="release/macos/$ARTIFACT_NAME.zip"
           test -s "$dmg"

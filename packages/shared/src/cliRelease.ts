@@ -9,9 +9,20 @@ export const CLI_RELEASE_CHECKSUMS_FILE = "SHA256SUMS";
 export const CLI_RELEASE_BASE_URL_ENV = "T3CODE_RELEASE_BASE_URL";
 export const RELEASE_METADATA_FILE = "release.json";
 export const ReleaseMetadata = Schema.Struct({
-  version: Schema.String.check(Schema.isPattern(/^\d+\.\d+\.\d+$/)),
+  version: Schema.String.check(Schema.isPattern(/^\d+\.\d+\.\d+(?:-g[0-9a-f]{8})?$/)),
+  releaseVersion: Schema.optional(
+    Schema.String.check(Schema.isPattern(/^\d+\.\d+\.\d+\.[0-9a-f]{8}$/)),
+  ),
+  commit: Schema.optional(Schema.String.check(Schema.isPattern(/^[0-9a-f]{40}$/))),
   databaseMigration: Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)),
 });
+
+export function parseForkReleaseVersion(version: string) {
+  const match = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)-g([0-9a-f]{8})$/.exec(version);
+  if (!match) return undefined;
+  const base = `${match[1]}.${match[2]}.${match[3]}`;
+  return { base, sha: match[4]!, identity: `${base}.${match[4]}` };
+}
 
 // Keep archive keys aligned with the Linux matrix, Windows ARM64 build, and cli_archive rows in release.yml,
 // and with the SSH runner's host check in packages/ssh/src/tunnel.ts.
@@ -126,6 +137,9 @@ export function acceptsTrackSwitchRelease(
   channel: "latest" | "nightly",
   checked: string,
 ): boolean {
+  if (parseForkReleaseVersion(found) || parseForkReleaseVersion(checked)) {
+    return found === checked && desktopUpdateChannelOf(found) === channel;
+  }
   return (
     cliReleaseChannelOf(found) === (channel === "nightly" ? "nightly" : "stable") &&
     compareSemverVersions(found, checked) >= 0

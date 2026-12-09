@@ -6,6 +6,7 @@ import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
 import * as HostProcess from "@t3tools/shared/HostProcess";
+import { HttpClient, HttpClientResponse } from "effect/http";
 import { autoUpdater } from "electron-updater";
 import type * as NodeChildProcess from "node:child_process";
 import * as NodeModule from "node:module";
@@ -25,7 +26,7 @@ vi.hoisted(() => {
   electronModule.loaded = true;
   electronModule.exports = {
     app: {
-      getVersion: () => "1.0.0",
+      getVersion: () => "1.0.0-gffffffff",
       getName: () => "T3 Code",
       isPackaged: true,
       quit: () => undefined,
@@ -37,6 +38,7 @@ vi.hoisted(() => {
 });
 
 import * as ElectronUpdater from "./ElectronUpdater.ts";
+import { makeVersionComparison } from "../updates/forkUpdates.ts";
 
 const childProcess = NodeModule.createRequire(import.meta.url)("node:child_process") as {
   spawn: (
@@ -45,6 +47,83 @@ const childProcess = NodeModule.createRequire(import.meta.url)("node:child_proce
     options: NodeChildProcess.SpawnOptions,
   ) => NodeChildProcess.ChildProcess;
 };
+
+it.effect.each([
+  { result: "ahead", accepted: true },
+  { result: "behind", accepted: false },
+  { result: "diverged", accepted: false },
+  { result: "wrong-base", accepted: false },
+  { result: "wrong-metadata", accepted: false },
+  { result: "wrong-manifest", accepted: false },
+  { result: "unavailable", accepted: false },
+])("orders fork updates by verified commits: $result", ({ result, accepted }) =>
+  Effect.gen(function* () {
+    const running = "f".repeat(40);
+    const target = `01234567${"a".repeat(32)}`;
+    const current = "1.0.0-gffffffff";
+    const candidate = "1.0.0-g01234567";
+    const http = HttpClient.make((request) =>
+      Effect.succeed(
+        HttpClientResponse.fromWeb(
+          request,
+          result === "unavailable"
+            ? new Response(null, { status: 503 })
+            : Response.json(
+                request.url.includes("release.json")
+                  ? {
+                      version: candidate,
+                      releaseVersion: "1.0.0.01234567",
+                      commit: result === "wrong-metadata" ? running : target,
+                      databaseMigration: 1,
+                    }
+                  : {
+                      status: result === "wrong-base" ? "ahead" : result,
+                      ahead_by: result === "behind" ? 0 : 2,
+                      behind_by: result === "behind" || result === "diverged" ? 2 : 0,
+                      merge_base_commit: {
+                        sha: result === "behind" || result === "wrong-base" ? target : running,
+                      },
+                    },
+              ),
+        ),
+      ),
+    );
+    const compare = makeVersionComparison(http, { version: current, commit: running });
+    const semver = NodeModule.createRequire(
+      NodeModule.createRequire(import.meta.url).resolve("electron-updater"),
+    )("semver") as { parse: (version: string) => typeof autoUpdater.currentVersion };
+    const internals = autoUpdater as unknown as {
+      isUpdateAvailable: (info: { version: string; commit: string }) => Promise<boolean>;
+    };
+    yield* Effect.acquireRelease(
+      Effect.sync(() => {
+        const original = {
+          currentVersion: autoUpdater.currentVersion,
+          isUpdateAvailable: internals.isUpdateAvailable,
+        };
+        Object.assign(autoUpdater, { currentVersion: semver.parse(current) });
+        return original;
+      }),
+      (original) => Effect.sync(() => Object.assign(autoUpdater, original)),
+    );
+    yield* ElectronUpdater.make.setVersionComparison(compare);
+    const available = yield* Effect.tryPromise({
+      try: () =>
+        internals.isUpdateAvailable({
+          version: candidate,
+          commit: result === "wrong-manifest" ? running : target,
+        }),
+      catch: (cause) =>
+        new ElectronUpdater.ElectronUpdaterCheckForUpdatesError({ channel: "latest", cause }),
+    }).pipe(Effect.orElseSucceed(() => false));
+    assert.equal(available, accepted);
+    assert.equal(yield* compare(current, current), 0);
+    if (accepted) {
+      assert.equal(yield* compare("0.9.9-gaaaaaaaa", current), -1);
+      assert.equal(yield* compare(candidate, current), 1);
+    }
+  }).pipe(Effect.scoped),
+);
 
 describe.skipIf(HostProcess.Platform.defaultValue() !== "linux")(
   "ElectronUpdater AppImage install",

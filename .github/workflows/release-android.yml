@@ -36,11 +36,13 @@ jobs:
           process.stdout.write(version);
           NODE
           )
+          release_version="$version.${commit:0:8}"
           name="t3-code-android-$version-${commit:0:12}"
           {
             echo "commit=$commit"
             echo "version=$version"
-            echo "tag=android-v$version-$commit"
+            echo "release-version=$release_version"
+            echo "tag=android-v$release_version"
             echo "name=$name"
           } >> "$GITHUB_OUTPUT"
 
@@ -69,8 +71,9 @@ jobs:
           BUILD_VERSION: ${{ steps.build.outputs.version }}
           APK_NAME: ${{ steps.build.outputs.name }}
           RELEASE_TAG: ${{ steps.build.outputs.tag }}
+          RELEASE_VERSION: ${{ steps.build.outputs.release-version }}
         run: |
-          title="T3 Code Android $BUILD_VERSION (${BUILD_COMMIT:0:8})"
+          title="Oh-My-T3code Android $RELEASE_VERSION"
           apk="release/android/$APK_NAME.apk"
           release_id=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
             --jq ".[] | select(.tag_name == \"$RELEASE_TAG\") | .id")

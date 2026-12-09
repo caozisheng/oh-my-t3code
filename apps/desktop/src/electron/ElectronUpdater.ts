@@ -8,6 +8,7 @@ import * as Schema from "effect/Schema";
 import * as Scope from "effect/Scope";
 
 import { AppImageUpdater, autoUpdater, DebUpdater } from "electron-updater";
+import { parseForkReleaseVersion } from "@t3tools/shared/cliRelease";
 
 type AutoUpdater = typeof autoUpdater;
 type SpawnLog = (cmd: string, args?: Array<string>, ...rest: Array<unknown>) => Promise<boolean>;
@@ -191,6 +192,13 @@ export class ElectronUpdater extends Context.Service<
     readonly allowDowngrade: Effect.Effect<boolean>;
     readonly setAllowDowngrade: (value: boolean) => Effect.Effect<void>;
     readonly setFullChangelog: (value: boolean) => Effect.Effect<void>;
+    readonly setVersionComparison: (
+      compare: (
+        candidate: string,
+        reference: string,
+        offeredCommit: string | null,
+      ) => Effect.Effect<number, Error>,
+    ) => Effect.Effect<void>;
     readonly setDisableDifferentialDownload: (value: boolean) => Effect.Effect<void>;
     readonly checkForUpdates: Effect.Effect<void, ElectronUpdaterCheckForUpdatesError>;
     readonly downloadUpdate: Effect.Effect<void, ElectronUpdaterDownloadUpdateError>;
@@ -207,6 +215,38 @@ export class ElectronUpdater extends Context.Service<
 
 /** @public */
 export const make = ElectronUpdater.of({
+  setVersionComparison: Effect.fn("ElectronUpdater.setVersionComparison")(function* (compare) {
+    const context = yield* Effect.context<never>();
+    yield* Effect.sync(() => {
+      const updater = autoUpdater as unknown as {
+        isUpdateAvailable: (info: {
+          readonly version: string;
+          readonly commit?: unknown;
+        }) => Promise<boolean>;
+        isUpdateSupported: (info: { readonly version: string }) => boolean | Promise<boolean>;
+        isUserWithinRollout: (info: { readonly version: string }) => boolean | Promise<boolean>;
+      };
+      const original = updater.isUpdateAvailable.bind(updater);
+      updater.isUpdateAvailable = async (info) => {
+        if (
+          !parseForkReleaseVersion(info.version) &&
+          !parseForkReleaseVersion(autoUpdater.currentVersion.version)
+        )
+          return original(info);
+        if (!(await updater.isUpdateSupported(info)) || !(await updater.isUserWithinRollout(info)))
+          return false;
+        return (
+          (await Effect.runPromiseWith(context)(
+            compare(
+              info.version,
+              autoUpdater.currentVersion.version,
+              typeof info.commit === "string" ? info.commit : null,
+            ),
+          )) > 0
+        );
+      };
+    });
+  }),
   setFeedURL: Effect.fn("ElectronUpdater.setFeedURL")(function (options) {
     return Effect.suspend(() => {
       autoUpdater.setFeedURL(options);

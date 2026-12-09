@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: Published stable version (blank selects the newest stable release)
+        description: Published release identity X.Y.Z.sha8 (blank selects newest; legacy X.Y.Z accepted)
         required: false
         type: string
 
@@ -30,19 +30,36 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           REQUESTED_VERSION: ${{ inputs.version }}
         run: |
-          $releases = gh release list --repo $env:GITHUB_REPOSITORY --limit 100 --json tagName,isDraft,isPrerelease | ConvertFrom-Json
+          $releases = gh release list --repo $env:GITHUB_REPOSITORY --limit 100 --json tagName,isDraft,isPrerelease,publishedAt | ConvertFrom-Json
           if ($LASTEXITCODE -ne 0) { throw 'Could not check published releases' }
-          $stable = @($releases | Where-Object { -not $_.isDraft -and -not $_.isPrerelease -and $_.tagName -match '^v\d+\.\d+\.\d+$' })
+          $stable = @($releases | Where-Object { -not $_.isDraft -and -not $_.isPrerelease -and $_.tagName -match '^v\d+\.\d+\.\d+(?:\.[0-9a-f]{8})?$' })
           if ($env:REQUESTED_VERSION) {
             $version = $env:REQUESTED_VERSION.Trim()
-            if ($version -notmatch '^\d+\.\d+\.\d+$') { throw 'Only stable versions can be released' }
+            if ($version -notmatch '^\d+\.\d+\.\d+(?:\.[0-9a-f]{8})?$') { throw 'Expected a stable release identity' }
             $selected = $stable | Where-Object tagName -eq "v$version" | Select-Object -First 1
           } else {
-            $selected = $stable | Sort-Object { [version]$_.tagName.Substring(1) } -Descending | Select-Object -First 1
+            $selected = $stable | Sort-Object publishedAt -Descending | Select-Object -First 1
           }
           if (-not $selected) { throw 'Publish a Windows stable release first, or select an existing published stable version' }
+          $metadataDir = Join-Path $env:RUNNER_TEMP 'linux-release-metadata'
+          gh release download $selected.tagName --pattern release.json --dir $metadataDir --clobber --repo $env:GITHUB_REPOSITORY
+          if ($LASTEXITCODE -ne 0) { throw 'Could not read release compatibility metadata' }
+          $metadata = Get-Content (Join-Path $metadataDir 'release.json') -Raw | ConvertFrom-Json
+          if ($metadata.version -notmatch '^\d+\.\d+\.\d+(?:-g[0-9a-f]{8})?$') { throw 'Expected a stable internal app version' }
+          $identity = $selected.tagName.Substring(1)
+          if ($identity -match '^\d+\.\d+\.\d+$') {
+            if ($metadata.version -ne $identity) { throw 'Release metadata version does not match its tag' }
+          } elseif ($metadata.releaseVersion -ne $identity) {
+            throw 'Release metadata identity does not match its tag'
+          }
+          if ($metadata.version -match '^(\d+\.\d+\.\d+)-g([0-9a-f]{8})$') {
+            $versionIdentity = "$($Matches[1]).$($Matches[2])"
+            $shortCommit = $Matches[2]
+            if ($versionIdentity -ne $identity -or $metadata.commit -notmatch '^[0-9a-f]{40}$' -or -not $metadata.commit.StartsWith($shortCommit)) { throw 'Release metadata has no matching full commit identity' }
+          }
           "tag=$($selected.tagName)" >> $env:GITHUB_OUTPUT
-          "version=$($selected.tagName.Substring(1))" >> $env:GITHUB_OUTPUT
+          "version=$($metadata.version)" >> $env:GITHUB_OUTPUT
+          "commit=$($metadata.commit)" >> $env:GITHUB_OUTPUT
 
       - name: Check out release source
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
@@ -54,9 +71,12 @@ jobs:
 
       - name: Resolve source commit
         id: build
+        env:
+          EXPECTED_COMMIT: ${{ steps.release.outputs.commit }}
         run: |
           $commit = (git rev-parse HEAD).Trim()
           if ($LASTEXITCODE -ne 0) { throw 'Could not resolve the release commit' }
+          if ($env:EXPECTED_COMMIT -and $env:EXPECTED_COMMIT -ne $commit) { throw 'Release source does not match the full commit identity' }
           "commit=$commit" >> $env:GITHUB_OUTPUT
 
       - name: Configure Ubuntu mirrors
@@ -98,6 +118,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           BUILD_VERSION: ${{ steps.release.outputs.version }}
           RELEASE_TAG: ${{ steps.release.outputs.tag }}
+          BUILD_COMMIT: ${{ steps.build.outputs.commit }}
         run: |
           $tag = $env:RELEASE_TAG
           $appImages = @(Get-ChildItem release/linux -Filter '*.AppImage')
@@ -105,15 +126,17 @@ jobs:
           if ($appImages.Count -ne 1 -or $debs.Count -ne 1) { throw 'Expected one x64 AppImage and one Debian package' }
           $feed = 'release/linux/latest-linux.yml'
           if (-not (Test-Path $feed)) { throw 'The Linux updater manifest was not generated' }
+          if ($env:BUILD_VERSION -match '-g[0-9a-f]{8}$') { "commit: $env:BUILD_COMMIT" | Add-Content $feed -Encoding utf8NoBOM }
           gh release download $tag --pattern release.json --dir release/linux --repo $env:GITHUB_REPOSITORY
           if ($LASTEXITCODE -ne 0) { throw 'Could not read release compatibility metadata' }
           $metadata = Get-Content release/linux/release.json -Raw | ConvertFrom-Json
           $migration = Get-ChildItem apps/server/src/persistence/Migrations -Filter '*.ts' | ForEach-Object {
             if ($_.Name -match '^(\d+)_') { [int]$Matches[1] }
           } | Measure-Object -Maximum
-          if ($null -eq $migration.Maximum -or $metadata.version -ne $env:BUILD_VERSION -or $metadata.databaseMigration -ne [int]$migration.Maximum) {
+          if ($null -eq $migration.Maximum -or $metadata.version -ne $env:BUILD_VERSION -or $metadata.databaseMigration -ne [int]$migration.Maximum -or ($tag -match '^v\d+\.\d+\.\d+\.[0-9a-f]{8}$' -and $metadata.releaseVersion -ne $tag.Substring(1))) {
             throw 'Release compatibility metadata does not match the selected source'
           }
+          if ($env:BUILD_VERSION -match '-g[0-9a-f]{8}$' -and $metadata.commit -ne $env:BUILD_COMMIT) { throw 'Release full commit identity changed during the build' }
           $assets = @($appImages[0].FullName, $debs[0].FullName)
           $assets += @(Get-ChildItem release/linux -Filter '*.blockmap' | ForEach-Object { $_.FullName })
           gh release upload $tag @assets --repo $env:GITHUB_REPOSITORY --clobber
