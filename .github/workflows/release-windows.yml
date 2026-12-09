@@ -9,7 +9,7 @@ on:
         type: string
 
 concurrency:
-  group: windows-stable-release
+  group: desktop-stable-release
   cancel-in-progress: false
 
 permissions:

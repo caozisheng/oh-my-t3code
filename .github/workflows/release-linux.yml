@@ -1,0 +1,134 @@
+name: Linux desktop release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Published stable version (blank selects the newest stable release)
+        required: false
+        type: string
+
+concurrency:
+  group: desktop-stable-release
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Build Linux x64 packages
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - name: Resolve stable release
+        id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REQUESTED_VERSION: ${{ inputs.version }}
+        run: |
+          $releases = gh release list --repo $env:GITHUB_REPOSITORY --limit 100 --json tagName,isDraft,isPrerelease | ConvertFrom-Json
+          if ($LASTEXITCODE -ne 0) { throw 'Could not check published releases' }
+          $stable = @($releases | Where-Object { -not $_.isDraft -and -not $_.isPrerelease -and $_.tagName -match '^v\d+\.\d+\.\d+$' })
+          if ($env:REQUESTED_VERSION) {
+            $version = $env:REQUESTED_VERSION.Trim()
+            if ($version -notmatch '^\d+\.\d+\.\d+$') { throw 'Only stable versions can be released' }
+            $selected = $stable | Where-Object tagName -eq "v$version" | Select-Object -First 1
+          } else {
+            $selected = $stable | Sort-Object { [version]$_.tagName.Substring(1) } -Descending | Select-Object -First 1
+          }
+          if (-not $selected) { throw 'Publish a Windows stable release first, or select an existing published stable version' }
+          "tag=$($selected.tagName)" >> $env:GITHUB_OUTPUT
+          "version=$($selected.tagName.Substring(1))" >> $env:GITHUB_OUTPUT
+
+      - name: Check out release source
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          ref: ${{ steps.release.outputs.tag }}
+
+      - name: Drop checkout credentials
+        uses: ./.github/actions/drop-checkout-credentials
+
+      - name: Resolve source commit
+        id: build
+        run: |
+          $commit = (git rev-parse HEAD).Trim()
+          if ($LASTEXITCODE -ne 0) { throw 'Could not resolve the release commit' }
+          "commit=$commit" >> $env:GITHUB_OUTPUT
+
+      - name: Configure Ubuntu mirrors
+        uses: ./.github/actions/setup-apt-mirrors
+
+      - name: Install Linux build dependencies
+        shell: bash
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential libsecret-1-dev pkg-config imagemagick libgtk-3-0t64 libnss3 libasound2t64 libgbm1
+
+      - name: Set up dependencies
+        uses: ./.github/actions/setup-ci-deps
+        with:
+          install-args: --frozen-lockfile --filter @t3tools/desktop... --filter t3... --filter @t3tools/scripts...
+
+      - name: Set up Rust target
+        run: rustup target add x86_64-unknown-linux-gnu
+
+      - name: Build Linux packages
+        env:
+          BUILD_VERSION: ${{ steps.release.outputs.version }}
+          T3CODE_DESKTOP_SIGNED: "false"
+        run: vp run dist:desktop:linux --arch x64 --build-version "$env:BUILD_VERSION" --output-dir release/linux --verbose
+
+      - name: Upload Linux packages
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: oh-my-t3code-${{ steps.release.outputs.version }}-${{ steps.build.outputs.commit }}-linux-x64
+          path: |
+            release/linux/*.AppImage
+            release/linux/*.deb
+            release/linux/latest-linux.yml
+          if-no-files-found: error
+          compression-level: 0
+
+      - name: Publish Linux packages to GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BUILD_VERSION: ${{ steps.release.outputs.version }}
+          RELEASE_TAG: ${{ steps.release.outputs.tag }}
+        run: |
+          $tag = $env:RELEASE_TAG
+          $appImages = @(Get-ChildItem release/linux -Filter '*.AppImage')
+          $debs = @(Get-ChildItem release/linux -Filter '*.deb')
+          if ($appImages.Count -ne 1 -or $debs.Count -ne 1) { throw 'Expected one x64 AppImage and one Debian package' }
+          $feed = 'release/linux/latest-linux.yml'
+          if (-not (Test-Path $feed)) { throw 'The Linux updater manifest was not generated' }
+          gh release download $tag --pattern release.json --dir release/linux --repo $env:GITHUB_REPOSITORY
+          if ($LASTEXITCODE -ne 0) { throw 'Could not read release compatibility metadata' }
+          $metadata = Get-Content release/linux/release.json -Raw | ConvertFrom-Json
+          $migration = Get-ChildItem apps/server/src/persistence/Migrations -Filter '*.ts' | ForEach-Object {
+            if ($_.Name -match '^(\d+)_') { [int]$Matches[1] }
+          } | Measure-Object -Maximum
+          if ($null -eq $migration.Maximum -or $metadata.version -ne $env:BUILD_VERSION -or $metadata.databaseMigration -ne [int]$migration.Maximum) {
+            throw 'Release compatibility metadata does not match the selected source'
+          }
+          $assets = @($appImages[0].FullName, $debs[0].FullName)
+          $assets += @(Get-ChildItem release/linux -Filter '*.blockmap' | ForEach-Object { $_.FullName })
+          gh release upload $tag @assets --repo $env:GITHUB_REPOSITORY --clobber
+          if ($LASTEXITCODE -ne 0) { throw "Could not upload Linux packages to GitHub Release $tag" }
+          gh release upload $tag $feed --repo $env:GITHUB_REPOSITORY --clobber
+          if ($LASTEXITCODE -ne 0) { throw "Could not upload Linux update feed to GitHub Release $tag" }
+          $releaseUrl = gh release view $tag --repo $env:GITHUB_REPOSITORY --json url --jq .url
+          if ($LASTEXITCODE -ne 0) { throw "Could not resolve GitHub Release URL for $tag" }
+          "Release: $releaseUrl" >> $env:GITHUB_STEP_SUMMARY
+
+      - name: Summarize build
+        env:
+          BUILD_VERSION: ${{ steps.release.outputs.version }}
+          BUILD_COMMIT: ${{ steps.build.outputs.commit }}
+        run: |
+          "Version: $env:BUILD_VERSION" >> $env:GITHUB_STEP_SUMMARY
+          "Commit: $env:BUILD_COMMIT" >> $env:GITHUB_STEP_SUMMARY
+          "Packages: Linux x64 AppImage and Debian (.deb)" >> $env:GITHUB_STEP_SUMMARY

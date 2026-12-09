@@ -574,6 +574,13 @@ const SETTINGS_SEARCH_ITEMS = [
     targetId: "boring-sidebar",
     searchTerms: [msg("beta boring sidebar folder rows multiline branch pull request details")],
   },
+  {
+    id: "thread-popout-windows",
+    title: msg("Thread pop-out windows"),
+    to: "/settings/labs",
+    searchTerms: [msg("beta popout pop out detach floating standalone thread window")],
+    desktopOnly: true,
+  },
 
   {
     id: "tool-call-visibility",
@@ -985,6 +992,13 @@ const SETTINGS_SEARCH_ITEMS = [
     to: "/settings/worktrees",
     scope: "project-defaults",
     searchTerms: [msg("new worktrees start remote origin latest fetched branch local")],
+  },
+  {
+    id: "start-from-new-worktree",
+    title: msg("Start from new worktree"),
+    to: "/settings/worktrees",
+    scope: "project-defaults",
+    searchTerms: [msg("default workspace mode draft local worktree")],
   },
   {
     id: "add-project-starts-in",

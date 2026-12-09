@@ -33,17 +33,43 @@ the distributed assets and check that they agree with their sources.
 
 ## Execution boundaries
 
+Desktop thread pop-outs share the main renderer's connections, drafts and thread
+state. Closing a pop-out returns its thread to the main window; opening a panel
+from it also returns the thread with that panel selected. Trusted custom frontends
+can replace the desktop renderer while the existing backend and agents continue
+running. Frontend selection is local to the device and preserves its connections.
+
+Browser tool guidance is delivered only to provider sessions with browser access,
+including when access changes during a conversation. The fork's session guidance
+continues on later prompts independently of browser and device guidance.
+
 Windows desktop releases retain a bounded loose-file payload, including prepared
 server bytecode. The 160-file budget accommodates the current 141-file native
 build while rejecting unexpected unpacking growth. ASAR structure, required native
 files, optional WSL runtime archives and packaged runtime probes remain release
 checks.
 
+Linux desktop releases manually add x64 AppImage and Debian packages to an
+existing published stable release. An omitted version selects the newest stable
+version. Builds use that release's source tag and verify its database compatibility
+metadata before uploading packages, then the Linux updater feed. Retries replace
+Linux assets while preserving Windows assets, compatibility metadata and latest
+release selection. Linux and Windows workflows serialize publication to shared
+stable releases through one concurrency group. Linux ARM64 is outside this
+workflow's scope.
+
 Android APK releases identify builds by application version and source commit.
 Different commits publish to distinct tags even when the app version is unchanged.
 Retries reuse the matching release and replace its APK asset; new releases remain
 drafts until the upload succeeds. Release lookup errors stop publication, and old
 version-only releases remain available.
+
+macOS desktop releases are manually built from main for Apple Silicon only. The
+workflow uses the existing ARM64 desktop packager to produce a DMG and ZIP without
+Developer ID signing or notarization. Version-and-commit tags isolate these
+downloads from the Windows stable updater release. Retries replace the same
+release's assets; new releases stay drafts until both uploads succeed and never
+replace the repository's latest release.
 
 The server serializes intent into durable events and runs side effects after the
 transaction commits. Provider adapters own protocol differences. Clients render
@@ -66,6 +92,14 @@ Terminal startup keeps the fork's reservation against overlapping workspace
 restores and uses the shared folder lease with a separate terminal startup lock.
 An unrelated Git commit or push therefore does not delay opening a terminal,
 while operations that rewrite its workspace still exclude startup.
+
+Worktree creation settings expose Start from new worktree as a switch over the
+existing default workspace mode. Enabling it selects a fresh worktree for new
+sessions; disabling it selects the local checkout. It shares environment and
+project overrides, persistence and remote synchronization with the Threads
+workspace setting and the workspace choices in both mobile clients. Explicit
+per-session choices remain authoritative. Existing non-Git fallback and the first
+thread exception for newly created name-only projects continue to apply.
 
 Generated branch names have a bounded response wait so a stalled naming request
 cannot block an agent from starting on its temporary branch. Shared text-generation

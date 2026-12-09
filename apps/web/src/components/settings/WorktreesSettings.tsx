@@ -54,6 +54,46 @@ function StartFromRemoteRow() {
   );
 }
 
+function StartFromNewWorktreeRow() {
+  const gt = useGT();
+  const searchableSetting = useSearchableSetting();
+  const { scope } = useSettingsScope();
+  const isProjectScope = scope.kind === "project" || scope.kind === "checkout";
+  const settings = useScopedSettings();
+  const updateSettings = useUpdateScopedSettings();
+  return (
+    <SettingsRow
+      serverScoped
+      settingKeys={["defaultThreadEnvMode"]}
+      {...searchableSetting("start-from-new-worktree")}
+      description={gt`Select a new worktree by default for new sessions. You can still choose a workspace before sending.`}
+      resetAction={
+        !isProjectScope &&
+        settings.defaultThreadEnvMode !== DEFAULT_UNIFIED_SETTINGS.defaultThreadEnvMode ? (
+          <SettingResetButton
+            ariaLabel={gt`Reset default workspace to default`}
+            onClick={() =>
+              updateSettings({
+                defaultThreadEnvMode: DEFAULT_UNIFIED_SETTINGS.defaultThreadEnvMode,
+              })
+            }
+          />
+        ) : null
+      }
+      control={
+        <ScopedSwitch
+          settingKeys={["defaultThreadEnvMode"]}
+          checked={settings.defaultThreadEnvMode === "worktree"}
+          onCheckedChange={(checked) =>
+            updateSettings({ defaultThreadEnvMode: checked ? "worktree" : "local" })
+          }
+          aria-label={gt`Start from new worktree`}
+        />
+      }
+    />
+  );
+}
+
 export function WorktreesSettingsPanel() {
   const gt = useGT();
   const searchableSetting = useSearchableSetting();
@@ -67,6 +107,7 @@ export function WorktreesSettingsPanel() {
         title={gt({ context: "settings section about creating worktrees" })`Creation`}
       >
         {!isProjectScope && <WorktreesDirectoryRow />}
+        <StartFromNewWorktreeRow />
         <StartFromRemoteRow />
         <AdvancedSettings targetIds={[searchableSetting("worktree-submodules").id]}>
           <WorktreeSubmodulesRow />
