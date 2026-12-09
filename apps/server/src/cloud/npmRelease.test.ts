@@ -11,7 +11,6 @@ import * as NpmRelease from "./npmRelease.ts";
 
 const version = "0.1.14";
 const releaseUrl = "https://api.github.com/repos/caozisheng/oh-my-t3code/releases";
-const metadataUrl = `https://github.com/caozisheng/oh-my-t3code/releases/download/v${version}/release.json`;
 
 const makeService = (http: HttpClient.HttpClient) =>
   NpmRelease.make().pipe(
@@ -23,35 +22,43 @@ const makeService = (http: HttpClient.HttpClient) =>
     Effect.provide(NodeServices.layer),
   );
 
-it.effect.each(["latest", version])(
-  "reads %s only from fork Releases and caches metadata",
-  (spec) =>
-    Effect.gen(function* () {
-      const requests: string[] = [];
-      const source = spec === "latest" ? `${releaseUrl}/latest` : `${releaseUrl}/tags/v${version}`;
-      const service = yield* makeService(
-        HttpClient.make((request) => {
-          requests.push(request.url);
-          expect([source, metadataUrl]).toContain(request.url);
-          return Effect.succeed(
-            HttpClientResponse.fromWeb(
-              request,
-              Response.json(
-                request.url === source
-                  ? { tag_name: `v${version}`, draft: false, prerelease: false }
-                  : { version, databaseMigration: 42 },
-              ),
+it.effect.each([
+  { spec: "latest", identity: version },
+  { spec: version, identity: version },
+  { spec: "latest", identity: "0.1.13.01234567" },
+  { spec: "0.1.13.89abcdef", identity: "0.1.13.89abcdef" },
+])("reads $spec from release $identity and caches its internal app version", ({ spec, identity }) =>
+  Effect.gen(function* () {
+    const requests: string[] = [];
+    const source = spec === "latest" ? `${releaseUrl}/latest` : `${releaseUrl}/tags/v${identity}`;
+    const metadataSource = `https://github.com/caozisheng/oh-my-t3code/releases/download/v${identity}/release.json`;
+    const service = yield* makeService(
+      HttpClient.make((request) => {
+        requests.push(request.url);
+        expect([source, metadataSource]).toContain(request.url);
+        return Effect.succeed(
+          HttpClientResponse.fromWeb(
+            request,
+            Response.json(
+              request.url === source
+                ? { tag_name: `v${identity}`, draft: false, prerelease: false }
+                : {
+                    version,
+                    ...(identity !== version ? { releaseVersion: identity } : {}),
+                    databaseMigration: 42,
+                  },
             ),
-          );
-        }),
-      );
-      expect(yield* service.get({ spec })).toEqual({ version, databaseMigration: 42 });
-      expect(yield* service.get({ spec })).toEqual({ version, databaseMigration: 42 });
-      expect(requests).toEqual([source, metadataUrl]);
-      yield* TestClock.adjust("1 minute");
-      expect(yield* service.get({ spec })).toEqual({ version, databaseMigration: 42 });
-      expect(requests).toHaveLength(4);
-    }),
+          ),
+        );
+      }),
+    );
+    expect(yield* service.get({ spec })).toEqual({ version, databaseMigration: 42 });
+    expect(yield* service.get({ spec })).toEqual({ version, databaseMigration: 42 });
+    expect(requests).toEqual([source, metadataSource]);
+    yield* TestClock.adjust("1 minute");
+    expect(yield* service.get({ spec })).toEqual({ version, databaseMigration: 42 });
+    expect(requests).toHaveLength(4);
+  }),
 );
 
 it.effect.each([404, 403, 500])("handles GitHub HTTP %s without falling back to npm", (status) =>
@@ -88,11 +95,16 @@ it.effect.each([
 );
 
 it.effect.each([
-  { version: "9.9.9", databaseMigration: 42 },
-  { version },
-  { version, databaseMigration: -1 },
-  { version, databaseMigration: 1.5 },
-])("refuses invalid migration metadata: %j", (metadata) =>
+  { identity: version, metadata: { version: "9.9.9", databaseMigration: 42 } },
+  { identity: version, metadata: { version } },
+  { identity: version, metadata: { version, databaseMigration: -1 } },
+  { identity: version, metadata: { version, databaseMigration: 1.5 } },
+  { identity: "0.1.13.01234567", metadata: { version, databaseMigration: 42 } },
+  {
+    identity: "0.1.13.01234567",
+    metadata: { version, releaseVersion: "0.1.13.89abcdef", databaseMigration: 42 },
+  },
+])("refuses invalid compatibility metadata: %j", ({ identity, metadata }) =>
   Effect.gen(function* () {
     const service = yield* makeService(
       HttpClient.make((request) =>
@@ -100,9 +112,10 @@ it.effect.each([
           HttpClientResponse.fromWeb(
             request,
             Response.json(
-              request.url === metadataUrl
+              request.url ===
+                `https://github.com/caozisheng/oh-my-t3code/releases/download/v${identity}/release.json`
                 ? metadata
-                : { tag_name: `v${version}`, draft: false, prerelease: false },
+                : { tag_name: `v${identity}`, draft: false, prerelease: false },
             ),
           ),
         ),

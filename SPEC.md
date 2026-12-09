@@ -49,9 +49,20 @@ build while rejecting unexpected unpacking growth. ASAR structure, required nati
 files, optional WSL runtime archives and packaged runtime probes remain release
 checks.
 
+GitHub Release identities combine the corresponding upstream application version
+and exactly eight source commit characters with a dot, such as `0.1.15.01234567`.
+Desktop tags use `v<identity>`; Android and macOS keep their platform prefixes.
+Public identities remain separate from installation versions because packaging
+and automatic updates require SemVer. Windows retains increasing internal app
+versions in its updater feed and compatibility metadata; repeating a source
+release reuses its recorded app version. Compatibility metadata binds both the
+public identity and internal version, and release lookups return the internal
+version after validating that binding. Existing three-part releases remain valid.
+
 Linux desktop releases manually add x64 AppImage and Debian packages to an
-existing published stable release. An omitted version selects the newest stable
-version. Builds use that release's source tag and verify its database compatibility
+existing published stable release. An omitted identity selects the most recently
+published stable release without ordering commit hashes. Builds use that release's
+source tag and internal version and verify its database compatibility
 metadata before uploading packages, then the Linux updater feed. Retries replace
 Linux assets while preserving Windows assets, compatibility metadata and latest
 release selection. Linux and Windows workflows serialize publication to shared
@@ -60,7 +71,7 @@ workflow's scope. The Linux release invokes the dedicated packaging command,
 which selects x64; the workflow supplies version and output settings without
 repeating the command's architecture option.
 
-Android APK releases identify builds by application version and source commit.
+Android APK releases identify builds by mobile application version and source commit.
 Different commits publish to distinct tags even when the app version is unchanged.
 Retries reuse the matching release and replace its APK asset; new releases remain
 drafts until the upload succeeds. Release lookup errors stop publication, and old

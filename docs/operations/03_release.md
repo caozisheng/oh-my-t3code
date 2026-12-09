@@ -41,14 +41,16 @@ Labeling a same-repo PR `relay:preview` deploys stage `pr-<number>` (cleaned up 
 
 This fork's **Android release** workflow (`.github/workflows/release-android.yml`) builds an APK from `main` and publishes it to GitHub Releases. It uses `EXPO_TOKEN` to read the fork's Expo production environment. `T3CODE_ANDROID_GOOGLE_SERVICES_FILE` is optional for this APK; without it, Android remote push notifications are unavailable. Other callers of the shared EAS local build action still require that file by default.
 
-Android release tags include the app version and full source commit (`android-v<version>-<commit>`); APK filenames include the version and the first 12 commit characters. Different commits can ship without changing the app version. Rebuilding the same commit reuses its release and replaces the APK asset, so a failed upload or publish can be retried without creating another draft. A new release stays a draft until its APK upload succeeds. Existing version-only releases are preserved.
+Android release identities use the mobile app version and eight source commit characters (`<version>.<sha8>`), with tags `android-v<identity>`. APK filenames retain the app version and first 12 commit characters. Different commits can ship without changing the app version. Rebuilding the same commit reuses its release and replaces the APK asset, so a failed upload or publish can be retried without creating another draft. A new release stays a draft until its APK upload succeeds. Existing releases are preserved.
 
 ## Linux desktop releases (this fork)
 
 Publish a stable version with **Windows desktop release** first, then dispatch
 **Linux desktop release** (`.github/workflows/release-linux.yml`). Leave
-`version` blank to select the newest published stable version, or supply an
-existing stable `X.Y.Z`. Drafts, prereleases and Android releases are excluded.
+`version` blank to select the most recently published stable release, or supply an
+existing identity `X.Y.Z.<sha8>` (legacy `X.Y.Z` is also accepted). Drafts,
+prereleases and platform-prefixed releases are excluded. Commit hashes are not
+ordered as versions; the internal app version comes from compatibility metadata.
 The workflow builds the selected release's source tag on Ubuntu 24.04 for
 **x64 only**, producing an unsigned AppImage and Debian (`.deb`) package.
 
@@ -63,8 +65,8 @@ Linux and Windows dispatches share a concurrency group to serialize publication.
 This fork's **macOS desktop release** workflow (`.github/workflows/release-macos.yml`)
 is manually dispatched and always builds the latest `main`. It supports Apple
 Silicon (`arm64`) only and uploads both a DMG installer and ZIP app bundle as an
-Actions artifact and a GitHub Release. It uses the desktop package version and the
-full source commit in `macos-v<version>-<commit>` tags; rerunning the same commit
+Actions artifact and a GitHub Release. It uses the desktop package version and
+eight source commit characters in `macos-v<version>.<sha8>` tags; rerunning the same commit
 reuses its release and replaces the files.
 
 These builds do not require Apple signing secrets and are not Developer ID signed
@@ -75,9 +77,9 @@ This workflow provides manual downloads; it does not promote a macOS updater fee
 
 ## Windows payload topology and update validation
 
-This fork's `.github/workflows/release-windows.yml` publishes stable releases to `caozisheng/oh-my-t3code`; nightly updates and the update-channel selector are disabled. Dispatch it on `main` with an optional stable version. Leaving the version blank advances past the latest published version so an installer built from newer code can actually be offered as an update.
+This fork's `.github/workflows/release-windows.yml` publishes stable releases to `caozisheng/oh-my-t3code`; nightly updates and the update-channel selector are disabled. Its release title and `v<identity>` tag use the checked-out upstream desktop version and eight source commit characters, for example `0.1.15.01234567`. Dispatch it on `main` with an optional internal app version. Leaving that input blank advances the internal SemVer past the previous published app version, so newer source can still be offered as an update without changing its public upstream identity. Repeating a source release reuses its recorded internal version and replaces its assets.
 
-The workflow publishes the updater feed and compatibility metadata with the installer before marking the release latest. Publishing the installer alone does not make it available to the updater. Release version and database compatibility checks use GitHub Releases rather than the upstream npm package.
+The workflow publishes the updater feed and compatibility metadata with the installer before marking the release latest. Publishing the installer alone does not make it available to the updater. `release.json` records the internal `version`, public `releaseVersion` identity and database migration. Linux builds and release lookups validate the identity and use the internal version for compatibility. Legacy `vX.Y.Z` releases remain supported. Release version and database compatibility checks use GitHub Releases rather than the upstream npm package.
 
 Windows packages the bundled server and its unpacked native modules in `resources/server.asar` (+ `server.asar.unpacked`) and embeds the matching-architecture Linux CLI archive as `resources/wsl-runtime.tar.gz` + SHA-256 sidecar (passed via `--wsl-runtime`). Avoid whole-package smart unpacking (keeps unpacked file counts and NSIS differential blockmaps bounded). `scripts/build-desktop-artifact.ts` enforces all structural, native-load, and WSL archive checks at build time.
 

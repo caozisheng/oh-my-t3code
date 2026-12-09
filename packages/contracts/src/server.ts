@@ -1515,7 +1515,7 @@ export type ServerStartupStatus = typeof ServerStartupStatus.Type;
 export const ServerNpmReleaseInput = Schema.Struct({
   spec: Schema.String.check(
     Schema.isMaxLength(64),
-    Schema.isPattern(/^(?:latest|nightly|\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)$/),
+    Schema.isPattern(/^(?:latest|nightly|\d+\.\d+\.\d+(?:\.[0-9a-f]{8}|-[0-9A-Za-z.-]+)?)$/),
   ),
 });
 export type ServerNpmReleaseInput = typeof ServerNpmReleaseInput.Type;

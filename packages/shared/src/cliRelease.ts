@@ -10,6 +10,9 @@ export const CLI_RELEASE_BASE_URL_ENV = "T3CODE_RELEASE_BASE_URL";
 export const RELEASE_METADATA_FILE = "release.json";
 export const ReleaseMetadata = Schema.Struct({
   version: Schema.String.check(Schema.isPattern(/^\d+\.\d+\.\d+$/)),
+  releaseVersion: Schema.optional(
+    Schema.String.check(Schema.isPattern(/^\d+\.\d+\.\d+\.[0-9a-f]{8}$/)),
+  ),
   databaseMigration: Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)),
 });
 

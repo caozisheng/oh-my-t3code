@@ -54,7 +54,11 @@ export const make = Effect.fn("NpmRelease.make")(function* () {
             reason: "Could not check oh-my-t3code Releases.",
           });
         const release = yield* decodeRelease(yield* response.text);
-        if (release.draft || release.prerelease || !/^v\d+\.\d+\.\d+$/.test(release.tag_name))
+        if (
+          release.draft ||
+          release.prerelease ||
+          !/^v\d+\.\d+\.\d+(?:\.[0-9a-f]{8})?$/.test(release.tag_name)
+        )
           return null;
         const version = release.tag_name.slice(1);
         if (spec !== "latest" && spec !== version)
@@ -67,11 +71,15 @@ export const make = Effect.fn("NpmRelease.make")(function* () {
             reason: "This release has no update compatibility metadata.",
           });
         const decoded = yield* decodeMetadata(yield* metadata.text);
-        if (decoded.version !== version)
+        if (
+          /^\d+\.\d+\.\d+$/.test(version)
+            ? decoded.version !== version
+            : decoded.releaseVersion !== version
+        )
           return yield* new ServerNpmReleaseError({
             reason: "The release compatibility metadata does not match its version.",
           });
-        return decoded;
+        return { version: decoded.version, databaseMigration: decoded.databaseMigration };
       },
       Effect.timeout(Duration.seconds(15)),
       Effect.mapError((cause) =>
@@ -88,7 +96,7 @@ export const make = Effect.fn("NpmRelease.make")(function* () {
       const { spec } = yield* decodeInput(input).pipe(
         Effect.mapError(() => new ServerNpmReleaseError({ reason: "Invalid release version." })),
       );
-      if (spec !== "latest" && !/^\d+\.\d+\.\d+$/.test(spec)) {
+      if (spec !== "latest" && !/^\d+\.\d+\.\d+(?:\.[0-9a-f]{8})?$/.test(spec)) {
         return yield* new ServerNpmReleaseError({
           reason: "Only stable oh-my-t3code releases are supported. Nightly updates are disabled.",
         });
