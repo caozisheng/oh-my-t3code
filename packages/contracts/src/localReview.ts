@@ -147,6 +147,8 @@ export const LocalReviewSummary = Schema.Struct({
   findingCount: Schema.Int,
   updatedAt: Schema.String,
   version: Schema.String,
+  fixRunId: LocalReview.fields.fixRunId,
+  fixRounds: LocalReview.fields.fixRounds,
 });
 export type LocalReviewSummary = typeof LocalReviewSummary.Type;
 

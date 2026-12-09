@@ -26,6 +26,7 @@ import { ThreadAutomationsPanel } from "./ThreadAutomationsPanel";
 import { ThreadRelationshipsPanel } from "./ThreadRelationshipsControl";
 import { ThreadRepositorySections } from "./ThreadRepositorySections";
 import { ThreadServersPanel } from "./ThreadServersPanel";
+import { ThreadDetailsLocalReview } from "./ThreadDetailsLocalReview";
 import {
   ThreadDetailsContext,
   ThreadDetailsUsage,
@@ -341,6 +342,10 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
               showActions={visible.gitActions}
             />
           ) : null,
+          aiReview:
+            visible.aiReview && props.isServerThread && !props.draftId ? (
+              <ThreadDetailsLocalReview threadRef={activeThreadRef} />
+            ) : null,
           servers:
             density === "full" && !props.draftId && visible.servers ? (
               <ThreadServersPanel environmentId={props.environmentId} threadId={props.threadId} />

@@ -23009,5 +23009,13 @@
   "cae9a2562d292fb2": "Tas bort när du loggar ut från T3 Connect eller byter konto.",
   "d26940b4c84bc412": "Det gick inte att parkoppla direkt",
   "cf60d69dc03bf548": "Den här rutten ändrades eller togs bort under parkopplingen.",
-  "7fb949a3145125c8": "Parkopplar…"
+  "7fb949a3145125c8": "Parkopplar…",
+  "c3b74ba91e0e8485": "Status inte tillgänglig",
+  "7f56e8401551bae4": "Granskningsstatus inte tillgänglig",
+  "2aa2c386aea859b1": "Väntar på åtgärder",
+  "814d40432d2feb14": "Åtgärdar problem",
+  "b487f69759ed704b": "Väntar på granskning",
+  "0267bd21c7090c02": "Problem behöver åtgärdas",
+  "d712e2ba48082dbb": "Åtgärden misslyckades",
+  "ac5ba796fb1b9faf": "Åtgärden avbröts"
 }

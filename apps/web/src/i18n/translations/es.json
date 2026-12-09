@@ -23160,5 +23160,13 @@
   "cae9a2562d292fb2": "Se elimina cuando cierras sesión en T3 Connect o cambias de cuenta.",
   "d26940b4c84bc412": "No se pudo emparejar directamente",
   "cf60d69dc03bf548": "Esta ruta se modificó o se eliminó durante el emparejamiento.",
-  "7fb949a3145125c8": "Emparejando…"
+  "7fb949a3145125c8": "Emparejando…",
+  "c3b74ba91e0e8485": "Estado no disponible",
+  "7f56e8401551bae4": "Estado de revisión no disponible",
+  "2aa2c386aea859b1": "Esperando correcciones",
+  "814d40432d2feb14": "Corrigiendo problemas",
+  "b487f69759ed704b": "Esperando revisión",
+  "0267bd21c7090c02": "Problemas pendientes",
+  "d712e2ba48082dbb": "Corrección fallida",
+  "ac5ba796fb1b9faf": "Corrección cancelada"
 }
