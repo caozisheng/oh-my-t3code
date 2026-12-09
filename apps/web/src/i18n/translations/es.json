@@ -23175,5 +23175,7 @@
   "fdce7a834dd0dc4e": "Abrir en ventana independiente",
   "3c308ae0ad70a2b1": "Haz clic derecho en un hilo para abrirlo en su propia ventana.",
   "d5955ff43dc976f4": "Ventanas emergentes de hilos",
-  "0419a86dcbff1088": "beta popout emergente separar flotante independiente hilo ventana"
+  "0419a86dcbff1088": "beta popout emergente separar flotante independiente hilo ventana",
+  "458fd739cc11c99b": "Iniciar desde un nuevo worktree",
+  "1c599c0dc5625130": "Selecciona un nuevo worktree de forma predeterminada para las nuevas sesiones. Puedes elegir otro espacio de trabajo antes de enviar."
 }
