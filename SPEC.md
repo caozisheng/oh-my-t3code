@@ -115,6 +115,8 @@ The Subagents panel groups related agent threads and opens their inspectors on w
 and mobile. Web keeps Subagents, Issues and Specs as distinct panel surfaces; the
 React Native inspector supports both Agents and Specs without replacing either
 route. Shared lineage state resolves related threads across connected environments.
+A subagent opened in a web side panel has a titled header and read-only status bar,
+while keeping its composer and side-chat-only actions unavailable.
 Pull request lists and details and issue details load on
 demand, so opening a thread does not load those panels before they are needed.
 Thread details expose Repositories as an independent visibility choice. Existing
