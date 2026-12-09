@@ -80,7 +80,7 @@ jobs:
         env:
           BUILD_VERSION: ${{ steps.release.outputs.version }}
           T3CODE_DESKTOP_SIGNED: "false"
-        run: vp run dist:desktop:linux --arch x64 --build-version "$env:BUILD_VERSION" --output-dir release/linux --verbose
+        run: vp run dist:desktop:linux --build-version "$env:BUILD_VERSION" --output-dir release/linux --verbose
 
       - name: Upload Linux packages
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
