@@ -33,6 +33,16 @@ the distributed assets and check that they agree with their sources.
 
 ## Execution boundaries
 
+Desktop thread pop-outs share the main renderer's connections, drafts and thread
+state. Closing a pop-out returns its thread to the main window; opening a panel
+from it also returns the thread with that panel selected. Trusted custom frontends
+can replace the desktop renderer while the existing backend and agents continue
+running. Frontend selection is local to the device and preserves its connections.
+
+Browser tool guidance is delivered only to provider sessions with browser access,
+including when access changes during a conversation. The fork's session guidance
+continues on later prompts independently of browser and device guidance.
+
 Windows desktop releases retain a bounded loose-file payload, including prepared
 server bytecode. The 160-file budget accommodates the current 141-file native
 build while rejecting unexpected unpacking growth. ASAR structure, required native
