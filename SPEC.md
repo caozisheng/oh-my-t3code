@@ -56,7 +56,9 @@ metadata before uploading packages, then the Linux updater feed. Retries replace
 Linux assets while preserving Windows assets, compatibility metadata and latest
 release selection. Linux and Windows workflows serialize publication to shared
 stable releases through one concurrency group. Linux ARM64 is outside this
-workflow's scope.
+workflow's scope. The Linux release invokes the dedicated packaging command,
+which selects x64; the workflow supplies version and output settings without
+repeating the command's architecture option.
 
 Android APK releases identify builds by application version and source commit.
 Different commits publish to distinct tags even when the app version is unchanged.
