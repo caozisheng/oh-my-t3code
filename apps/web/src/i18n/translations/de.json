@@ -23252,5 +23252,13 @@
   "d5955ff43dc976f4": "Thread-Pop-out-Fenster",
   "0419a86dcbff1088": "beta popout ablösen schwebend eigenständig thread fenster",
   "458fd739cc11c99b": "In neuem Worktree starten",
-  "1c599c0dc5625130": "Für neue Sitzungen standardmäßig einen neuen Worktree auswählen. Vor dem Senden kannst du weiterhin einen Arbeitsbereich auswählen."
+  "1c599c0dc5625130": "Für neue Sitzungen standardmäßig einen neuen Worktree auswählen. Vor dem Senden kannst du weiterhin einen Arbeitsbereich auswählen.",
+  "c3b74ba91e0e8485": "Status nicht verfügbar",
+  "7f56e8401551bae4": "Prüfstatus nicht verfügbar",
+  "2aa2c386aea859b1": "Warten auf Behebung",
+  "814d40432d2feb14": "Probleme werden behoben",
+  "b487f69759ed704b": "Warten auf Prüfung",
+  "0267bd21c7090c02": "Probleme erfordern Aufmerksamkeit",
+  "d712e2ba48082dbb": "Behebung fehlgeschlagen",
+  "ac5ba796fb1b9faf": "Behebung abgebrochen"
 }

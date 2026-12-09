@@ -22884,5 +22884,13 @@
   "d5955ff43dc976f4": "Thread pop-out windows",
   "0419a86dcbff1088": "beta popout pop out detach floating standalone thread window",
   "458fd739cc11c99b": "Start from new worktree",
-  "1c599c0dc5625130": "Select a new worktree by default for new sessions. You can still choose a workspace before sending."
+  "1c599c0dc5625130": "Select a new worktree by default for new sessions. You can still choose a workspace before sending.",
+  "c3b74ba91e0e8485": "Status unavailable",
+  "7f56e8401551bae4": "Review status unavailable",
+  "2aa2c386aea859b1": "Waiting to fix findings",
+  "814d40432d2feb14": "Fixing findings",
+  "b487f69759ed704b": "Waiting for review",
+  "0267bd21c7090c02": "Findings need attention",
+  "d712e2ba48082dbb": "Fix failed",
+  "ac5ba796fb1b9faf": "Fix cancelled"
 }

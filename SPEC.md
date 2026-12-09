@@ -215,6 +215,24 @@ Transport handlers decode, authorize and call domain service methods. Review exe
 
 Environment and project settings select the reviewer and automation defaults; thread controls can override them. The review policy is persisted as one complete settings value so sparse default removal cannot discard fields required to reload it. Web and mobile model pickers expose read-only reviewer capability, while the server enforces it. The command palette and the configurable review.open keyboard command open the same web review panel. Mobile findings open the owning repository's file and line through the existing file viewer.
 
+Web and desktop thread details include an independently hideable and reorderable
+AI review item, enabled by default in Appearance settings and the card's context
+menu. It shows review progress, queued or running repairs, and the last reviewed
+version's result. An empty thread with review automation enabled shows waiting;
+one without automation or reviews takes no space. Repair activity is bound to the
+recorded repair run, so ordinary thread work cannot impersonate a repair and a
+failed or cancelled repair cannot remain shown as running. The indicator consumes
+bounded review summaries and existing thread state, without fetching full findings
+or checking Git currentness in the background. Clicking it opens the existing
+change review panel. Filesystem read permission gates the item and its review
+queries. Review updates also refresh the effective thread policy, allowing a
+policy change from another client to update an empty thread's waiting state.
+Environment disconnection and review or policy query failures replace the activity
+label with an unavailable state. Repair tracking also requires a live thread
+projection without a subscription error; cached runs cannot claim that repairs
+are still active while that subscription is unavailable. Opening the review panel
+retains its requested expansion while the panel loads.
+
 Review does not authorize a commit, push, pull request or user acceptance of a design. It does not introduce a Git commit gate or a TODO auto-commit policy. Reviewer tools do not modify source files; requested fixes run with the original agent's existing permission policy. Paths are validated per repository so equal filenames in separate repositories remain distinct.
 
 Reviewer output must explicitly confirm completed inspection. A blocked verdict,

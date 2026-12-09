@@ -24816,5 +24816,13 @@
   "d5955ff43dc976f4": "Osobne okna wątków",
   "0419a86dcbff1088": "beta popout odłącz pływające osobne wątek okno",
   "458fd739cc11c99b": "Rozpocznij w nowym worktree",
-  "1c599c0dc5625130": "Domyślnie wybieraj nowy worktree dla nowych sesji. Przed wysłaniem nadal możesz wybrać obszar roboczy."
+  "1c599c0dc5625130": "Domyślnie wybieraj nowy worktree dla nowych sesji. Przed wysłaniem nadal możesz wybrać obszar roboczy.",
+  "c3b74ba91e0e8485": "Status niedostępny",
+  "7f56e8401551bae4": "Status przeglądu niedostępny",
+  "2aa2c386aea859b1": "Oczekiwanie na poprawki",
+  "814d40432d2feb14": "Naprawianie problemów",
+  "b487f69759ed704b": "Oczekiwanie na przegląd",
+  "0267bd21c7090c02": "Problemy wymagają uwagi",
+  "d712e2ba48082dbb": "Naprawa nie powiodła się",
+  "ac5ba796fb1b9faf": "Naprawa anulowana"
 }

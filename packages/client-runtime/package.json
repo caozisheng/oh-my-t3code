@@ -3,6 +3,7 @@
   "private": true,
   "type": "module",
   "exports": {
+    "./local-review-activity": "./src/localReviewActivity.ts",
     "./read-aloud": "./src/readAloud.ts",
     "./navigation-entries": {
       "types": "./src/navigationEntries.ts",

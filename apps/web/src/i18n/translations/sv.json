@@ -23026,5 +23026,13 @@
   "d5955ff43dc976f4": "Fristående trådfönster",
   "0419a86dcbff1088": "beta popout lossa flytande fristående tråd fönster",
   "458fd739cc11c99b": "Starta i ett nytt worktree",
-  "1c599c0dc5625130": "Välj ett nytt worktree som standard för nya sessioner. Du kan fortfarande välja en arbetsyta innan du skickar."
+  "1c599c0dc5625130": "Välj ett nytt worktree som standard för nya sessioner. Du kan fortfarande välja en arbetsyta innan du skickar.",
+  "c3b74ba91e0e8485": "Status inte tillgänglig",
+  "7f56e8401551bae4": "Granskningsstatus inte tillgänglig",
+  "2aa2c386aea859b1": "Väntar på åtgärder",
+  "814d40432d2feb14": "Åtgärdar problem",
+  "b487f69759ed704b": "Väntar på granskning",
+  "0267bd21c7090c02": "Problem behöver åtgärdas",
+  "d712e2ba48082dbb": "Åtgärden misslyckades",
+  "ac5ba796fb1b9faf": "Åtgärden avbröts"
 }
