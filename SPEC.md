@@ -111,6 +111,10 @@ from startup. Read-only local review capability remains an independent declarati
 The chat's right panel keeps project issue browsing and workspace specifications
 alongside pull requests. Its Add panel surface menu lists Specs directly below
 Side chat; selecting Specs opens the workspace specifications in the right panel.
+The Subagents panel groups related agent threads and opens their inspectors on web
+and mobile. Web keeps Subagents, Issues and Specs as distinct panel surfaces; the
+React Native inspector supports both Agents and Specs without replacing either
+route. Shared lineage state resolves related threads across connected environments.
 Pull request lists and details and issue details load on
 demand, so opening a thread does not load those panels before they are needed.
 Thread details expose Repositories as an independent visibility choice. Existing
