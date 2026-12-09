@@ -23176,5 +23176,7 @@
   "cae9a2562d292fb2": "Removido quando você sai do T3 Connect ou troca de conta.",
   "d26940b4c84bc412": "Não foi possível parear diretamente",
   "cf60d69dc03bf548": "Esta rota foi alterada ou removida durante o pareamento.",
-  "7fb949a3145125c8": "Pareando…"
+  "7fb949a3145125c8": "Pareando…",
+  "458fd739cc11c99b": "Iniciar em um novo worktree",
+  "1c599c0dc5625130": "Selecionar um novo worktree por padrão para novas sessões. Você ainda pode escolher um espaço de trabalho antes de enviar."
 }

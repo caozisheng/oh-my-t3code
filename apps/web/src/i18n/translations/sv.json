@@ -23009,5 +23009,7 @@
   "cae9a2562d292fb2": "Tas bort när du loggar ut från T3 Connect eller byter konto.",
   "d26940b4c84bc412": "Det gick inte att parkoppla direkt",
   "cf60d69dc03bf548": "Den här rutten ändrades eller togs bort under parkopplingen.",
-  "7fb949a3145125c8": "Parkopplar…"
+  "7fb949a3145125c8": "Parkopplar…",
+  "458fd739cc11c99b": "Starta i ett nytt worktree",
+  "1c599c0dc5625130": "Välj ett nytt worktree som standard för nya sessioner. Du kan fortfarande välja en arbetsyta innan du skickar."
 }

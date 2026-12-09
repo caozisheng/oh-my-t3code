@@ -67,6 +67,14 @@ restores and uses the shared folder lease with a separate terminal startup lock.
 An unrelated Git commit or push therefore does not delay opening a terminal,
 while operations that rewrite its workspace still exclude startup.
 
+Worktree creation settings expose Start from new worktree as a switch over the
+existing default workspace mode. Enabling it selects a fresh worktree for new
+sessions; disabling it selects the local checkout. It shares environment and
+project overrides, persistence and remote synchronization with the Threads
+workspace setting and the workspace choices in both mobile clients. Explicit
+per-session choices remain authoritative. Existing non-Git fallback and the first
+thread exception for newly created name-only projects continue to apply.
+
 Generated branch names have a bounded response wait so a stalled naming request
 cannot block an agent from starting on its temporary branch. Shared text-generation
 runners enforce that wait unless the provider times its own response separately

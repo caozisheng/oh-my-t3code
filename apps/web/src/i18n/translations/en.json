@@ -22867,5 +22867,7 @@
   "cae9a2562d292fb2": "Removed when you sign out of T3 Connect or switch accounts.",
   "d26940b4c84bc412": "Could not pair directly",
   "cf60d69dc03bf548": "This route changed or was removed while pairing.",
-  "7fb949a3145125c8": "Pairing…"
+  "7fb949a3145125c8": "Pairing…",
+  "458fd739cc11c99b": "Start from new worktree",
+  "1c599c0dc5625130": "Select a new worktree by default for new sessions. You can still choose a workspace before sending."
 }

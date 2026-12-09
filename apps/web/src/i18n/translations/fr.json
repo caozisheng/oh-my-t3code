@@ -23271,5 +23271,7 @@
   "cae9a2562d292fb2": "Supprimé lorsque vous vous déconnectez de T3 Connect ou changez de compte.",
   "d26940b4c84bc412": "Impossible d’associer directement",
   "cf60d69dc03bf548": "Cette route a été modifiée ou supprimée pendant l’association.",
-  "7fb949a3145125c8": "Association…"
+  "7fb949a3145125c8": "Association…",
+  "458fd739cc11c99b": "Démarrer dans un nouveau worktree",
+  "1c599c0dc5625130": "Sélectionner un nouveau worktree par défaut pour les nouvelles sessions. Vous pouvez toujours choisir un espace de travail avant l’envoi."
 }
