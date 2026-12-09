@@ -43,6 +43,21 @@ This fork's **Android release** workflow (`.github/workflows/release-android.yml
 
 Android release tags include the app version and full source commit (`android-v<version>-<commit>`); APK filenames include the version and the first 12 commit characters. Different commits can ship without changing the app version. Rebuilding the same commit reuses its release and replaces the APK asset, so a failed upload or publish can be retried without creating another draft. A new release stays a draft until its APK upload succeeds. Existing version-only releases are preserved.
 
+## Linux desktop releases (this fork)
+
+Publish a stable version with **Windows desktop release** first, then dispatch
+**Linux desktop release** (`.github/workflows/release-linux.yml`). Leave
+`version` blank to select the newest published stable version, or supply an
+existing stable `X.Y.Z`. Drafts, prereleases and Android releases are excluded.
+The workflow builds the selected release's source tag on Ubuntu 24.04 for
+**x64 only**, producing an unsigned AppImage and Debian (`.deb`) package.
+
+Both packages and `latest-linux.yml` are saved as Actions artifacts and added to
+the existing GitHub Release. Compatibility metadata must match the tagged source;
+packages upload before the Linux updater feed. Reruns replace Linux assets while
+preserving Windows assets, `release.json` and the latest-release selection.
+Linux and Windows dispatches share a concurrency group to serialize publication.
+
 ## macOS ARM64 downloads
 
 This fork's **macOS desktop release** workflow (`.github/workflows/release-macos.yml`)
