@@ -1,0 +1,100 @@
+name: macOS desktop release
+
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: macos-arm64-release
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Build macOS ARM64 desktop
+    runs-on: macos-15
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Check out latest main
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          ref: main
+
+      - name: Drop checkout credentials
+        uses: ./.github/actions/drop-checkout-credentials
+
+      - name: Resolve build identity
+        id: build
+        run: |
+          commit=$(git rev-parse HEAD)
+          version=$(jq -er '.version | select(test("^[0-9]+\\.[0-9]+\\.[0-9]+$"))' apps/desktop/package.json)
+          {
+            echo "commit=$commit"
+            echo "version=$version"
+            echo "tag=macos-v$version-$commit"
+            echo "name=T3-Code-$version-arm64"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Set up dependencies
+        uses: ./.github/actions/setup-ci-deps
+        with:
+          install-args: --frozen-lockfile --filter @t3tools/desktop... --filter t3... --filter @t3tools/scripts...
+
+      - name: Set up Rust target
+        run: |
+          test "$(uname -m)" = arm64
+          rustup target add aarch64-apple-darwin
+
+      - name: Build DMG and ZIP
+        env:
+          BUILD_VERSION: ${{ steps.build.outputs.version }}
+          T3CODE_DESKTOP_SIGNED: "false"
+        run: vp run dist:desktop:dmg:arm64 --build-version "$BUILD_VERSION" --output-dir release/macos --verbose
+
+      - name: Upload desktop artifacts
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: ${{ steps.build.outputs.name }}-${{ steps.build.outputs.commit }}
+          path: |
+            release/macos/${{ steps.build.outputs.name }}.dmg
+            release/macos/${{ steps.build.outputs.name }}.zip
+          if-no-files-found: error
+          compression-level: 0
+
+      - name: Publish desktop artifacts to GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BUILD_COMMIT: ${{ steps.build.outputs.commit }}
+          BUILD_VERSION: ${{ steps.build.outputs.version }}
+          ARTIFACT_NAME: ${{ steps.build.outputs.name }}
+          RELEASE_TAG: ${{ steps.build.outputs.tag }}
+        run: |
+          title="Oh-My-T3code macOS $BUILD_VERSION (${BUILD_COMMIT:0:8})"
+          dmg="release/macos/$ARTIFACT_NAME.dmg"
+          zip="release/macos/$ARTIFACT_NAME.zip"
+          test -s "$dmg"
+          test -s "$zip"
+          release_id=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
+            --jq ".[] | select(.tag_name == \"$RELEASE_TAG\") | .id")
+          if [[ -z "$release_id" ]]; then
+            gh release create "$RELEASE_TAG" \
+              --repo "$GITHUB_REPOSITORY" \
+              --target "$BUILD_COMMIT" \
+              --title "$title" \
+              --notes 'Apple Silicon (arm64) only. No Developer ID signing or Apple notarization. macOS Gatekeeper may require approval in System Settings > Privacy & Security. Download the DMG for installation or the ZIP for the app bundle.' \
+              --draft
+          fi
+          gh release upload "$RELEASE_TAG" "$dmg" "$zip" --repo "$GITHUB_REPOSITORY" --clobber
+          gh release edit "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --draft=false --prerelease=false --latest=false
+          release_url=$(gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json url --jq .url)
+          {
+            echo "Release: $release_url"
+            echo "Version: $BUILD_VERSION"
+            echo "Commit: $BUILD_COMMIT"
+            echo "Architecture: arm64 (Apple Silicon)"
+            echo "Artifacts: $ARTIFACT_NAME.dmg, $ARTIFACT_NAME.zip"
+          } >> "$GITHUB_STEP_SUMMARY"

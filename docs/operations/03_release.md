@@ -43,6 +43,21 @@ This fork's **Android release** workflow (`.github/workflows/release-android.yml
 
 Android release tags include the app version and full source commit (`android-v<version>-<commit>`); APK filenames include the version and the first 12 commit characters. Different commits can ship without changing the app version. Rebuilding the same commit reuses its release and replaces the APK asset, so a failed upload or publish can be retried without creating another draft. A new release stays a draft until its APK upload succeeds. Existing version-only releases are preserved.
 
+## macOS ARM64 downloads
+
+This fork's **macOS desktop release** workflow (`.github/workflows/release-macos.yml`)
+is manually dispatched and always builds the latest `main`. It supports Apple
+Silicon (`arm64`) only and uploads both a DMG installer and ZIP app bundle as an
+Actions artifact and a GitHub Release. It uses the desktop package version and the
+full source commit in `macos-v<version>-<commit>` tags; rerunning the same commit
+reuses its release and replaces the files.
+
+These builds do not require Apple signing secrets and are not Developer ID signed
+or notarized. Gatekeeper may require approval in **System Settings > Privacy &
+Security**. New releases remain drafts until both files upload successfully and
+are published with `--latest=false`, preserving the Windows stable update release.
+This workflow provides manual downloads; it does not promote a macOS updater feed.
+
 ## Windows payload topology and update validation
 
 This fork's `.github/workflows/release-windows.yml` publishes stable releases to `caozisheng/oh-my-t3code`; nightly updates and the update-channel selector are disabled. Dispatch it on `main` with an optional stable version. Leaving the version blank advances past the latest published version so an installer built from newer code can actually be offered as an update.

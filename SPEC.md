@@ -55,6 +55,13 @@ Retries reuse the matching release and replace its APK asset; new releases remai
 drafts until the upload succeeds. Release lookup errors stop publication, and old
 version-only releases remain available.
 
+macOS desktop releases are manually built from main for Apple Silicon only. The
+workflow uses the existing ARM64 desktop packager to produce a DMG and ZIP without
+Developer ID signing or notarization. Version-and-commit tags isolate these
+downloads from the Windows stable updater release. Retries replace the same
+release's assets; new releases stay drafts until both uploads succeed and never
+replace the repository's latest release.
+
 The server serializes intent into durable events and runs side effects after the
 transaction commits. Provider adapters own protocol differences. Clients render
 shared contracts and persisted state rather than independently deciding when a
