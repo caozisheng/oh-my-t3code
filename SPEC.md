@@ -49,6 +49,14 @@ build while rejecting unexpected unpacking growth. ASAR structure, required nati
 files, optional WSL runtime archives and packaged runtime probes remain release
 checks.
 
+Linux desktop releases manually add x64 AppImage and Debian packages to an
+existing published stable release. An omitted version selects the newest stable
+version. Builds use that release's source tag and verify its database compatibility
+metadata before uploading packages, then the Linux updater feed. Retries replace
+Linux assets while preserving Windows assets, compatibility metadata and latest
+release selection. Both desktop workflows serialize publication through one
+concurrency group. Linux ARM64 is outside this workflow's scope.
+
 Android APK releases identify builds by application version and source commit.
 Different commits publish to distinct tags even when the app version is unchanged.
 Retries reuse the matching release and replace its APK asset; new releases remain
