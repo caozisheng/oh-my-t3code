@@ -23001,5 +23001,7 @@
   "55b69b277faeaefb": "Create PR/MR after implementation",
   "73d587f103cda1b5": "Fix CI failures and conflicts",
   "0886c75ff7552f46": "Merge after CI passes",
-  "511b4660995f47d6": "PR/MR automation"
+  "511b4660995f47d6": "PR/MR automation",
+  "7f856adb6bb34570": "Enable spec-graph",
+  "0c2b849d82a807d8": "Create a root SPEC.md for project specifications."
 }

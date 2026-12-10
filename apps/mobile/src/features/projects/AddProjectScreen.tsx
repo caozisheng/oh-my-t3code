@@ -1260,6 +1260,7 @@ export function AddProjectNewScreen(props: { readonly environmentId?: string | s
   );
   const [name, setName] = useState("");
   const [publishes, setPublishes] = useState(false);
+  const [specGraphEnabled, setSpecGraphEnabled] = useState(true);
   const [publishKind, setPublishKind] = useState<SourceControlProviderKind | null>(null);
   const publishTarget = getNewProjectPublishTarget(publishTargets, publishKind);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -1318,7 +1319,7 @@ export function AddProjectNewScreen(props: { readonly environmentId?: string | s
     setIsSubmitting(true);
     const result = await createNew({
       environmentId: environment.environmentId,
-      input: { name: trimmedName },
+      input: { name: trimmedName, specGraphEnabled },
     });
     if (AsyncResult.isFailure(result)) {
       submittingRef.current = false;
@@ -1410,6 +1411,31 @@ export function AddProjectNewScreen(props: { readonly environmentId?: string | s
             </Text>
           ) : null}
           {machineRows}
+          <ListSection>
+            <ListRow
+              title={gt`Enable spec-graph`}
+              subtitle={gt`Create a root SPEC.md for project specifications.`}
+              icon={
+                <SymbolView
+                  name="doc.text"
+                  size={18}
+                  tintColorClassName="accent-icon"
+                  type="monochrome"
+                />
+              }
+              isFirst
+              disabled={isSubmitting}
+              right={
+                <ThemedSwitch
+                  accessibilityLabel={gt`Enable spec-graph`}
+                  value={specGraphEnabled}
+                  disabled={isSubmitting}
+                  onValueChange={setSpecGraphEnabled}
+                />
+              }
+              onPress={() => setSpecGraphEnabled((current) => !current)}
+            />
+          </ListSection>
           {publishTarget !== null ? (
             <ListSection>
               <ListRow

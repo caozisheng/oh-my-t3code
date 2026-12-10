@@ -4017,6 +4017,7 @@ export const layerWsRpc = (
             ),
           ),
         [WS_METHODS.projectsSpecSearch]: (input) => specs.search(input),
+        [WS_METHODS.projectsSpecStatus]: (input) => specs.status(input),
         [WS_METHODS.projectsSpecGet]: (input) => specs.get(input),
         [WS_METHODS.projectsSpecSlice]: (input) => specs.slice(input),
         [WS_METHODS.projectsSpecValidate]: (input) => specs.validate(input),

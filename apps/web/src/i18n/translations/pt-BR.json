@@ -23316,5 +23316,7 @@
   "55b69b277faeaefb": "Criar PR/MR após a implementação",
   "73d587f103cda1b5": "Corrigir falhas de CI e conflitos",
   "0886c75ff7552f46": "Mesclar após a CI passar",
-  "511b4660995f47d6": "Automação de PR/MR"
+  "511b4660995f47d6": "Automação de PR/MR",
+  "7f856adb6bb34570": "Ativar spec-graph",
+  "0c2b849d82a807d8": "Criar um SPEC.md na raiz para as especificações do projeto."
 }

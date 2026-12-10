@@ -31,7 +31,7 @@ import {
 import { createProject, deleteProject, updateProject } from "../operations/commands.ts";
 import type { EnvironmentRegistry } from "../connection/registry.ts";
 import { createFileMetadataAtoms } from "./fileMetadata.ts";
-import { resolveWorkspaceFilePath } from "@t3tools/shared/path";
+import { normalizeProjectPathForComparison, resolveWorkspaceFilePath } from "@t3tools/shared/path";
 
 export type {
   CreateProjectInput,
@@ -128,7 +128,19 @@ export function createProjectEnvironmentAtoms<R, E>(
     key: ({ environmentId, input }: { environmentId: string; input: { projectId: string } }) =>
       JSON.stringify([environmentId, input.projectId]),
   };
+  const specStatusQuery = createEnvironmentRpcQueryAtomFamily(runtime, {
+    label: "environment-data:projects:spec-status",
+    tag: WS_METHODS.projectsSpecStatus,
+    staleTimeMs: 0,
+    idleTtlMs: 5 * 60_000,
+  });
+  const specStatus: typeof specStatusQuery = (target, mountScope) =>
+    specStatusQuery(
+      { ...target, input: { cwd: normalizeProjectPathForComparison(target.input.cwd) } },
+      mountScope,
+    );
   return {
+    specStatus,
     fileMetadata: fileMetadata.metadata,
     fileMetadataThread: fileMetadata.retainThread,
     invalidateFileMetadata: createEnvironmentCommand(runtime, {
@@ -183,6 +195,12 @@ export function createProjectEnvironmentAtoms<R, E>(
       tag: WS_METHODS.projectsSpecGraph,
       staleTimeMs: 30_000,
       idleTtlMs: 5 * 60_000,
+      onAnswer: (target, _value, registry) =>
+        Effect.sync(() =>
+          registry.refresh(
+            specStatus({ environmentId: target.environmentId, input: { cwd: target.input.cwd } }),
+          ),
+        ),
     }),
     listEntries: createEnvironmentRpcQueryAtomFamily(runtime, {
       label: "environment-data:projects:list-entries",

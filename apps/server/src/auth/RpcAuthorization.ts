@@ -195,6 +195,7 @@ export const RPC_REQUIRED_SCOPES = {
   [WS_METHODS.subscribeProjectClones]: AuthOrchestrationReadScope,
   [WS_METHODS.projectsListEntries]: AuthFilesystemReadScope,
   [WS_METHODS.projectsSpecGraph]: AuthFilesystemReadScope,
+  [WS_METHODS.projectsSpecStatus]: AuthFilesystemReadScope,
   [WS_METHODS.projectsSpecSearch]: AuthFilesystemReadScope,
   [WS_METHODS.projectsSpecGet]: AuthFilesystemReadScope,
   [WS_METHODS.projectsSpecSlice]: AuthFilesystemReadScope,
