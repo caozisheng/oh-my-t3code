@@ -23,6 +23,7 @@ import * as PlatformError from "effect/PlatformError";
 import * as Result from "effect/Result";
 import * as Schedule from "effect/Schedule";
 import * as Schema from "effect/Schema";
+import { serializeFrontmatter } from "../spec/model/parse.ts";
 
 import * as ServerConfig from "../config.ts";
 import * as GitWorkflow from "../git/GitWorkflowService.ts";
@@ -127,6 +128,7 @@ export class ManagedProjectFolders extends Context.Service<
     /** Removes failed/cancelled creations' folders only while no project owns them. */
     readonly createNamedProject: (input: {
       readonly name: string;
+      readonly specGraphEnabled?: boolean;
       readonly scripts?: readonly ProjectScript[];
     }) => Effect.Effect<
       {
@@ -446,6 +448,7 @@ const make = Effect.gen(function* () {
   const scaffoldRepository = Effect.fn("ManagedProjectFolders.scaffoldRepository")(function* (
     cwd: string,
     name: string,
+    specGraphEnabled: boolean,
   ) {
     const branch =
       (yield* git
@@ -458,6 +461,13 @@ const make = Effect.gen(function* () {
       timeoutMs: 10_000,
     });
     yield* fileSystem.writeFileString(path.join(cwd, "README.md"), namedProjectReadme(name));
+    if (specGraphEnabled) {
+      const id = yield* random.uuidV4();
+      yield* fileSystem.writeFileString(
+        path.join(cwd, "SPEC.md"),
+        `${serializeFrontmatter({ id: `project-${id}`, type: "product", title: name })}\n# ${name}\n\nThis project is being developed. Its specifications describe the implemented functionality, boundaries and design as they take shape.\n`,
+      );
+    }
     yield* fileSystem.makeDirectory(path.join(cwd, "assets"));
     yield* fileSystem.writeFileString(
       path.join(cwd, "assets", "icon.svg"),
@@ -468,7 +478,16 @@ const make = Effect.gen(function* () {
     yield* git.execute({
       operation: "ManagedProjectFolders.add",
       cwd,
-      args: ["-c", "core.safecrlf=false", "add", "--force", "--", "README.md", "assets/icon.svg"],
+      args: [
+        "-c",
+        "core.safecrlf=false",
+        "add",
+        "--force",
+        "--",
+        "README.md",
+        "assets/icon.svg",
+        ...(specGraphEnabled ? ["SPEC.md"] : []),
+      ],
       timeoutMs: 10_000,
     });
     return yield* git
@@ -495,7 +514,7 @@ const make = Effect.gen(function* () {
       .remove(workspaceRoot, { recursive: true })
       .pipe(Effect.ignoreCause);
     const prepared = yield* Effect.all([
-      scaffoldRepository(workspaceRoot, input.name).pipe(
+      scaffoldRepository(workspaceRoot, input.name, input.specGraphEnabled ?? true).pipe(
         Effect.mapError((cause) => new NamedProjectFolderError({ folder: workspaceRoot, cause })),
       ),
       random

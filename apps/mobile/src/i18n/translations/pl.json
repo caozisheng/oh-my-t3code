@@ -15265,5 +15265,9 @@
   "b4615f1d49c3feea": ["Dług techniczny: ", ["count"]],
   "8110e07914eb7a84": "Brak otwartych uwag.",
   "71afb70242b2766b": "Zagrożenie",
-  "ad6119182ae87155": "Dług techniczny"
+  "ad6119182ae87155": "Dług techniczny",
+  "7f856adb6bb34570": "Włącz spec-graph",
+  "0c2b849d82a807d8": "Utwórz plik SPEC.md w katalogu głównym ze specyfikacją projektu.",
+  "c3b74ba91e0e8485": "Status niedostępny",
+  "e42fd25c651cf773": "Wyłączone"
 }

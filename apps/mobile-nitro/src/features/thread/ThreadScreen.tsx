@@ -46,6 +46,7 @@ import {
 } from "@t3tools/client-runtime/work-log/thread-feed";
 import {
   AuthOrchestrationOperateScope,
+  AuthFilesystemReadScope,
   isProviderNativeSubagentThread,
   type RunId,
   type ScopedThreadRef,
@@ -54,7 +55,9 @@ import {
 import { formatModelSlugName } from "@t3tools/shared/model";
 import * as DateTime from "effect/DateTime";
 import * as Option from "effect/Option";
-import { AsyncResult } from "effect/reactivity";
+import { AsyncResult, Atom } from "effect/reactivity";
+import { revisionedQuery } from "@t3tools/client-runtime/state/revisionedQuery";
+import { projectEnvironment } from "../../state/projects.ts";
 import { msg, part, plural } from "gt-i18n";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Platform } from "nitro-ui-core";
@@ -186,6 +189,7 @@ import { resolveWorktreeSetupAnchorIndex } from "./worktreeSetupState.ts";
 // UIKit reuses a cell only for items of its type. One type per entry kind hands a scrolled-in
 // message a cell that already holds a message tree, so React updates it instead of rebuilding
 // every native view (markdown text views included) on the main thread.
+const NO_SPEC_STATUS = Atom.make(AsyncResult.initial<{ enabled: boolean }>());
 const ENTRY_CELL_TYPES = [
   "user-message",
   "assistant-message",
@@ -524,6 +528,17 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
   );
 
   const { cwd } = useThreadWorkspace(threadRef);
+  const canReadSpecs = useEnvironmentScope(environmentId, AuthFilesystemReadScope);
+  const specRevision = useAtomValue(environmentThreadDetails.workspaceMutationIdAtom(threadRef));
+  const specStatus = useAtomValue(
+    canReadSpecs && cwd !== null
+      ? revisionedQuery(
+          projectEnvironment.specStatus({ environmentId, input: { cwd } }, threadId),
+          specRevision,
+        )
+      : NO_SPEC_STATUS,
+  );
+  const specValue = AsyncResult.getOrElse(specStatus, () => null);
   const activeInspectorMode: ThreadInspectorMode = (() => {
     if (chosenInspectorMode !== null) {
       if (chosenInspectorMode === "files" && cwd === null) return "git";
@@ -675,6 +690,25 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
 
   // apps/mobile reaches these from its command palette and the thread row; Nitro has no palette.
   const threadMenuItems = [
+    ...(canReadSpecs && cwd !== null
+      ? [
+          {
+            id: "thread-specs",
+            title: m(msg("Specs")),
+            subtitle:
+              specStatus._tag === "Failure"
+                ? m(msg("Status unavailable"))
+                : specStatus.waiting || specValue === null
+                  ? m(msg("Checking…"))
+                  : specValue.enabled
+                    ? m(msg("Enabled"))
+                    : m(msg("Disabled")),
+            icon: "doc.text",
+            disabled: true,
+            onPress: () => {},
+          },
+        ]
+      : []),
     ...(hasDevin && editorCwd !== null
       ? [
           {

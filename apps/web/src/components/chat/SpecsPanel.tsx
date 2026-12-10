@@ -99,6 +99,9 @@ function SpecsPanelContent({
 }) {
   const gt = useGT();
   const [search, setSearch] = useState("");
+  const status = useEnvironmentQuery(
+    projectEnvironment.specStatus({ environmentId, input: { cwd } }),
+  );
   const [includeCompleted, setIncludeCompleted] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [showDiagnostics, setShowDiagnostics] = useState(false);
@@ -154,6 +157,15 @@ function SpecsPanelContent({
         <header className="flex h-10 w-full min-w-0 shrink-0 items-center gap-1 overflow-hidden border-b px-2 text-sm font-medium">
           <ListTree className="size-4 shrink-0 text-muted-foreground" aria-hidden />
           <span className="min-w-0 flex-1 truncate">{gt`Specs`}</span>
+          <span className="text-xs text-muted-foreground" role="status">
+            {status.error
+              ? gt`Status unavailable`
+              : status.isPending
+                ? gt`Checking…`
+                : status.data?.enabled
+                  ? gt`Enabled`
+                  : gt`Disabled`}
+          </span>
           <Button variant="ghost" size="icon-xs" aria-label={gt`Refresh specs`} onClick={refresh}>
             <RefreshCw aria-hidden />
           </Button>

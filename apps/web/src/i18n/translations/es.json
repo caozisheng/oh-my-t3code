@@ -23322,5 +23322,7 @@
   "71afb70242b2766b": "Riesgo",
   "ad6119182ae87155": "Deuda técnica",
   "6acaf77cb73b5897": "Iniciar otra revisión",
-  "d73fbe5a97eabf64": "Revisa los cambios de la sesión al finalizar. Los ajustes del proyecto prevalecen sobre los del entorno."
+  "d73fbe5a97eabf64": "Revisa los cambios de la sesión al finalizar. Los ajustes del proyecto prevalecen sobre los del entorno.",
+  "7f856adb6bb34570": "Activar spec-graph",
+  "0c2b849d82a807d8": "Crear un archivo SPEC.md en la raíz para las especificaciones del proyecto."
 }

@@ -735,7 +735,7 @@ export const layer = McpToolAccess.toLayer(ProjectToolkit, {
     }),
   ),
   t3_project_create: McpToolAccess.writesEnvironment(
-    ({ workspaceRoot, ...input }) =>
+    ({ workspaceRoot, specGraphEnabled, ...input }) =>
       Effect.gen(function* () {
         const projects = yield* Project.ProjectService;
         if (workspaceRoot === undefined) {
@@ -755,6 +755,7 @@ export const layer = McpToolAccess.toLayer(ProjectToolkit, {
           const created = yield* folders
             .createNamedProject({
               name: input.title,
+              ...(specGraphEnabled === undefined ? {} : { specGraphEnabled }),
               ...(input.scripts === undefined ? {} : { scripts: input.scripts }),
             })
             .pipe(

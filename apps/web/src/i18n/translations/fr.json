@@ -23429,5 +23429,7 @@
   "71afb70242b2766b": "Risque",
   "ad6119182ae87155": "Dette technique",
   "6acaf77cb73b5897": "Lancer une autre revue",
-  "d73fbe5a97eabf64": "Examinez les modifications de la session à la fin. Les paramètres du projet priment sur ceux de l’environnement."
+  "d73fbe5a97eabf64": "Examinez les modifications de la session à la fin. Les paramètres du projet priment sur ceux de l’environnement.",
+  "7f856adb6bb34570": "Activer spec-graph",
+  "0c2b849d82a807d8": "Créer un fichier SPEC.md à la racine pour les spécifications du projet."
 }

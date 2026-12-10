@@ -13959,5 +13959,9 @@
   "b4615f1d49c3feea": ["Debt: ", ["count"]],
   "8110e07914eb7a84": "No outstanding findings.",
   "71afb70242b2766b": "Risk",
-  "ad6119182ae87155": "Debt"
+  "ad6119182ae87155": "Debt",
+  "7f856adb6bb34570": "Enable spec-graph",
+  "0c2b849d82a807d8": "Create a root SPEC.md for project specifications.",
+  "c3b74ba91e0e8485": "Status unavailable",
+  "e42fd25c651cf773": "Disabled"
 }

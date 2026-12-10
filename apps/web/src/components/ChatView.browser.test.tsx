@@ -558,6 +558,11 @@ it("opens Specs from session details for project workspaces, including an empty 
   const local = threadWithHistory("thread-details-local-specs", 1);
   using _environment = installFakeEnvironment([thread, empty, local]);
   const discovered: string[] = [];
+  const checked: string[] = [];
+  using _status = answerRpc(WS_METHODS.projectsSpecStatus, ({ cwd }: { cwd: string }) => {
+    checked.push(cwd);
+    return Effect.succeed({ enabled: cwd === thread.worktreePath });
+  });
   using _specs = answerRpc(WS_METHODS.projectsSpecGraph, ({ cwd }: { cwd: string }) => {
     discovered.push(cwd);
     return Effect.succeed({
@@ -594,7 +599,8 @@ it("opens Specs from session details for project workspaces, including an empty 
     .getByRole("region", { name: "Thread details" })
     .getByRole("button", { name: "Specs", exact: true });
   await expect.element(specsLink).toBeVisible();
-  expect(new Set(discovered)).toEqual(new Set([thread.worktreePath]));
+  await vi.waitFor(() => expect(checked).toContain(thread.worktreePath));
+  expect(discovered).toEqual([]);
   await specsLink.click();
   await expect.element(page.getByRole("tree", { name: "Project spec graph" })).toBeVisible();
   await specsLink.click();
@@ -606,18 +612,18 @@ it("opens Specs from session details for project workspaces, including an empty 
     .not.toBeInTheDocument();
 
   await router.navigate({ to: `/${ENVIRONMENT_ID}/${empty.id}` });
-  await vi.waitFor(() => expect(discovered).toContain(empty.worktreePath));
+  await vi.waitFor(() => expect(checked).toContain(empty.worktreePath));
+  expect(discovered).not.toContain(empty.worktreePath);
   await expect.element(specsLink).toBeVisible();
   await specsLink.click();
   await expect.element(page.getByText("No specs found in this project.")).toBeVisible();
   await page.getByRole("button", { name: "Close Specs panel" }).click();
+  const checkedBeforeLocal = checked.length;
   await router.navigate({ to: `/${ENVIRONMENT_ID}/${local.id}` });
   await expect.element(page.getByTestId("composer-editor")).toBeVisible();
   await expect.element(specsLink).toBeVisible();
-  await vi.waitFor(() => expect(discovered.length).toBeGreaterThanOrEqual(3));
-  expect(discovered).toContain(thread.worktreePath);
-  expect(discovered).toContain(empty.worktreePath);
-  expect(discovered.at(-1)).not.toBeNull();
+  await vi.waitFor(() => expect(checked.length).toBeGreaterThan(checkedBeforeLocal));
+  expect(discovered).toEqual([thread.worktreePath, empty.worktreePath]);
 });
 
 it("Cmd+W closes the selected right-panel tabs together", async () => {

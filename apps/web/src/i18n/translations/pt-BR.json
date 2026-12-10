@@ -23330,5 +23330,7 @@
   "71afb70242b2766b": "Risco",
   "ad6119182ae87155": "Dívida técnica",
   "6acaf77cb73b5897": "Iniciar outra revisão",
-  "d73fbe5a97eabf64": "Revise as alterações da sessão após a conclusão. As configurações do projeto têm prioridade sobre os padrões do ambiente."
+  "d73fbe5a97eabf64": "Revise as alterações da sessão após a conclusão. As configurações do projeto têm prioridade sobre os padrões do ambiente.",
+  "7f856adb6bb34570": "Ativar spec-graph",
+  "0c2b849d82a807d8": "Criar um SPEC.md na raiz para as especificações do projeto."
 }

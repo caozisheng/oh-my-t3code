@@ -630,6 +630,7 @@ function OpenCommandPaletteDialog(props: {
     readonly sourcesEnvironmentId: EnvironmentId | null;
   } | null>(null);
   const [newProjectPublishes, setNewProjectPublishes] = useState(false);
+  const [newProjectSpecGraphEnabled, setNewProjectSpecGraphEnabled] = useState(true);
   const [newProjectPublishKind, setNewProjectPublishKind] =
     useState<SourceControlProviderKind | null>(null);
   const [isCreatingNewProject, setIsCreatingNewProject] = useState(false);
@@ -1256,6 +1257,7 @@ function OpenCommandPaletteDialog(props: {
     setAddProjectCloneFlow(null);
     setNewProjectFlow({ environmentId, sourcesEnvironmentId });
     setNewProjectPublishes(false);
+    setNewProjectSpecGraphEnabled(true);
     setNewProjectPublishKind(null);
     pushPaletteView({
       addonIcon: <FolderGit2Icon className={ADDON_ICON_CLASS} />,
@@ -2519,6 +2521,7 @@ function OpenCommandPaletteDialog(props: {
         {
           environmentId: newProjectFlow.environmentId,
           name: newProjectName,
+          specGraphEnabled: newProjectSpecGraphEnabled,
           publishTo: newProjectPublishes ? newProjectPublishTarget : null,
         },
         (projectRef, project) => openSyncedProject(projectRef, project, projectOpen),
@@ -2901,16 +2904,35 @@ function OpenCommandPaletteDialog(props: {
             },
           ],
         };
-  const newProjectOptionGroups: CommandPaletteView["groups"] =
-    newProjectPublishTarget === null || newProjectPathPreview === null
-      ? []
-      : [
-          {
-            value: "new-project-options",
-            label: gt`Options`,
-            items: [
+  const newProjectOptionGroups: CommandPaletteView["groups"] = [
+    {
+      value: "new-project-options",
+      label: gt`Options`,
+      items: [
+        {
+          kind: "action",
+          value: "new-project:spec-graph",
+          searchTerms: [],
+          title: gt`Enable spec-graph`,
+          icon: <FolderGit2Icon className={ITEM_ICON_CLASS} />,
+          description: gt`Create a root SPEC.md for project specifications.`,
+          titleTrailingContent: (
+            <span className="pointer-events-none ms-auto flex">
+              <Checkbox checked={newProjectSpecGraphEnabled} tabIndex={-1} aria-hidden />
+            </span>
+          ),
+          ...(isCreatingNewProject ? { disabled: true } : {}),
+          keepOpen: true as const,
+          checked: newProjectSpecGraphEnabled,
+          run: async () => {
+            setNewProjectSpecGraphEnabled((enabled) => !enabled);
+          },
+        },
+        ...(newProjectPublishTarget === null || newProjectPathPreview === null
+          ? []
+          : [
               {
-                kind: "action",
+                kind: "action" as const,
                 value: newProjectPublishToggleValue,
                 searchTerms: [],
                 title:
@@ -2945,9 +2967,10 @@ function OpenCommandPaletteDialog(props: {
                   setNewProjectPublishes((publishes) => !publishes);
                 },
               },
-            ],
-          },
-        ];
+            ]),
+      ],
+    },
+  ];
 
   let displayedGroups: CommandPaletteView["groups"] = filteredGroups;
   if (newProjectFlow !== null) {
@@ -3504,7 +3527,8 @@ function OpenCommandPaletteDialog(props: {
     newProjectFlow !== null
       ? highlightedItemValue === null
         ? gt`Create`
-        : highlightedItemValue === newProjectPublishToggleValue
+        : highlightedItemValue === newProjectPublishToggleValue ||
+            highlightedItemValue === "new-project:spec-graph"
           ? gt`Toggle`
           : gt`Select`
       : addProjectCloneFlow?.step === "repository"

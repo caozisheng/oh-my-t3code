@@ -24953,5 +24953,7 @@
   "71afb70242b2766b": "Zagrożenie",
   "ad6119182ae87155": "Dług techniczny",
   "6acaf77cb73b5897": "Rozpocznij kolejny przegląd",
-  "d73fbe5a97eabf64": "Sprawdzaj zmiany sesji po zakończeniu. Ustawienia projektu mają pierwszeństwo przed domyślnymi ustawieniami środowiska."
+  "d73fbe5a97eabf64": "Sprawdzaj zmiany sesji po zakończeniu. Ustawienia projektu mają pierwszeństwo przed domyślnymi ustawieniami środowiska.",
+  "7f856adb6bb34570": "Włącz spec-graph",
+  "0c2b849d82a807d8": "Utwórz plik SPEC.md w katalogu głównym ze specyfikacją projektu."
 }

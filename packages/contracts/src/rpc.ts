@@ -348,6 +348,8 @@ import {
   ProjectListEntriesResult,
   ProjectSpecGraphInput,
   ProjectSpecGraphResult,
+  ProjectSpecStatusInput,
+  ProjectSpecStatusResult,
   ProjectListIgnoredFilesInput,
   ProjectListIgnoredFilesResult,
   ProjectReadFileError,
@@ -544,6 +546,7 @@ import { Project, ProjectMutation, ProjectMutationError } from "./project.ts";
 export const WS_METHODS = {
   projectsListEntries: "projects.listEntries",
   projectsSpecGraph: "projects.specGraph",
+  projectsSpecStatus: "projects.specStatus",
   projectsSpecSearch: "projects.specSearch",
   projectsSpecGet: "projects.specGet",
   projectsSpecSlice: "projects.specSlice",
@@ -1862,6 +1865,11 @@ const WsProjectsSpecGraphRpc = Rpc.make(WS_METHODS.projectsSpecGraph, {
   success: ProjectSpecGraphResult,
   error: Schema.Union([ProjectListEntriesError, EnvironmentAuthorizationError]),
 });
+const WsProjectsSpecStatusRpc = Rpc.make(WS_METHODS.projectsSpecStatus, {
+  payload: ProjectSpecStatusInput,
+  success: ProjectSpecStatusResult,
+  error: Schema.Union([SpecGraphError, EnvironmentAuthorizationError]),
+});
 
 const WsProjectsListIgnoredFilesRpc = Rpc.make(WS_METHODS.projectsListIgnoredFiles, {
   payload: ProjectListIgnoredFilesInput,
@@ -2983,6 +2991,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsSubscribeProjectClonesRpc,
   WsProjectsListEntriesRpc,
   WsProjectsSpecGraphRpc,
+  WsProjectsSpecStatusRpc,
   WsProjectsSpecSearchRpc,
   WsProjectsSpecGetRpc,
   WsProjectsSpecSliceRpc,

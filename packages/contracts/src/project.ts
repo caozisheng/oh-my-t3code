@@ -351,6 +351,10 @@ export const ProjectSpecGraphInput = Schema.Struct({
   refresh: Schema.optional(Schema.Boolean),
 });
 export type ProjectSpecGraphInput = typeof ProjectSpecGraphInput.Type;
+export const ProjectSpecStatusInput = Schema.Struct({ cwd: TrimmedNonEmptyString });
+export type ProjectSpecStatusInput = typeof ProjectSpecStatusInput.Type;
+export const ProjectSpecStatusResult = Schema.Struct({ enabled: Schema.Boolean });
+export type ProjectSpecStatusResult = typeof ProjectSpecStatusResult.Type;
 export const ProjectSpecGraphNode = Schema.Struct({
   id: TrimmedNonEmptyString,
   type: TrimmedNonEmptyString,
@@ -598,6 +602,7 @@ export type ProjectEnsureScratchResult = typeof ProjectEnsureScratchResult.Type;
 
 export const ProjectCreateNewInput = Schema.Struct({
   name: TrimmedNonEmptyString.check(Schema.isMaxLength(200)),
+  specGraphEnabled: Schema.optionalKey(Schema.Boolean),
 });
 export type ProjectCreateNewInput = typeof ProjectCreateNewInput.Type;
 

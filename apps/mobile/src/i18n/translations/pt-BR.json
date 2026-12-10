@@ -14162,5 +14162,9 @@
   "b4615f1d49c3feea": ["Dívida técnica: ", ["count"]],
   "8110e07914eb7a84": "Nenhum problema pendente.",
   "71afb70242b2766b": "Risco",
-  "ad6119182ae87155": "Dívida técnica"
+  "ad6119182ae87155": "Dívida técnica",
+  "7f856adb6bb34570": "Ativar spec-graph",
+  "0c2b849d82a807d8": "Criar um SPEC.md na raiz para as especificações do projeto.",
+  "c3b74ba91e0e8485": "Status indisponível",
+  "e42fd25c651cf773": "Desativado"
 }

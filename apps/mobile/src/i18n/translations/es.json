@@ -14182,5 +14182,9 @@
   "b4615f1d49c3feea": ["Deuda técnica: ", ["count"]],
   "8110e07914eb7a84": "No hay hallazgos pendientes.",
   "71afb70242b2766b": "Riesgo",
-  "ad6119182ae87155": "Deuda técnica"
+  "ad6119182ae87155": "Deuda técnica",
+  "7f856adb6bb34570": "Activar spec-graph",
+  "0c2b849d82a807d8": "Crear un archivo SPEC.md en la raíz para las especificaciones del proyecto.",
+  "c3b74ba91e0e8485": "Estado no disponible",
+  "e42fd25c651cf773": "Desactivado"
 }

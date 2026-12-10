@@ -23163,5 +23163,7 @@
   "71afb70242b2766b": "Risk",
   "ad6119182ae87155": "Teknisk skuld",
   "6acaf77cb73b5897": "Starta en ny granskning",
-  "d73fbe5a97eabf64": "Granska sessionens ändringar efter slutförandet. Projektinställningar åsidosätter miljöns standardvärden."
+  "d73fbe5a97eabf64": "Granska sessionens ändringar efter slutförandet. Projektinställningar åsidosätter miljöns standardvärden.",
+  "7f856adb6bb34570": "Aktivera spec-graph",
+  "0c2b849d82a807d8": "Skapa en SPEC.md i roten för projektspecifikationer."
 }

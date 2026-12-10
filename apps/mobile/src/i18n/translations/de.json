@@ -14216,5 +14216,9 @@
   "b4615f1d49c3feea": ["Technische Schulden: ", ["count"]],
   "8110e07914eb7a84": "Keine offenen Befunde.",
   "71afb70242b2766b": "Risiko",
-  "ad6119182ae87155": "Technische Schulden"
+  "ad6119182ae87155": "Technische Schulden",
+  "7f856adb6bb34570": "Spec-Graph aktivieren",
+  "0c2b849d82a807d8": "Eine SPEC.md im Stammverzeichnis für die Projektspezifikationen erstellen.",
+  "c3b74ba91e0e8485": "Status nicht verfügbar",
+  "e42fd25c651cf773": "Deaktiviert"
 }

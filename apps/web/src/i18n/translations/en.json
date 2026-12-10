@@ -23015,5 +23015,7 @@
   "71afb70242b2766b": "Risk",
   "ad6119182ae87155": "Debt",
   "6acaf77cb73b5897": "Start another review",
-  "d73fbe5a97eabf64": "Review session changes automatically after completion. Project settings override environment defaults."
+  "d73fbe5a97eabf64": "Review session changes automatically after completion. Project settings override environment defaults.",
+  "7f856adb6bb34570": "Enable spec-graph",
+  "0c2b849d82a807d8": "Create a root SPEC.md for project specifications."
 }

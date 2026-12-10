@@ -215,6 +215,16 @@ reduced-motion users see a steady outline. Idle and attention-required sessions
 keep their ordinary borders. The Nitro Dashboard retains its static card styling
 until its renderer exposes an accessible repeating animation primitive.
 
+New projects offer spec-graph enabled by default, creating and committing a minimal
+root `SPEC.md`; disabling the creation option omits it. Imported folders are never
+scaffolded. The filesystem remains authoritative: valid `id` and `type` frontmatter
+in the selected workspace root's `SPEC.md` enables spec-graph, without a persisted
+flag. Session details show read-only status from a bounded root-file read on opening,
+without directory scans or polling. Workspace changes and explicit Specs refreshes
+recheck status, so adding a root specification later enables the graph. Web and
+desktop expose status beside Specs; mobile exposes the same status in its available
+Specs surfaces. Read failures remain unavailable rather than claiming disabled.
+
 Specification reads are bounded. Ordinary Markdown without opening frontmatter is
 identified from a bounded prefix; oversized or unreadable spec candidates keep the
 scan incomplete and block structural writes. Missing workspace roots fail rather
@@ -224,10 +234,13 @@ explicitly select task specs, completed status, or completed-task visibility.
 
 ## Code and specification synchronization
 
-Code changes require the changed workspace folder's root `SPEC.md` to describe the
-resulting functionality, boundaries and design. Related specifications continue to
-own their detailed decisions. A missing root specification must be created with a
-unique `id` and a `type` in YAML frontmatter so it participates in the spec graph.
+For a workspace folder with spec-graph enabled, code changes require its root
+`SPEC.md` to describe the resulting functionality, boundaries and design. Related
+specifications continue to own their detailed decisions. A user request to
+initialize or rebuild spec-graph creates a root specification with unique `id` and
+`type` frontmatter. Ordinary code changes in disabled folders do not create specs
+or require synchronization. An enabled baseline continues to require synchronization
+if its root specification is deleted or damaged during the change.
 Read-only and documentation-only turns do not require a specification edit.
 
 The environment checks code and specification changes against the turn's captured

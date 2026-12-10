@@ -23393,5 +23393,7 @@
   "71afb70242b2766b": "Risiko",
   "ad6119182ae87155": "Technische Schulden",
   "6acaf77cb73b5897": "Weitere Prüfung starten",
-  "d73fbe5a97eabf64": "Sitzungsänderungen nach Abschluss automatisch prüfen. Projekteinstellungen haben Vorrang vor Umgebungsstandards."
+  "d73fbe5a97eabf64": "Sitzungsänderungen nach Abschluss automatisch prüfen. Projekteinstellungen haben Vorrang vor Umgebungsstandards.",
+  "7f856adb6bb34570": "Spec-Graph aktivieren",
+  "0c2b849d82a807d8": "Eine SPEC.md im Stammverzeichnis für die Projektspezifikationen erstellen."
 }
