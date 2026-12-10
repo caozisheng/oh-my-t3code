@@ -247,6 +247,11 @@ export const layer = McpToolAccess.toLayer(ThreadToolkit, {
           modelSelection: thread.modelSelection,
           runtimeMode: thread.runtimeMode,
           interactionMode: thread.interactionMode,
+          pullRequestAutomation: thread.pullRequestAutomation ?? {
+            create: false,
+            fixCi: false,
+            merge: false,
+          },
         };
       }),
     ),

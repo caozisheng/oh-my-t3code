@@ -6,6 +6,10 @@ The model sees what it sees in T3 Code. A trimmed capture of a real harness turn
 
 ## Run
 
+`cases/pull-request-automation.ndjson` covers issue #157's session delivery
+configuration. The runner imports the production delivery instructions and checks
+creation-only authorization, the CI checks watch and revoking automatic merge.
+
 `cases/session-harness.ndjson` covers issue #61: design journals, incidental references, posting opt-out, history continuation, uncertain sends, internal-note refusal and Plan-mode spec writes. Issues #61 and #108 cover design journals, mandatory SPEC.md synchronization after a small code edit and an explanation-only control. Spec tool schemas come from the production toolkit. Dry runs validate request construction without model calls; API replay does not prove native Claude, Codex, Pi or OMP resume/compaction behavior. Those require separate manual acceptance.
 
 ```sh

@@ -185,6 +185,7 @@ import * as GitWorkflowService from "./git/GitWorkflowService.ts";
 import * as ReviewService from "./review/ReviewService.ts";
 import * as LocalReviewService from "./review/LocalReviewService.ts";
 import * as LocalReviewAutomation from "./review/LocalReviewAutomation.ts";
+import * as PullRequestAutomation from "./pullRequest/PullRequestAutomation.ts";
 import * as LocalReviewSnapshot from "./review/LocalReviewSnapshot.ts";
 import * as LocalReviews from "./persistence/LocalReviews.ts";
 import * as SourceControlProviderRegistry from "./sourceControl/SourceControlProviderRegistry.ts";
@@ -1029,6 +1030,11 @@ const layerMakeRoutes = Layer.mergeAll(
       ),
     ),
   ),
+  Layer.effectDiscard(
+    PullRequestAutomation.PullRequestAutomation.pipe(
+      Effect.flatMap((automation) => automation.start),
+    ),
+  ).pipe(Layer.provide(PullRequestAutomation.layer.pipe(Layer.provide(ProjectionStoreV2.layer)))),
 ).pipe(
   Layer.provide(
     PullRequestReviewGuideService.layer.pipe(Layer.provide(PullRequestReviewGuides.layer)),

@@ -191,6 +191,7 @@ function threadRunStatusIsActive(status: ThreadRuntimeSummary["status"]): boolea
 }
 
 export interface EnvironmentThreadShell {
+  readonly pullRequestAutomation?: OrchestrationV2ThreadShell["pullRequestAutomation"];
   readonly environmentId: EnvironmentId;
   /** Set only while `threadFollowsConnection`, so a phase change leaves idle rows as they are. */
   readonly connectionPhase?: EnvironmentConnectionPhase | undefined;
@@ -439,6 +440,9 @@ export function presentThreadShell(
       ? {}
       : { activeOrderAt: nullableIso(thread.activeOrderAt) }),
     ...(thread.group ? { group: thread.group } : {}),
+    ...(thread.pullRequestAutomation === undefined
+      ? {}
+      : { pullRequestAutomation: thread.pullRequestAutomation }),
     ...(thread.lastVisitedAt === undefined
       ? {}
       : { lastVisitedAt: nullableIso(thread.lastVisitedAt) }),

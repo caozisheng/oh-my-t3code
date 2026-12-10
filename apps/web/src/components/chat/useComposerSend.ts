@@ -1613,6 +1613,9 @@ export function useComposerSend(input: ComposerSendInput) {
               ...(isLocalDraftThread
                 ? {
                     createThread: {
+                      ...(draftThread?.pullRequestAutomation === undefined
+                        ? {}
+                        : { pullRequestAutomation: draftThread.pullRequestAutomation }),
                       projectId: activeProject.id,
                       title,
                       modelSelection: threadCreateModelSelection,

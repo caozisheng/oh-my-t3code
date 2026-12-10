@@ -769,6 +769,10 @@ export interface ProjectionStoreV2Shape {
   readonly listActiveThreads: (
     projectId?: ProjectId,
   ) => Effect.Effect<ReadonlyArray<ActiveThreadListEntry>, ProjectionStoreV2Error>;
+  readonly listPullRequestAutomationThreadIds: () => Effect.Effect<
+    ReadonlyArray<ThreadId>,
+    ProjectionStoreV2Error
+  >;
   /** Older settled thread ids below a cursor, newest settle first, and per-project counts. */
   readonly listOlderSettledThreads: (
     query: OlderSettledThreadsQuery,
@@ -2258,6 +2262,9 @@ export function threadShellFromProjection(
     ...(projection.thread.toolOverrides === undefined
       ? {}
       : { toolOverrides: projection.thread.toolOverrides }),
+    ...(projection.thread.pullRequestAutomation === undefined
+      ? {}
+      : { pullRequestAutomation: projection.thread.pullRequestAutomation }),
     lastVisitedAt: projection.thread.lastVisitedAt,
     opens: projection.thread.opens ?? null,
     titleRegeneration: projection.thread.titleRegeneration ?? null,
@@ -2576,6 +2583,9 @@ function shellFromState(input: {
     ...(input.state.thread.toolOverrides === undefined
       ? {}
       : { toolOverrides: input.state.thread.toolOverrides }),
+    ...(input.state.thread.pullRequestAutomation === undefined
+      ? {}
+      : { pullRequestAutomation: input.state.thread.pullRequestAutomation }),
     lastVisitedAt: input.state.thread.lastVisitedAt,
     opens: input.state.thread.opens ?? null,
     titleRegeneration: input.state.thread.titleRegeneration ?? null,
@@ -12229,6 +12239,16 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
       countThreads: readOnReader(countThreads),
       listActiveShellIndex: readOnReader(listActiveShellIndex),
       listActiveThreads: readOnReader(listActiveThreads),
+      listPullRequestAutomationThreadIds: readOnReader(
+        Effect.fn("ProjectionStore.listPullRequestAutomationThreadIds")(function* () {
+          const rows = yield* sql<{ readonly thread_id: string }>`
+            SELECT thread_id FROM orchestration_v2_projection_threads
+            WHERE deleted_at IS NULL AND archived_at IS NULL
+              AND json_extract(payload_json, '$.pullRequestAutomation.create') = 1
+          `;
+          return rows.map((row) => ThreadId.make(row.thread_id));
+        }, Effect.mapError(shellSnapshotReadError)),
+      ),
       readShellSnapshot: readOnReader(readShellSnapshot),
       listOlderSettledThreads: readOnReader(listOlderSettledThreads),
       getThreadShell: readOnReader(getThreadShell),

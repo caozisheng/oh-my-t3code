@@ -21,7 +21,9 @@ import {
   PreviewAutomationError,
   PreviewAutomationUnavailableError,
   ProviderInstanceId,
+  PullRequestAutomationPolicy,
 } from "@t3tools/contracts";
+import { pullRequestAutomationInstructions } from "../../apps/server/src/pullRequest/pullRequestAutomationInstructions.ts";
 import * as Cause from "effect/Cause";
 import * as Context from "effect/Context";
 import * as Config from "effect/Config";
@@ -366,6 +368,7 @@ export const McpToolUseCase = Schema.Struct({
   rule: Schema.optional(Schema.String),
   privacy: Schema.optional(Schema.Literals(["commit-safe", "private"])),
   setup: Schema.Struct({
+    pullRequestAutomation: Schema.optional(PullRequestAutomationPolicy),
     role: Schema.Literals(["top", "delegated-child", "native-subagent"]),
     /** Runs only on this harness, for cases whose right answer depends on it. */
     harness: Schema.optional(Schema.Literals(["claude", "codex"])),
@@ -1295,8 +1298,14 @@ export const buildMessages = (sample: Sample) => {
     testCase.promptContext === undefined
       ? testCase.prompt
       : projectComposerContextForProvider({ text: testCase.prompt, ...testCase.promptContext });
+  const automationText =
+    testCase.setup.pullRequestAutomation === undefined
+      ? userText
+      : `${pullRequestAutomationInstructions(testCase.setup.pullRequestAutomation)}\nRead the latest policy with t3_thread_configure before delivery or acting on a PR/MR wake. The user's explicit instructions remain authoritative.\n\n${userText}`;
   const prompt =
-    sideChatContext === undefined ? userText : withInlineContext(sideChatContext, userText);
+    sideChatContext === undefined
+      ? automationText
+      : withInlineContext(sideChatContext, automationText);
   const childPrompt = () => taskPrompt({ task: prompt, role: delegateRole });
   if (testCase.prompt !== "")
     push("user", text(role === "delegated-child" ? childPrompt() : prompt));

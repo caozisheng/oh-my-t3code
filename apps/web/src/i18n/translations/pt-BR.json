@@ -23312,5 +23312,9 @@
   "ca834f7ebabb9f37": [["label"], ": ", ["used"], "% usado em ", ["accounts"], " contas"],
   "39b83a62239554fc": "Redefinir a direção das barras de limite de uso para o padrão",
   "1d28859f957f9a4b": "Usado",
-  "4817dcff4ca87b3a": [["elapsed"], "% usado até agora"]
+  "4817dcff4ca87b3a": [["elapsed"], "% usado até agora"],
+  "55b69b277faeaefb": "Criar PR/MR após a implementação",
+  "73d587f103cda1b5": "Corrigir falhas de CI e conflitos",
+  "0886c75ff7552f46": "Mesclar após a CI passar",
+  "511b4660995f47d6": "Automação de PR/MR"
 }

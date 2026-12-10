@@ -164,6 +164,9 @@ export function useMultipleModelSend(input: MultipleModelSendInput) {
         draftId ? useComposerDraftStore.getState().getDraftSession(draftId)?.group : undefined,
         environmentId,
       );
+      const pullRequestAutomation = draftId
+        ? useComposerDraftStore.getState().draftThreadsByThreadKey[draftId]?.pullRequestAutomation
+        : undefined;
       const starts = Promise.all(
         targets.map(async (target) => {
           const started = await startFanoutThread({
@@ -197,6 +200,7 @@ export function useMultipleModelSend(input: MultipleModelSendInput) {
                   interactionMode: DEFAULT_INTERACTION_MODE,
                   bootstrap: {
                     createThread: {
+                      ...(pullRequestAutomation === undefined ? {} : { pullRequestAutomation }),
                       projectId: project.id,
                       title,
                       modelSelection: target.selection,

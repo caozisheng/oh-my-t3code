@@ -171,6 +171,27 @@ establish their baseline on self-hosted GitLab without being recreated. Explicit
 origins remain authoritative; protocol inference for a specified port requires a
 remote on that same authority.
 
+Web and desktop session details expose opt-in PR/MR delivery beside project
+scripts. Each session persists three switches: create after implementation, repair
+CI failures and conflicts, and merge after CI passes. They default off; repair
+requires creation and merge requires repair. Turning off a prerequisite clears its
+dependent stages. New session drafts retain their policy across reloads and carry
+it into the first run, including multi-model sends. Remote clients use the same
+guarded thread metadata command.
+The host queues delivery after a successful implementation checkpoint with changes
+in the root workspace or a tracked repository, once no active work, child tasks or
+pending requests remain. Blocked delivery is reconsidered when that work settles. A durable
+command identity, startup recovery and an atomic current-run check prevent duplicate delivery and
+reject stale work after Stop or a newer request. Delivery and PR-watch turns do
+not start another delivery cycle. Provider turns receive the current policy when
+their final prompt is composed, including portable history and session recovery,
+and use existing forge operations and persistent PR/MR watches.
+CI repair does not require a client to remain connected. Merge authorization still
+requires complete passing checks on the current head and respects repository
+approvals and branch protection. Missing credentials and unsupported forge
+operations remain visible blockers; local AI review alone grants none of these
+permissions.
+
 Forge and issue tracker drivers load when their operations first need them.
 Repository identity refinement only loads the driver that claimed the repository,
 or tries the available drivers when no provider has claimed it. This keeps unrelated

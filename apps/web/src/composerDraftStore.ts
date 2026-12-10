@@ -15,6 +15,7 @@ import {
   ProjectId,
   ProviderInstanceId,
   ProviderInteractionMode,
+  PullRequestAutomationPolicy,
   ProviderDriverKind,
   ProviderOptionSelection,
   PROVIDER_SEND_TURN_MAX_ATTACHMENTS,
@@ -109,6 +110,7 @@ import { UnifiedSettings } from "@t3tools/contracts/settings";
 const isElementContextDetails = Schema.is(ElementContextDetails);
 import { ReviewCommentContextSchema, type ReviewCommentContext } from "./reviewCommentContext";
 const isRuntimeMode = Schema.is(RuntimeMode);
+const isPullRequestAutomationPolicy = Schema.is(PullRequestAutomationPolicy);
 const isProviderDriverKind = Schema.is(ProviderDriverKind);
 const isReviewCommentContext = Schema.is(ReviewCommentContextSchema);
 const isThreadContextRecord = Schema.is(ThreadContextRecord);
@@ -405,6 +407,7 @@ type LegacyPersistedComposerDraftStoreState = PersistedComposerDraftStoreState &
   LegacyV2StoreFields;
 
 const PersistedDraftThreadState = Schema.Struct({
+  pullRequestAutomation: Schema.optionalKey(PullRequestAutomationPolicy),
   threadId: ThreadId,
   environmentId: Schema.String,
   projectId: ProjectId,
@@ -507,6 +510,7 @@ export function composerDraftHasUserContent(
 }
 
 export interface DraftSessionState {
+  pullRequestAutomation?: PullRequestAutomationPolicy;
   threadId: ThreadId;
   environmentId: EnvironmentId;
   projectId: ProjectId;
@@ -636,6 +640,7 @@ interface ComposerDraftStoreState {
   setDraftThreadContext: (
     threadRef: ComposerThreadTarget,
     options: {
+      pullRequestAutomation?: PullRequestAutomationPolicy;
       branch?: string | null;
       worktreePath?: string | null;
       projectRef?: ScopedProjectRef;
@@ -1818,6 +1823,9 @@ function createDraftThreadState(
         : {}),
     createdAt: options?.createdAt ?? existingThread?.createdAt ?? new Date().toISOString(),
     runtimeMode: options?.runtimeMode ?? existingThread?.runtimeMode ?? DEFAULT_RUNTIME_MODE,
+    ...(existingThread?.pullRequestAutomation === undefined
+      ? {}
+      : { pullRequestAutomation: existingThread.pullRequestAutomation }),
     interactionMode:
       options?.interactionMode ?? existingThread?.interactionMode ?? DEFAULT_INTERACTION_MODE,
     branch: nextBranch,
@@ -1888,6 +1896,7 @@ function draftThreadsEqual(left: DraftThreadState | undefined, right: DraftThrea
     left.loadBalancedEnvironmentId === right.loadBalancedEnvironmentId &&
     left.createdAt === right.createdAt &&
     left.runtimeMode === right.runtimeMode &&
+    Equal.equals(left.pullRequestAutomation, right.pullRequestAutomation) &&
     left.interactionMode === right.interactionMode &&
     left.branch === right.branch &&
     left.worktreePath === right.worktreePath &&
@@ -2048,6 +2057,9 @@ function normalizePersistedDraftThreads(
           typeof createdAt === "string" && createdAt.length > 0
             ? createdAt
             : new Date().toISOString(),
+        ...(isPullRequestAutomationPolicy(candidateDraftThread.pullRequestAutomation)
+          ? { pullRequestAutomation: candidateDraftThread.pullRequestAutomation }
+          : {}),
         runtimeMode: isRuntimeMode(candidateDraftThread.runtimeMode)
           ? candidateDraftThread.runtimeMode
           : DEFAULT_RUNTIME_MODE,
@@ -2849,6 +2861,9 @@ function toHydratedDraftThreadState(
       ),
     createdAt: persistedDraftThread.createdAt,
     runtimeMode: persistedDraftThread.runtimeMode,
+    ...(persistedDraftThread.pullRequestAutomation === undefined
+      ? {}
+      : { pullRequestAutomation: persistedDraftThread.pullRequestAutomation }),
     interactionMode: persistedDraftThread.interactionMode,
     branch: persistedDraftThread.branch,
     worktreePath: persistedDraftThread.worktreePath,
@@ -3159,6 +3174,12 @@ const composerDraftStore = create<ComposerDraftStoreState>()(
                   ? existing.createdAt
                   : options.createdAt || existing.createdAt,
               runtimeMode: options.runtimeMode ?? existing.runtimeMode,
+              ...((options.pullRequestAutomation ?? existing.pullRequestAutomation)
+                ? {
+                    pullRequestAutomation:
+                      options.pullRequestAutomation ?? existing.pullRequestAutomation,
+                  }
+                : {}),
               interactionMode: options.interactionMode ?? existing.interactionMode,
               branch: nextBranch,
               worktreePath: nextWorktreePath,
@@ -3181,6 +3202,7 @@ const composerDraftStore = create<ComposerDraftStoreState>()(
               nextDraftThread.loadBalancedEnvironmentId === existing.loadBalancedEnvironmentId &&
               nextDraftThread.createdAt === existing.createdAt &&
               nextDraftThread.runtimeMode === existing.runtimeMode &&
+              Equal.equals(nextDraftThread.pullRequestAutomation, existing.pullRequestAutomation) &&
               nextDraftThread.interactionMode === existing.interactionMode &&
               nextDraftThread.branch === existing.branch &&
               nextDraftThread.worktreePath === existing.worktreePath &&

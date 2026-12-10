@@ -801,6 +801,17 @@ describe("composerDraftStore project draft thread mapping", () => {
       interactionMode: "plan",
     });
     store.setPrompt(draftId, "keep this prompt");
+    const pullRequestAutomation = { create: true, fixCi: true, merge: false };
+    store.setDraftThreadContext(draftId, { pullRequestAutomation });
+    const reloaded = useComposerDraftStore.persist.getOptions().merge!(
+      JSON.parse(
+        JSON.stringify(partializeComposerDraftStoreState(useComposerDraftStore.getState())),
+      ),
+      useComposerDraftStore.getInitialState(),
+    );
+    expect(reloaded.draftThreadsByThreadKey[draftId]?.pullRequestAutomation).toEqual(
+      pullRequestAutomation,
+    );
     markPromotedDraftThreadByRef(scopeThreadRef(TEST_ENVIRONMENT_ID, threadId));
 
     store.setLogicalProjectDraftThreadId(scopedProjectKey(projectRef), projectRef, draftId, {
@@ -818,6 +829,7 @@ describe("composerDraftStore project draft thread mapping", () => {
       runtimeMode: "approval-required",
       interactionMode: "plan",
       promotedTo: null,
+      pullRequestAutomation,
     });
     expect(useComposerDraftStore.getState().getComposerDraft(draftId)?.prompt).toBe(
       "keep this prompt",
