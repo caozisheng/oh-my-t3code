@@ -125,6 +125,40 @@ it.effect.each([
   }).pipe(Effect.scoped),
 );
 
+it.effect("uses release metadata to complete ancestry checks for legacy short identities", () =>
+  Effect.gen(function* () {
+    const current = "0.1.15-g918f7aca";
+    const shortCommit = "918f7acad485";
+    const fullCurrent = shortCommit + "a".repeat(28);
+    const http = HttpClient.make((request) =>
+      Effect.succeed(
+        HttpClientResponse.fromWeb(
+          request,
+          request.url.includes("release.json")
+            ? Response.json({
+                version: request.url.includes("42502d96") ? "0.1.15-g42502d96" : current,
+                releaseVersion: request.url.includes("42502d96")
+                  ? "0.1.15.42502d96"
+                  : "0.1.15.918f7aca",
+                commit: request.url.includes("42502d96")
+                  ? "42502d96" + "b".repeat(32)
+                  : fullCurrent,
+                databaseMigration: 1,
+              })
+            : Response.json({
+                status: "ahead",
+                ahead_by: 1,
+                behind_by: 0,
+                merge_base_commit: { sha: fullCurrent },
+              }),
+        ),
+      ),
+    );
+    const compare = makeVersionComparison(http, { version: current, commit: shortCommit });
+    assert.equal(yield* compare("0.1.15-g42502d96", current), 1);
+  }),
+);
+
 describe.skipIf(HostProcess.Platform.defaultValue() !== "linux")(
   "ElectronUpdater AppImage install",
   () => {

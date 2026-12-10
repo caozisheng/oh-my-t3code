@@ -32,6 +32,7 @@ import {
   resolveMacPasskeySigningConfiguration,
   resolveMergedStageDependencies,
   resolveGitHubPublishConfig,
+  resolveGitCommitHash,
   stageWslRuntimeArchive,
   validateLinuxPackagedPayload,
   validateMacPackagedPayload,
@@ -238,6 +239,13 @@ const makeLinuxPackagedAppFixture = Effect.fn("test.makeLinuxPackagedAppFixture"
 );
 
 it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
+  it.effect("embeds the full source commit for desktop update verification", () =>
+    Effect.gen(function* () {
+      const commit = yield* resolveGitCommitHash(process.cwd());
+      assert.match(commit, /^[0-9a-f]{40}$/);
+    }),
+  );
+
   it.effect(
     "builds web, server and desktop with the resolved version, restores changed manifests and preserves edits to matching ones",
     () =>

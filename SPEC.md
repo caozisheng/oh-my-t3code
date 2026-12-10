@@ -54,10 +54,12 @@ and exactly eight source commit characters with a dot, such as `0.1.15.01234567`
 Desktop tags use `v<identity>`; Android and macOS keep their platform prefixes.
 Desktop installation versions use the same identity as legal SemVer
 `X.Y.Z-g<sha8>`. Release metadata and updater manifests bind that version to the
-full source commit. The updater rejects mismatched identities, upstream version
-regressions and commits that GitHub cannot prove are descendants of the installed
-commit; hashes never determine version order. Download replacement, recovery and
-remote update targets use that same ordering. Legacy builds with independent
+full source commit. Packaged desktop identity embeds that same full commit so the
+updater can verify ancestry against the installed build. The updater rejects
+mismatched identities, upstream version regressions and commits that GitHub cannot
+prove are descendants of the installed commit; hashes never determine version
+order. Download replacement, recovery and remote update targets use that same
+ordering. Legacy builds with independent
 three-part versions can transition by their embedded full commit rather than by
 their unrelated version number. Older installed updater code needs a manual
 upgrade to adopt this comparison. Existing three-part release metadata remains
