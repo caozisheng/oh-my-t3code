@@ -118,6 +118,7 @@ const make = Effect.gen(function* () {
         readSpec(input.cwd, input.toRef),
       ]);
       const current = parseFile(after);
+      if (!isSpec(parseFile(before).frontmatter) && !isSpec(current.frontmatter)) return;
       if (!isSpec(current.frontmatter))
         return "Create or repair SPEC.md with unique id and type frontmatter and describe the implemented functionality, boundaries and design.";
       const body = prose(current.body);

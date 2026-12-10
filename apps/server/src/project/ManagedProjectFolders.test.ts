@@ -371,11 +371,19 @@ it.effect("starts a named project as a committed repository, and suffixes a take
         (yield* HostProcess.Environment).GIT_CONFIG_GLOBAL = crlfConfig;
 
         const first = yield* folders.createNamedProject({ name: "Pinball Stats" });
-        const second = yield* folders.createNamedProject({ name: "pinball stats" });
+        const second = yield* folders.createNamedProject({
+          name: "pinball stats",
+          specGraphEnabled: false,
+        });
 
         assert.equal(first.workspaceRoot, path.join(root, "pinball-stats"));
         assert.equal(second.workspaceRoot, path.join(root, "pinball-stats-2"));
         assert.isUndefined(first.commitError);
+        assert.include(
+          yield* gitOutput(first.workspaceRoot, ["show", "HEAD:SPEC.md"]),
+          "type: product",
+        );
+        assert.isFalse(yield* fileSystem.exists(path.join(second.workspaceRoot, "SPEC.md")));
         const project = Option.getOrThrow(yield* projects.getById(first.projectId));
         assert.equal(project.title, "Pinball Stats");
         assert.equal(project.workspaceRoot, first.workspaceRoot);

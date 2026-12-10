@@ -23415,5 +23415,7 @@
   "55b69b277faeaefb": "Créer une PR/MR après implémentation",
   "73d587f103cda1b5": "Corriger les échecs CI et les conflits",
   "0886c75ff7552f46": "Fusionner après réussite de la CI",
-  "511b4660995f47d6": "Automatisation des PR/MR"
+  "511b4660995f47d6": "Automatisation des PR/MR",
+  "7f856adb6bb34570": "Activer spec-graph",
+  "0c2b849d82a807d8": "Créer un fichier SPEC.md à la racine pour les spécifications du projet."
 }

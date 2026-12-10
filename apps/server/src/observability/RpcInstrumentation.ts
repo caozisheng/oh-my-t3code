@@ -210,6 +210,7 @@ const RPC_AGGREGATES = {
   [WS_METHODS.projectsSpecSlice]: "projects",
   [WS_METHODS.projectsSpecValidate]: "projects",
   [WS_METHODS.projectsSpecGraph]: "workspace",
+  [WS_METHODS.projectsSpecStatus]: "workspace",
   [WS_METHODS.projectsListIgnoredFiles]: "workspace",
   [WS_METHODS.projectsReadFile]: "workspace",
   [WS_METHODS.projectsSearchContents]: "workspace",

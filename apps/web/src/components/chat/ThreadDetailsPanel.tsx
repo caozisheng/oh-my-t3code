@@ -6,6 +6,8 @@ import type {
   ResolvedKeybindingsConfig,
   ThreadId,
 } from "@t3tools/contracts";
+import { AuthFilesystemReadScope } from "@t3tools/contracts";
+import { useEnvironmentScope } from "../../state/session";
 
 import { scopeProjectRef } from "@t3tools/client-runtime/environment";
 import { isScratchProject } from "@t3tools/client-runtime/state/projects";
@@ -118,18 +120,30 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
   const activeThreadRef = { environmentId: props.environmentId, threadId: props.threadId };
   const project = useProject(scopeProjectRef(props.environmentId, props.projectId));
   const specsCwd = props.worktreePath ?? props.gitCwd ?? project?.workspaceRoot ?? null;
-  const hasSpecs = visible.specs && props.isServerThread && !props.draftId && specsCwd !== null;
-  useEnvironmentQuery(
+  const canReadSpecs = useEnvironmentScope(props.environmentId, AuthFilesystemReadScope);
+  const hasSpecs =
+    visible.specs && canReadSpecs && props.isServerThread && !props.draftId && specsCwd !== null;
+  const specStatus = useEnvironmentQuery(
     hasSpecs
       ? revisionedQuery(
-          projectEnvironment.specGraph({
-            environmentId: props.environmentId,
-            input: { cwd: specsCwd },
-          }),
+          projectEnvironment.specStatus(
+            {
+              environmentId: props.environmentId,
+              input: { cwd: specsCwd },
+            },
+            props.threadId,
+          ),
           props.workspaceMutationId,
         )
       : null,
   );
+  const specStatusLabel = specStatus.error
+    ? gt`Status unavailable`
+    : specStatus.isPending || !specStatus.data
+      ? gt`Checking…`
+      : specStatus.data?.enabled
+        ? gt`Enabled`
+        : gt`Disabled`;
   const serverConfig = useServerConfigs().get(props.environmentId);
   const tracksFolders = (project?.trackedFolders?.length ?? 0) > 0;
   // A worktree thread reaches tracked repositories only through its own task folder.
@@ -211,6 +225,9 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
                 >
                   <ListTreeIcon className={THREAD_DETAILS_PANEL_ICON_CLASS} aria-hidden />
                   <span className={THREAD_DETAILS_PANEL_LABEL_CLASS}>{gt`Specs`}</span>
+                  <span className="ms-auto text-xs text-muted-foreground" role="status">
+                    {specStatusLabel}
+                  </span>
                 </ThreadDetailsControl>
               </div>
             ) : null}

@@ -6,6 +6,8 @@ import {
   SpecGraphError,
   type ProjectSpecGraphNode,
   type ProjectSpecGraphInput,
+  type ProjectSpecStatusInput,
+  type ProjectSpecStatusResult,
   type SpecDiagnostic,
   type SpecSearchInput,
   type SpecSearchResult,
@@ -429,6 +431,9 @@ const cursorFor = (revision: string, query: unknown, offset: number) =>
 export class SpecGraphService extends Context.Service<
   SpecGraphService,
   {
+    readonly status: (
+      input: ProjectSpecStatusInput,
+    ) => Effect.Effect<ProjectSpecStatusResult, SpecGraphError>;
     readonly snapshot: (
       input: ProjectSpecGraphInput,
     ) => Effect.Effect<{ nodes: ProjectSpecGraphNode[]; truncated: boolean }, SpecGraphError>;
@@ -494,6 +499,56 @@ const make = Effect.gen(function* () {
           : new SpecGraphError({ reason: "invalid_request", paths: [], cause }),
     }).pipe(Effect.withSpan(operation));
   return SpecGraphService.of({
+    status: Effect.fn("SpecGraphService.status")((input) =>
+      Effect.tryPromise({
+        try: async (signal) => {
+          const root = NodePath.resolve(input.cwd);
+          if (!(await NodeFSP.stat(root)).isDirectory())
+            throw new Error("Workspace is not a directory");
+          const file = NodePath.join(root, "SPEC.md");
+          const stat = await NodeFSP.lstat(file).catch((cause: unknown) => {
+            if (cause && typeof cause === "object" && "code" in cause && cause.code === "ENOENT")
+              return null;
+            throw cause;
+          });
+          if (!stat?.isFile()) return { enabled: false };
+          const handle = await NodeFSP.open(file, "r");
+          try {
+            const buffer = Buffer.alloc(64 * 1024);
+            let length = 0;
+            while (length < buffer.length) {
+              signal.throwIfAborted();
+              const part = await handle.read(
+                buffer,
+                length,
+                Math.min(4096, buffer.length - length),
+                length,
+              );
+              length += part.bytesRead;
+              const content = new TextDecoder("utf-8", { fatal: true }).decode(
+                buffer.subarray(0, length),
+                { stream: part.bytesRead > 0 },
+              );
+              if (!/^\uFEFF?\s*---\s*(?:\r?\n|$)/u.test(content)) return { enabled: false };
+              const complete = part.bytesRead === 0;
+              if (
+                /\r?\n[\t ]*---[\t ]*\r?\n/u.test(content) ||
+                (complete && /\r?\n[\t ]*---[\t ]*$/u.test(content))
+              )
+                return { enabled: isSpec(parseFile(content).frontmatter) };
+              if (part.bytesRead === 0) return { enabled: false };
+            }
+            throw new SpecGraphError({ reason: "scan_incomplete", paths: ["SPEC.md"] });
+          } finally {
+            await handle.close();
+          }
+        },
+        catch: (cause) =>
+          isSpecGraphError(cause)
+            ? cause
+            : new SpecGraphError({ reason: "io_error", paths: ["SPEC.md"], cause }),
+      }),
+    ),
     snapshot: Effect.fn("SpecGraphService.snapshot")(function* (input) {
       const snapshot = yield* load(input.cwd, input.refresh);
       const all = wireNodes([...snapshot.graph.nodes.values()]);

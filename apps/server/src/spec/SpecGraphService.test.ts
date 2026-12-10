@@ -48,6 +48,13 @@ it.layer(
         yield* fs.writeFileString(path.join(root, "retry.ts"), "export const limit = 3;\n");
         const fromRef = CheckpointRef.make("refs/t3/checkpoints/spec-sync-before");
         const toRef = CheckpointRef.make("refs/t3/checkpoints/spec-sync-after");
+        yield* fs.remove(spec);
+        yield* checkpoints.captureCheckpoint({ cwd: root, checkpointRef: fromRef });
+        yield* fs.writeFileString(path.join(root, "retry.ts"), "export const limit = 2;\n");
+        yield* checkpoints.captureCheckpoint({ cwd: root, checkpointRef: toRef });
+        expect(yield* sync.check({ cwd: root, fromRef, toRef })).toBeUndefined();
+        yield* fs.writeFileString(spec, `${header}# Retry policy\nRetry at most three times.\n`);
+        yield* fs.writeFileString(path.join(root, "retry.ts"), "export const limit = 3;\n");
         yield* checkpoints.captureCheckpoint({ cwd: root, checkpointRef: fromRef });
 
         const check = Effect.gen(function* () {
@@ -90,6 +97,40 @@ it.layer(
 it.layer(SpecGraphService.layer.pipe(Layer.provideMerge(NodeServices.layer)))(
   "SpecGraphService",
   (it) => {
+    it.effect("detects root specs within a fixed read budget without scanning directories", () =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const root = yield* fs.makeTempDirectoryScoped();
+        const service = yield* SpecGraphService.SpecGraphService;
+        using readdir = vi.spyOn(NodeFSP, "readdir");
+        readdir.mockClear();
+        expect(yield* service.status({ cwd: root })).toEqual({ enabled: false });
+        const file = path.join(root, "SPEC.md");
+        yield* fs.writeFileString(file, "---\nid: root\n---\n");
+        expect(yield* service.status({ cwd: root })).toEqual({ enabled: false });
+        yield* fs.writeFileString(
+          file,
+          "\uFEFF---\r\nid: root\r\ntype: product\r\n---\r\n" + "x".repeat(1024 * 1024),
+        );
+        expect(yield* service.status({ cwd: root })).toEqual({ enabled: true });
+        const prefix = "---\nid: root\ntype: product\n";
+        const boundary = prefix + "#".repeat(4096 - prefix.length - 4) + "\n---";
+        expect(new TextEncoder().encode(boundary).length).toBe(4096);
+        yield* fs.writeFileString(file, `${boundary}suffix\n`);
+        expect(yield* service.status({ cwd: root })).toEqual({ enabled: false });
+        yield* fs.writeFileString(file, "---\nid: root\ntype: product\n" + "#".repeat(65536));
+        expect((yield* service.status({ cwd: root }).pipe(Effect.flip)).reason).toBe(
+          "scan_incomplete",
+        );
+        yield* fs.remove(file);
+        expect(yield* service.status({ cwd: root })).toEqual({ enabled: false });
+        expect(
+          (yield* service.status({ cwd: path.join(root, "missing") }).pipe(Effect.flip)).reason,
+        ).toBe("io_error");
+        expect(readdir).not.toHaveBeenCalled();
+      }),
+    );
     it.effect("revalidates external edits and rejects a stale grep cursor", () =>
       Effect.gen(function* () {
         const fs = yield* FileSystem.FileSystem;

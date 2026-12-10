@@ -95,6 +95,9 @@ function ThreadSpecsContent({
 }) {
   const gt = useGT();
   const [search, setSearch] = useState("");
+  const status = useEnvironmentQuery(
+    projectEnvironment.specStatus({ environmentId, input: { cwd } }),
+  );
   const [includeCompleted, setIncludeCompleted] = useState(false);
   const [showDiagnostics, setShowDiagnostics] = useState(false);
   const [diagnosticCursor, setDiagnosticCursor] = useState<string | undefined>();
@@ -158,6 +161,15 @@ function ThreadSpecsContent({
       />
       <ScreenContent insetHorizontal>
         <NativeScrollView contentContainerClassName="gap-3 pb-6">
+          <AppText>
+            {status.error
+              ? gt`Status unavailable`
+              : status.isPending
+                ? gt`Checking…`
+                : status.data?.enabled
+                  ? gt`Enabled`
+                  : gt`Disabled`}
+          </AppText>
           <AppTextInput
             accessibilityLabel={gt`Search specs`}
             placeholder={gt`Search specs`}

@@ -916,6 +916,7 @@ export function AddProjectNewScreen() {
   );
   const [name, setName] = useState("");
   const [publishes, setPublishes] = useState(false);
+  const [specGraphEnabled, setSpecGraphEnabled] = useState(true);
   const [publishKind, setPublishKind] = useState<SourceControlProviderKind | null>(null);
   const publishTarget = getNewProjectPublishTarget(publishTargets, publishKind);
   const [submitting, setSubmitting] = useState(false);
@@ -938,7 +939,7 @@ export function AddProjectNewScreen() {
     const result = await runAtomCommand(
       appAtomRegistry,
       projectEnvironment.createNew,
-      { environmentId: environment.environmentId, input: { name: trimmed } },
+      { environmentId: environment.environmentId, input: { name: trimmed, specGraphEnabled } },
       { reportFailure: false },
     );
     if (result._tag === "Failure") {
@@ -1033,6 +1034,22 @@ export function AddProjectNewScreen() {
             )}
           </View>
           {machines}
+          <GroupedSection key="spec-graph">
+            <GroupedRow
+              icon="doc.text"
+              title={m(msg("Enable spec-graph"))}
+              subtitle={m(msg("Create a root SPEC.md for project specifications."))}
+              disabled={submitting}
+              accessory={
+                <Switch
+                  value={specGraphEnabled}
+                  disabled={submitting}
+                  onChange={setSpecGraphEnabled}
+                />
+              }
+              onPress={() => setSpecGraphEnabled((current) => !current)}
+            />
+          </GroupedSection>
           {publishTarget === null ? null : (
             <GroupedSection key="publish">
               <GroupedRow

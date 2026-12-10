@@ -1,6 +1,16 @@
 import { useGT, useMessages } from "gt-react-native";
 import { useAtomValue } from "@effect/atom-react";
-import { AuthOrchestrationOperateScope, EnvironmentId } from "@t3tools/contracts";
+import {
+  AuthFilesystemReadScope,
+  AuthOrchestrationOperateScope,
+  EnvironmentId,
+  ThreadId,
+} from "@t3tools/contracts";
+import { Atom } from "effect/reactivity";
+import { revisionedQuery } from "@t3tools/client-runtime/state/revisionedQuery";
+import { projectEnvironment } from "../../state/projects";
+import { environmentThreadDetails } from "../../state/threads";
+import { useEnvironmentQuery } from "../../state/query";
 import * as Cause from "effect/Cause";
 import { AsyncResult } from "effect/reactivity";
 
@@ -23,6 +33,7 @@ import {
   useThreadGitMenuDefinition,
   type ThreadGitControlsProps,
 } from "./ThreadGitControls";
+const NO_SPEC_REVISION = Atom.make<string | null>(null);
 
 export function ThreadHeader(props: {
   readonly title: string;
@@ -49,6 +60,28 @@ export function ThreadHeader(props: {
   const environmentId = EnvironmentId.make(String(props.gitControls.environmentId));
   const serverConfig = useAtomValue(serverEnvironment.configValueAtom(environmentId));
   const canOperate = useEnvironmentScope(environmentId, AuthOrchestrationOperateScope);
+  const canReadSpecs = useEnvironmentScope(environmentId, AuthFilesystemReadScope);
+  const threadId = ThreadId.make(String(props.gitControls.threadId));
+  const specRevision = useAtomValue(
+    props.draft
+      ? NO_SPEC_REVISION
+      : environmentThreadDetails.workspaceMutationIdAtom({ environmentId, threadId }),
+  );
+  const specStatus = useEnvironmentQuery(
+    canReadSpecs && props.cwd && !props.draft
+      ? revisionedQuery(
+          projectEnvironment.specStatus({ environmentId, input: { cwd: props.cwd } }, threadId),
+          specRevision,
+        )
+      : null,
+  );
+  const specLabel = specStatus.error
+    ? gt`Status unavailable`
+    : specStatus.isPending || !specStatus.data
+      ? gt`Checking…`
+      : specStatus.data.enabled
+        ? gt`Enabled`
+        : gt`Disabled`;
   const openInEditor = useAtomCommand(shellEnvironment.openInEditor, { reportFailure: false });
   const filesVisible = props.inspectorMode === "files" && panes.auxiliaryPaneVisible;
   const agentsVisible = props.inspectorMode === "agents" && panes.auxiliaryPaneVisible;
@@ -92,10 +125,11 @@ export function ThreadHeader(props: {
       },
     });
   }
-  if (props.hasThreadCwd && props.onOpenSpecsInspector) {
+  if (canReadSpecs && props.hasThreadCwd && props.onOpenSpecsInspector) {
     actions.push({
       accessibilityLabel: gt`Open Specs`,
       icon: "doc.text",
+      subtitle: specLabel,
       overflowOnly: true,
       onPress: props.onOpenSpecsInspector,
     });
