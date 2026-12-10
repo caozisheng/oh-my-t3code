@@ -13945,7 +13945,6 @@
   "58d2f89f470f1f63": "Descartado",
   "de97a6518e59dee1": "Versión aprobada",
   "7358ac0543720fa6": "Cambios del hilo",
-  "a24059a77546a3bb": "Desactivar correcciones automáticas",
   "8018553f8e7c60bf": "Revisando…",
   "2263d9174fc07d1d": "Resuelto",
   "4d6851557ad60082": "Cambios sin commit",
@@ -13955,11 +13954,9 @@
   "31b2ff2fd55d999b": "Seleccionar",
   "4aa549a5d5d1abf0": "Iniciar revisión",
   "8da0501f210c94a9": "Descartar con motivo",
-  "7a6029ff05cd4e2b": "Desactivar revisión automática",
   "efe1288fe8c750ee": "Pendiente de verificación",
   "12ed5f5ddaee57e1": "Corregir hallazgos automáticamente",
   "b8dae8fd68e7e4c3": "Revisar diseño",
-  "66097b6605ee3fe5": ["Máximo de rondas: ", ["rounds"]],
   "1696af33c5bca669": "Comprobar versión",
   "9fc9b09c9bd6553c": "Revisión local",
   "dbcf05da95944712": "Revisión con IA",
@@ -13978,7 +13975,7 @@
   "65cc437d322d09c7": "Revisa una versión local fija. No necesitas push ni pull request.",
   "697562bb6a7c5176": "Corrección en cola",
   "f0d44e06c9d5e66f": ["Versión revisada: ", ["version"]],
-  "37f626566af82d24": ["Modelo revisor: ", ["model"]],
+  "37f626566af82d24": ["Modelo de revisión: ", ["model"]],
   "9cbfb8fc9be6b579": ["Siguiendo las solicitudes de incorporación ", ["references"]],
   "8aa9ad39cfb09049": "El relay está limitando las actualizaciones de actividad del agente de este entorno.",
   "3c0085c672805310": "El servidor se detuvo antes de terminar la revisión. Vuelve a intentarlo.",
@@ -14178,5 +14175,12 @@
       "v": "v"
     },
     "% a estas alturas"
-  ]
+  ],
+  "46cef73b3b76ba28": "Usar ajustes",
+  "c57481d878c32c4d": ["Errores: ", ["count"]],
+  "5e00cad97221cabc": ["Riesgos: ", ["count"]],
+  "b4615f1d49c3feea": ["Deuda técnica: ", ["count"]],
+  "8110e07914eb7a84": "No hay hallazgos pendientes.",
+  "71afb70242b2766b": "Riesgo",
+  "ad6119182ae87155": "Deuda técnica"
 }

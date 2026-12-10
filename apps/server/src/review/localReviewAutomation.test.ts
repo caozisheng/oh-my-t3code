@@ -48,7 +48,12 @@ describe("automatic local review eligibility", () => {
 
 effectIt.effect("ordinary automatic continuations retain the latest compatible review", () =>
   Effect.gen(function* () {
-    const started = yield* Deferred.make<LocalReviewStartInput>();
+    const drained = yield* Deferred.make<void>();
+    const started: LocalReviewStartInput[] = [];
+    let pendingChildren = true;
+    let pendingRequest = true;
+    let pendingCommand = true;
+    let pendingWatch = true;
     const threadId = ThreadId.make("thread");
     const base: LocalReview = {
       id: "previous",
@@ -82,12 +87,21 @@ effectIt.effect("ordinary automatic continuations retain the latest compatible r
               maxFixRounds: 3,
               modelSelection: base.modelSelection,
             }),
-          start: (input) => Deferred.succeed(started, input).pipe(Effect.as(base)),
+          start: (input) =>
+            Effect.sync(() => {
+              assert.isFalse(pendingChildren);
+              assert.isFalse(pendingRequest);
+              assert.isFalse(pendingCommand);
+              assert.isFalse(pendingWatch);
+              started.push(input);
+              return base;
+            }),
         }),
       ),
       Layer.provide(
         Layer.mock(Store.LocalReviews)({
           fixForRun: () => Effect.succeed(null),
+          findRequest: () => Effect.succeed(started.length ? base : null),
           list: () =>
             Effect.succeed([
               {
@@ -107,12 +121,26 @@ effectIt.effect("ordinary automatic continuations retain the latest compatible r
               title: "Continuation",
               latestRunId: "run",
               activeRunId: null,
+              pendingBackgroundTasks:
+                pendingChildren || pendingCommand || pendingWatch
+                  ? [{ taskId: "child", kind: "subagent" }]
+                  : [],
+              pendingRuntimeRequest: pendingRequest ? { id: "request" } : null,
               lineage: { relationshipToParent: null },
-            } as OrchestrationV2ThreadShell),
+            } as unknown as OrchestrationV2ThreadShell),
           getThreadRecords: <K extends Projections.ProjectionRecordField>() =>
             Effect.succeed({
               checkpointScopes: [{ id: "scope", kind: "root_run" }],
-              checkpoints: [{ ordinalWithinScope: 1, files: ["a.ts"] }],
+              checkpoints: [
+                {
+                  id: "checkpoint",
+                  scopeId: "scope",
+                  runId: "run",
+                  status: "ready",
+                  ordinalWithinScope: 1,
+                  files: ["a.ts"],
+                },
+              ],
               runs: [
                 {
                   id: "run",
@@ -128,21 +156,68 @@ effectIt.effect("ordinary automatic continuations retain the latest compatible r
       ),
       Layer.provide(
         Layer.mock(Threads.ThreadManagementService)({
-          streamDomainEvents: Stream.make({
-            type: "checkpoint.captured",
-            threadId,
-            runId: "run",
-            payload: { status: "ready", ordinalWithinScope: 1, scopeId: "scope" },
-          } as OrchestrationV2DomainEvent),
+          streamDomainEvents: Stream.make(
+            {
+              type: "checkpoint.captured",
+              threadId,
+              runId: "run",
+              payload: { status: "ready", ordinalWithinScope: 1, scopeId: "scope" },
+            } as OrchestrationV2DomainEvent,
+            {
+              type: "provider-thread.updated",
+              threadId,
+              payload: {},
+            } as OrchestrationV2DomainEvent,
+            {
+              type: "runtime-request.updated",
+              threadId,
+              payload: {},
+            } as OrchestrationV2DomainEvent,
+            {
+              type: "turn-item.updated",
+              threadId,
+              payload: { status: "completed" },
+            } as unknown as OrchestrationV2DomainEvent,
+            {
+              type: "thread.pull-request-synced",
+              threadId,
+              payload: {},
+            } as OrchestrationV2DomainEvent,
+            {
+              type: "thread.pull-request-synced",
+              threadId,
+              payload: {},
+            } as OrchestrationV2DomainEvent,
+          ).pipe(
+            Stream.rechunk(1),
+            Stream.tap((event) =>
+              Effect.sync(() => {
+                if (event.type === "provider-thread.updated") pendingChildren = false;
+                if (event.type === "runtime-request.updated") pendingRequest = false;
+                if (event.type === "turn-item.updated") pendingCommand = false;
+                if (event.type === "thread.pull-request-synced") pendingWatch = false;
+              }),
+            ),
+            Stream.ensuring(Deferred.succeed(drained, undefined)),
+          ),
         }),
       ),
-      Layer.provide(Settings.ServerSettingsService.layerTest()),
+      Layer.provide(
+        Settings.ServerSettingsService.layerTest({
+          localReview: { modelSelection: base.modelSelection },
+        }),
+      ),
     );
     yield* Effect.gen(function* () {
       yield* (yield* Automation.LocalReviewAutomation).start;
-      const input = yield* Deferred.await(started);
-      assert.strictEqual(input.previousReviewId, base.id);
-      assert.strictEqual(input.intent, base.intent);
+      yield* Deferred.await(drained);
+      assert.lengthOf(started, 1);
+      for (const input of started) {
+        assert.strictEqual(input.previousReviewId, base.id);
+        assert.strictEqual(input.intent, base.intent);
+        assert.deepStrictEqual(input.modelSelection, base.modelSelection);
+        assert.strictEqual(input.requestId, started[0]!.requestId);
+      }
     }).pipe(Effect.provide(layer));
   }),
 );

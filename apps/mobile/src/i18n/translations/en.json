@@ -13730,7 +13730,6 @@
   "58d2f89f470f1f63": "Dismissed",
   "de97a6518e59dee1": "Approved version",
   "7358ac0543720fa6": "Thread changes",
-  "a24059a77546a3bb": "Turn off automatic fixes",
   "8018553f8e7c60bf": "Reviewing…",
   "2263d9174fc07d1d": "Resolved",
   "4d6851557ad60082": "Uncommitted changes",
@@ -13740,11 +13739,9 @@
   "31b2ff2fd55d999b": "Select",
   "4aa549a5d5d1abf0": "Start review",
   "8da0501f210c94a9": "Dismiss with reason",
-  "7a6029ff05cd4e2b": "Turn off automatic review",
   "efe1288fe8c750ee": "Awaiting verification",
   "12ed5f5ddaee57e1": "Automatically fix findings",
   "b8dae8fd68e7e4c3": "Review design",
-  "66097b6605ee3fe5": ["Maximum fix rounds: ", ["rounds"]],
   "1696af33c5bca669": "Check version",
   "9fc9b09c9bd6553c": "Local review",
   "dbcf05da95944712": "AI review",
@@ -13955,5 +13952,12 @@
       "v": "v"
     },
     "% used by now"
-  ]
+  ],
+  "46cef73b3b76ba28": "Use settings",
+  "c57481d878c32c4d": ["Bugs: ", ["count"]],
+  "5e00cad97221cabc": ["Risks: ", ["count"]],
+  "b4615f1d49c3feea": ["Debt: ", ["count"]],
+  "8110e07914eb7a84": "No outstanding findings.",
+  "71afb70242b2766b": "Risk",
+  "ad6119182ae87155": "Debt"
 }

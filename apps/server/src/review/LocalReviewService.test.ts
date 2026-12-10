@@ -4,6 +4,7 @@ import * as Effect from "effect/Effect";
 import * as Deferred from "effect/Deferred";
 import * as Layer from "effect/Layer";
 import * as Stream from "effect/Stream";
+import * as SqlClient from "effect/sql/SqlClient";
 import {
   ProviderInstanceId,
   ProjectId,
@@ -47,9 +48,9 @@ it.effect(
       let invalidResolution = false;
       let inspectionBlocked = false;
       const layer = Reviews.layer.pipe(
-        Layer.provideMerge(Store.layer.pipe(Layer.provide(Sqlite.layerMemory))),
+        Layer.provideMerge(Store.layer.pipe(Layer.provideMerge(Sqlite.layerMemory))),
         Layer.provide(NodeCrypto.layer),
-        Layer.provide(Settings.ServerSettingsService.layerTest()),
+        Layer.provideMerge(Settings.ServerSettingsService.layerTest()),
         Layer.provide(
           Layer.mock(ThreadManagement.ThreadManagementService)({
             sendToThread: (input) =>
@@ -129,6 +130,38 @@ it.effect(
       );
       yield* Effect.gen(function* () {
         const reviews = yield* Reviews.LocalReviewService;
+        const settings = yield* Settings.ServerSettingsService;
+        const sql = yield* SqlClient.SqlClient;
+        yield* sql`INSERT INTO local_review_policies (thread_id, policy_json) VALUES (${threadId}, ${JSON.stringify({ automatic: false, autoFix: false, maxFixRounds: 1, modelSelection: null })})`;
+        yield* settings.updateSettings({
+          localReview: { automatic: true, autoFix: true, maxFixRounds: 4, modelSelection: null },
+        });
+        assert.isTrue((yield* reviews.policy(threadId)).automatic);
+        yield* settings.updateSettings({
+          projectSettingsOverrides: {
+            [projectId]: {
+              localReview: {
+                automatic: false,
+                autoFix: false,
+                maxFixRounds: 2,
+                modelSelection: null,
+              },
+            },
+          },
+        });
+        assert.isFalse((yield* reviews.policy(threadId)).automatic);
+        assert.strictEqual((yield* reviews.policy(threadId)).maxFixRounds, 2);
+        assert.strictEqual(
+          (yield* reviews
+            .configure({
+              threadId,
+              policy: { automatic: true, autoFix: false, maxFixRounds: 1, modelSelection: null },
+            })
+            .pipe(Effect.flip)).reason,
+          "unsupported",
+        );
+        assert.strictEqual((yield* reviews.configure({ threadId, policy: null })).maxFixRounds, 2);
+
         const created = yield* reviews.start({
           threadId,
           requestId: "one",

@@ -1,3 +1,4 @@
+import { resolveLocalReviewModelSelection } from "@t3tools/shared/serverSettings";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -11,6 +12,7 @@ import {
   type LocalReviewTarget,
   type OrchestrationV2DomainEvent,
 } from "@t3tools/contracts";
+import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
 import * as Reviews from "./LocalReviewService.ts";
 import * as Store from "../persistence/LocalReviews.ts";
 import * as Projections from "../orchestration-v2/ProjectionStore.ts";
@@ -50,17 +52,44 @@ const make = Effect.gen(function* () {
   const handleEvent = Effect.fn("LocalReviewAutomation.handleEvent")(
     function* (event: OrchestrationV2DomainEvent) {
       if (
-        event.type !== "checkpoint.captured" ||
-        event.payload.status !== "ready" ||
-        !event.runId ||
-        event.payload.ordinalWithinScope === 0
+        event.type !== "checkpoint.captured" &&
+        event.type !== "provider-thread.updated" &&
+        event.type !== "runtime-request.updated" &&
+        event.type !== "turn-item.updated" &&
+        event.type !== "thread.pull-request-synced" &&
+        event.type !== "run.updated"
+      )
+        return;
+      if (
+        event.type === "turn-item.updated" &&
+        event.payload.status !== "completed" &&
+        event.payload.status !== "failed" &&
+        event.payload.status !== "cancelled" &&
+        event.payload.status !== "interrupted"
+      )
+        return;
+      if (
+        event.type === "checkpoint.captured" &&
+        (event.payload.status !== "ready" || !event.runId || event.payload.ordinalWithinScope === 0)
       )
         return;
       const thread = yield* projections.getThreadShell(event.threadId);
-      if (!thread || isDelegatedAppThread(thread) || thread.latestRunId !== event.runId) return;
+      if (
+        !thread ||
+        isDelegatedAppThread(thread) ||
+        !thread.latestRunId ||
+        thread.activeRunId ||
+        thread.pendingRuntimeRequest ||
+        (thread.pendingBackgroundTasks?.length ?? 0) > 0 ||
+        (event.type === "checkpoint.captured" && thread.latestRunId !== event.runId)
+      )
+        return;
+      const runId = thread.latestRunId;
       const policy = yield* reviews.policy(event.threadId);
-      const fixed = yield* store.fixForRun(event.threadId, event.runId);
+      const fixed = yield* store.fixForRun(event.threadId, runId);
       if (!policy.automatic && !fixed) return;
+      const requestId = `auto-${Base64Url.encode(runId)}`;
+      if (yield* store.findRequest(event.threadId, requestId)) return;
       const records = yield* projections.getThreadRecords(event.threadId, [
         "checkpointScopes",
         "checkpoints",
@@ -68,11 +97,19 @@ const make = Effect.gen(function* () {
         "plans",
         "messages",
       ]);
+      const run = records.runs.find((entry) => entry.id === runId);
+      const checkpoint = records.checkpoints.find((entry) => entry.id === run?.checkpointId);
+      if (
+        !checkpoint ||
+        checkpoint.status !== "ready" ||
+        checkpoint.ordinalWithinScope === 0 ||
+        checkpoint.runId !== runId
+      )
+        return;
       const checkpointScope = records.checkpointScopes.find(
-        (entry) => entry.id === event.payload.scopeId,
+        (entry) => entry.id === checkpoint.scopeId,
       );
       if (checkpointScope?.kind !== "root_run") return;
-      const run = records.runs.find((entry) => entry.id === event.runId);
       if (
         !run ||
         !shouldReviewCompletedRun({
@@ -110,17 +147,16 @@ const make = Effect.gen(function* () {
             (review.target.kind === "design" ||
               (review.target.sourceKind === "thread" && review.repository === undefined)),
         );
-      const defaults = yield* settings.getSettings;
-      const modelSelection =
-        fixed?.modelSelection ??
-        policy.modelSelection ??
-        defaults.reviewGuideModelSelection ??
-        defaults.textGenerationModelSelection;
+      const defaults = resolveProjectSettings(
+        yield* settings.getSettings,
+        thread.projectId,
+      ).settings;
+      const modelSelection = fixed?.modelSelection ?? resolveLocalReviewModelSelection(defaults);
       const message = records.messages.find((entry) => entry.id === run.userMessageId);
       yield* reviews.start(
         {
           threadId: event.threadId,
-          requestId: `auto-${Base64Url.encode(run.id)}`,
+          requestId,
           target,
           modelSelection,
           intent: previous?.intent ?? `${thread.title}\n${message?.text ?? ""}`.slice(0, 80_000),

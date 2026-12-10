@@ -15032,7 +15032,6 @@
   "58d2f89f470f1f63": "Odrzucono",
   "de97a6518e59dee1": "Zatwierdzona wersja",
   "7358ac0543720fa6": "Zmiany wątku",
-  "a24059a77546a3bb": "Wyłącz automatyczne naprawy",
   "8018553f8e7c60bf": "Trwa przegląd…",
   "2263d9174fc07d1d": "Rozwiązano",
   "4d6851557ad60082": "Niezatwierdzone zmiany",
@@ -15042,11 +15041,9 @@
   "31b2ff2fd55d999b": "Wybierz",
   "4aa549a5d5d1abf0": "Rozpocznij przegląd",
   "8da0501f210c94a9": "Odrzuć z uzasadnieniem",
-  "7a6029ff05cd4e2b": "Wyłącz automatyczny przegląd",
   "efe1288fe8c750ee": "Oczekuje na weryfikację",
   "12ed5f5ddaee57e1": "Automatycznie naprawiaj problemy",
   "b8dae8fd68e7e4c3": "Sprawdź projekt",
-  "66097b6605ee3fe5": ["Maksymalna liczba rund: ", ["rounds"]],
   "1696af33c5bca669": "Sprawdź wersję",
   "9fc9b09c9bd6553c": "Przegląd lokalny",
   "dbcf05da95944712": "Przegląd AI",
@@ -15065,7 +15062,7 @@
   "65cc437d322d09c7": "Sprawdź ustaloną wersję lokalną. Push ani pull request nie są wymagane.",
   "697562bb6a7c5176": "Naprawa w kolejce",
   "f0d44e06c9d5e66f": ["Sprawdzona wersja: ", ["version"]],
-  "37f626566af82d24": ["Model recenzenta: ", ["model"]],
+  "37f626566af82d24": ["Model przeglądu: ", ["model"]],
   "9cbfb8fc9be6b579": ["Obserwowanie pull requestów ", ["references"]],
   "8aa9ad39cfb09049": "Relay ogranicza aktualizacje aktywności agenta z tego środowiska.",
   "3c0085c672805310": "Serwer zatrzymał się przed zakończeniem przeglądu. Spróbuj ponownie.",
@@ -15261,5 +15258,12 @@
       "v": "v"
     },
     "% wykorzystano do tej pory"
-  ]
+  ],
+  "46cef73b3b76ba28": "Użyj ustawień",
+  "c57481d878c32c4d": ["Błędy: ", ["count"]],
+  "5e00cad97221cabc": ["Zagrożenia: ", ["count"]],
+  "b4615f1d49c3feea": ["Dług techniczny: ", ["count"]],
+  "8110e07914eb7a84": "Brak otwartych uwag.",
+  "71afb70242b2766b": "Zagrożenie",
+  "ad6119182ae87155": "Dług techniczny"
 }

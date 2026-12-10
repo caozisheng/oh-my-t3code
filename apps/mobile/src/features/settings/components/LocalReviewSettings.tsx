@@ -1,3 +1,5 @@
+import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
+import { resolveLocalReviewModelSelection } from "@t3tools/shared/serverSettings";
 import { useAtomValue } from "@effect/atom-react";
 import { type EnvironmentId, type ProjectId, type LocalReviewPolicy } from "@t3tools/contracts";
 import { useGT } from "gt-react-native";
@@ -21,7 +23,9 @@ export function LocalReviewSettings({
   const config = useAtomValue(serverEnvironment.configValueAtom(environmentId));
   const canWrite = useAtomValue(serverEnvironment.updateSettings.permissionAtom(environmentId));
   const update = useAtomCommand(serverEnvironment.updateSettings);
-  const settings = config?.settings;
+  const settings = config
+    ? resolveProjectSettings(config.settings, projectId ?? null).settings
+    : undefined;
   const policy = projectId
     ? (settings?.projectSettingsOverrides[projectId]?.localReview ?? settings?.localReview)
     : settings?.localReview;
@@ -42,12 +46,7 @@ export function LocalReviewSettings({
       <LocalReviewModelPicker
         environmentId={environmentId}
         projectId={projectId}
-        selection={
-          policy.modelSelection ??
-          settings?.reviewGuideModelSelection ??
-          settings?.sourceControlWriterModelSelection ??
-          settings?.textGenerationModelSelection
-        }
+        selection={settings ? resolveLocalReviewModelSelection(settings) : null}
         disabled={!canWrite}
         onSelect={(modelSelection) => save({ modelSelection })}
       />

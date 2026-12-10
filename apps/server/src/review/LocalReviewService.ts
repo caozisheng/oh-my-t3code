@@ -126,8 +126,6 @@ const make = Effect.gen(function* () {
   });
   const policy = Effect.fn("LocalReviewService.policy")(function* (threadId: ThreadId) {
     const location = yield* workspace(threadId);
-    const override = yield* store.policy(threadId);
-    if (override) return override;
     const defaults = yield* settings.getSettings.pipe(
       Effect.mapError((cause) => new LocalReviewError({ reason: "storage", cause })),
     );
@@ -462,6 +460,7 @@ const make = Effect.gen(function* () {
     policy,
     configure: Effect.fn("LocalReviewService.configure")(function* (input) {
       yield* workspace(input.threadId);
+      if (input.policy !== null) return yield* new LocalReviewError({ reason: "unsupported" });
       yield* store.configure(input.threadId, input.policy);
       yield* publish(input.threadId);
       return yield* policy(input.threadId);
