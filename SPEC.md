@@ -152,6 +152,9 @@ demand, so opening a thread does not load those panels before they are needed.
 Thread details expose Repositories as an independent visibility choice. Existing
 Git actions preferences seed its initial visibility; later changes to Git actions
 preserve the repository section's visibility. Todo and Specs remain available.
+When an open details popover fits beside a preview, it moves into the inline card
+and stays visible. Its popover flag clears, so returning to a narrower layout does
+not reopen the popup until the user asks.
 The chat status groups watched pull requests into one activity indicator across
 clients. Relay activity updates are bounded per environment, and hosts back off
 when the relay reports that the environment has reached its limit.
