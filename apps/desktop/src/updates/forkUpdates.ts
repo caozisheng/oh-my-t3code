@@ -11,7 +11,9 @@ import * as Schema from "effect/Schema";
 import { HttpClient } from "effect/http";
 
 const Commit = Schema.String.check(Schema.isPattern(/^[0-9a-f]{40}$/));
-const PackageIdentity = Schema.fromJsonString(Schema.Struct({ t3codeCommitHash: Commit }));
+const PackageIdentity = Schema.fromJsonString(
+  Schema.Struct({ t3codeCommitHash: Schema.String.check(Schema.isPattern(/^[0-9a-f]{7,40}$/)) }),
+);
 export const decodePackageIdentity = Schema.decodeUnknownEffect(PackageIdentity);
 const decodeMetadata = Schema.decodeUnknownEffect(Schema.fromJsonString(ReleaseMetadata));
 const decodeComparison = Schema.decodeUnknownEffect(
@@ -41,14 +43,6 @@ export const makeVersionComparison = (
   const commits = new Map<string, string>();
   const orders = new Map<string, number>();
   const running = parseForkReleaseVersion(current.version);
-  if (
-    running &&
-    current.commit !== undefined &&
-    /^[0-9a-f]{40}$/.test(current.commit) &&
-    current.commit.startsWith(running.sha)
-  ) {
-    commits.set(current.version, current.commit);
-  }
   const readDocument = Effect.fn("desktop.updates.readIdentityDocument")(function* (url: string) {
     const response = yield* http.get(url, {
       headers: { Accept: "application/vnd.github+json", "User-Agent": "oh-my-t3code-updater" },
@@ -66,9 +60,7 @@ export const makeVersionComparison = (
     const cached = commits.get(version);
     if (cached !== undefined) return cached;
     if (version === current.version) {
-      return yield* new ForkUpdateIdentityError({
-        reason: "The running build has no matching full commit identity.",
-      });
+      return yield* resolveRunningCommit();
     }
     const parsed = parseForkReleaseVersion(version);
     if (!parsed) {
@@ -97,6 +89,35 @@ export const makeVersionComparison = (
     return metadata.commit;
   });
 
+  if (running && current.commit !== undefined && /^[0-9a-f]{40}$/.test(current.commit)) {
+    if (current.commit.startsWith(running.sha)) commits.set(current.version, current.commit);
+  }
+
+  const resolveRunningCommit = Effect.fn("desktop.updates.resolveRunningCommit")(function* () {
+    const embedded = current.commit;
+    if (embedded === undefined || !/^[0-9a-f]{7,39}$/.test(embedded) || !running) {
+      return yield* new ForkUpdateIdentityError({
+        reason: "The running build has no matching full commit identity.",
+      });
+    }
+    const metadata = yield* readDocument(
+      cliReleaseAssetUrl(running.identity, RELEASE_METADATA_FILE),
+    ).pipe(Effect.flatMap(decodeMetadata));
+    if (
+      metadata.version !== current.version ||
+      metadata.releaseVersion !== running.identity ||
+      metadata.commit === undefined ||
+      !metadata.commit.startsWith(running.sha) ||
+      !metadata.commit.startsWith(embedded)
+    ) {
+      return yield* new ForkUpdateIdentityError({
+        reason: "The installed package and release commit identity do not match.",
+      });
+    }
+    commits.set(current.version, metadata.commit);
+    return metadata.commit;
+  });
+
   return Effect.fn("desktop.updates.compareVersions")(function* (
     candidate: string,
     reference: string,
@@ -118,7 +139,7 @@ export const makeVersionComparison = (
     const source = previous
       ? yield* resolveCommit(reference)
       : reference === current.version
-        ? current.commit
+        ? yield* resolveRunningCommit()
         : undefined;
     if (source === undefined || !/^[0-9a-f]{40}$/.test(source)) {
       return yield* new ForkUpdateIdentityError({
