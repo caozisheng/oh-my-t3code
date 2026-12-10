@@ -162,6 +162,23 @@ export function resolveReviewGuideModelSelection(
     : resolveSourceControlWriterModelSelection(settings, providers, projectId);
 }
 
+export function resolveLocalReviewModelSelection(
+  settings: Pick<
+    ServerSettings,
+    | "localReview"
+    | "reviewGuideModelSelection"
+    | "sourceControlWriterModelSelection"
+    | "textGenerationModelSelection"
+  >,
+): ModelSelection {
+  return (
+    settings.localReview.modelSelection ??
+    settings.reviewGuideModelSelection ??
+    settings.sourceControlWriterModelSelection ??
+    settings.textGenerationModelSelection
+  );
+}
+
 /** Transcript cleanup follows the text generation model unless its own usable model is set. */
 export function resolveSpeechPostProcessingModelSelection(
   settings: ServerSettings,

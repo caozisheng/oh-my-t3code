@@ -1,14 +1,20 @@
 import { useAtom, useAtomValue } from "@effect/atom-react";
 import {
   AuthFilesystemReadScope,
+  DEFAULT_SERVER_SETTINGS,
   type LocalReviewTarget,
-  type LocalReviewPolicy,
   type ModelSelection,
   type ProjectId,
   type ScopedThreadRef,
 } from "@t3tools/contracts";
 import { T, useGT, useMessages } from "gt-react";
 import { localReviewFailureMessages } from "@t3tools/shared/localReviewCopy";
+import * as Equal from "effect/Equal";
+import {
+  resolveLocalReviewModelSelection,
+  resolveModelPreferences,
+} from "@t3tools/shared/serverSettings";
+import { useQuietThreadShell } from "../../state/entities";
 import { useState } from "react";
 import { reviewEnvironment, localReviewExpandedAtom } from "../../state/review";
 import { serverEnvironment } from "../../state/server";
@@ -22,10 +28,19 @@ import { Button } from "../ui/button";
 import { Textarea } from "../ui/textarea";
 import { Input } from "../ui/input";
 import { Badge } from "../ui/badge";
+import { Alert, AlertDescription, AlertTitle } from "../ui/alert";
+import {
+  CircleCheckIcon,
+  CircleXIcon,
+  Clock3Icon,
+  ScanLineIcon,
+  ShieldAlertIcon,
+} from "lucide-react";
+import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
+import { useClientSettings } from "../../hooks/useSettings";
+import { formatDateTimeTimestamp } from "../../timestampFormat";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
 import { randomUUID } from "../../lib/utils";
-import { DEFAULT_UNIFIED_SETTINGS } from "@t3tools/contracts/settings";
-import { Switch } from "../ui/switch";
 
 export function LocalReviewPanel({
   threadRef,
@@ -49,7 +64,11 @@ export function LocalReviewPanel({
       `${threadRef.environmentId}:${threadRef.threadId}:${design ? "design" : "changes"}`,
     ),
   );
-  const [selection, setSelection] = useState<ModelSelection | null>(null);
+  const [selection, setSelection] = useState<{
+    context: string;
+    inherited: ModelSelection;
+    value: ModelSelection;
+  } | null>(null);
   const [instructions, setInstructions] = useState(intent);
   const [baseRef, setBaseRef] = useState("");
   const [source, setSource] = useState<"working-tree" | "branch-range" | "thread" | "commit">(
@@ -66,17 +85,7 @@ export function LocalReviewPanel({
   const cancel = useAtomCommand(reviewEnvironment.cancelReview);
   const update = useAtomCommand(reviewEnvironment.updateReviewFinding);
   const fix = useAtomCommand(reviewEnvironment.requestReviewFix);
-  const configure = useAtomCommand(reviewEnvironment.configureReview);
-  const [policyRevision, setPolicyRevision] = useState("");
   const [dismissReason, setDismissReason] = useState("");
-  const policy = useEnvironmentQuery(
-    expanded
-      ? reviewEnvironment.reviewPolicy({
-          environmentId: threadRef.environmentId,
-          input: { threadId: threadRef.threadId, revision: policyRevision },
-        })
-      : null,
-  );
   const runs = useEnvironmentQuery(
     canRead && expanded
       ? reviewEnvironment.localReviews({
@@ -100,25 +109,53 @@ export function LocalReviewPanel({
         })
       : null,
   );
-  const settings = config?.settings;
+  const thread = useQuietThreadShell(threadRef);
+  const settings = config
+    ? resolveProjectSettings(config.settings, projectId ?? thread?.projectId ?? null).settings
+    : undefined;
+  const clientSettings = useClientSettings((value) => value);
+  const timestampFormat = clientSettings.timestampFormat;
+  const mergedSettings = {
+    ...clientSettings,
+    ...(settings ?? DEFAULT_SERVER_SETTINGS),
+    ...resolveModelPreferences(settings ?? DEFAULT_SERVER_SETTINGS, clientSettings),
+  };
+  const inherited = settings ? resolveLocalReviewModelSelection(settings) : null;
+  const selectionContext = `${threadRef.environmentId}:${threadRef.threadId}:${design ? "design" : "changes"}`;
+  const hasOverride =
+    selection?.context === selectionContext && Equal.equals(selection.inherited, inherited);
+  if (selection && !hasOverride) setSelection(null);
+  const reviewHistory =
+    runs.data?.filter((entry) => entry.kind === (design ? "design" : "changes")) ?? [];
+  const outstanding =
+    details.data?.findings.filter(
+      (finding) => finding.state === "open" || finding.state === "addressed",
+    ) ?? [];
+  const bugs = outstanding.filter((finding) => finding.severity === "bug").length;
+  const risks = outstanding.filter((finding) => finding.severity === "risk").length;
+  const debt = outstanding.filter((finding) => finding.severity === "debt").length;
+  const StatusIcon =
+    latest?.status === "queued"
+      ? Clock3Icon
+      : latest?.status === "running"
+        ? ScanLineIcon
+        : latest?.status === "failed" || latest?.status === "cancelled"
+          ? CircleXIcon
+          : latest?.verdict === "approve"
+            ? CircleCheckIcon
+            : ShieldAlertIcon;
   const outdated =
     details.data?.current === false ||
     (design !== undefined &&
       details.data?.target.kind === "design" &&
       details.data.target.text !== design);
-  const selected =
-    selection ??
-    policy.data?.modelSelection ??
-    settings?.localReview.modelSelection ??
-    settings?.reviewGuideModelSelection ??
-    settings?.sourceControlWriterModelSelection ??
-    settings?.textGenerationModelSelection;
+  const selected = hasOverride ? selection.value : inherited;
   const entries =
     config && settings ? providerInstanceEntriesFor(config.providers, settings, projectId) : [];
   const models =
     config && settings && selected
       ? getTextGenerationModelOptionsByInstance(
-          DEFAULT_UNIFIED_SETTINGS,
+          mergedSettings,
           config.providers,
           selected.instanceId,
           selected.model,
@@ -136,7 +173,11 @@ export function LocalReviewPanel({
         requestId: randomUUID(),
         modelSelection: selected,
         intent: instructions,
-        ...(!design && source !== "thread" && repository ? { repository } : {}),
+        ...(target && details.data?.repository
+          ? { repository: details.data.repository }
+          : !design && source !== "thread" && repository
+            ? { repository }
+            : {}),
         ...(target && details.data ? { previousReviewId: details.data.id } : {}),
         target: design
           ? { kind: "design", text: design }
@@ -154,17 +195,113 @@ export function LocalReviewPanel({
     setBusy(false);
     if (result._tag === "Success") setSelectedId(result.value.id);
   };
-  const savePolicy = async (change: Partial<LocalReviewPolicy>) => {
-    if (!policy.data || !selected) return;
-    const result = await configure({
-      environmentId: threadRef.environmentId,
-      input: {
-        threadId: threadRef.threadId,
-        policy: { ...policy.data, modelSelection: selected, ...change },
-      },
-    });
-    if (result._tag === "Success") setPolicyRevision(randomUUID());
-  };
+  const reviewForm = (
+    <div className="flex flex-col gap-3">
+      <p className="text-xs text-muted-foreground">
+        <T>Review a fixed local version. No push or pull request is needed.</T>
+      </p>
+      {selected ? (
+        <ProviderModelPicker
+          environmentId={threadRef.environmentId}
+          activeInstanceId={selected.instanceId}
+          model={selected.model}
+          lockedProvider={null}
+          instanceEntries={entries}
+          modelOptionsByInstance={models}
+          triggerAriaLabel={gt`Reviewer model`}
+          getModelDisabledReason={(instanceId) =>
+            config?.providers.find((entry) => entry.instanceId === instanceId)
+              ?.supportsLocalReview === true
+              ? null
+              : gt`This provider cannot review code read-only.`
+          }
+          onInstanceModelChange={(instanceId, model) => {
+            if (inherited)
+              setSelection({
+                context: selectionContext,
+                inherited,
+                value: { instanceId, model },
+              });
+          }}
+        />
+      ) : null}
+      {hasOverride ? (
+        <div className="flex items-center gap-2 text-xs text-muted-foreground">
+          <span>{gt`Model override for this review`}</span>
+          <Button
+            size="xs"
+            variant="ghost"
+            onClick={() => setSelection(null)}
+          >{gt`Use settings`}</Button>
+        </div>
+      ) : (
+        <p className="text-xs text-muted-foreground">{gt`Using the reviewer from project or environment settings.`}</p>
+      )}
+      <Textarea
+        aria-label={gt`Review objective`}
+        value={instructions}
+        onChange={(event) => setInstructions(event.target.value)}
+        placeholder={gt`What should this change accomplish?`}
+      />
+      {!design ? (
+        <div className="flex flex-col gap-2">
+          <Select
+            items={[
+              { value: "thread", label: gt`Thread changes` },
+              { value: "working-tree", label: gt`Uncommitted changes` },
+              { value: "branch-range", label: gt`Branch changes` },
+              { value: "commit", label: gt`Local commit` },
+            ]}
+            value={source}
+            onValueChange={(value) => {
+              if (
+                value === "working-tree" ||
+                value === "branch-range" ||
+                value === "thread" ||
+                value === "commit"
+              ) {
+                setSource(value);
+                setBaseRef("");
+              }
+            }}
+          >
+            <SelectTrigger aria-label={gt`Review range`}>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectPopup>
+              <SelectItem value="thread">{gt`Thread changes`}</SelectItem>
+              <SelectItem value="working-tree">{gt`Uncommitted changes`}</SelectItem>
+              <SelectItem value="branch-range">{gt`Branch changes`}</SelectItem>
+              <SelectItem value="commit">{gt`Local commit`}</SelectItem>
+            </SelectPopup>
+          </Select>
+          {source === "branch-range" || source === "commit" ? (
+            <Input
+              aria-label={source === "commit" ? gt`Commit SHA` : gt`Base ref`}
+              value={baseRef}
+              onChange={(event) => setBaseRef(event.target.value)}
+              placeholder={gt`Base branch or commit`}
+            />
+          ) : null}
+        </div>
+      ) : null}
+      <div className="flex flex-wrap gap-2">
+        <Button
+          size="xs"
+          disabled={
+            !canStart ||
+            busy ||
+            running ||
+            !selected ||
+            !instructions.trim() ||
+            (!design && source === "branch-range" && !baseRef.trim()) ||
+            (!design && source === "commit" && !/^[0-9a-f]{40,64}$/.test(baseRef))
+          }
+          onClick={() => void submit()}
+        >{gt`Start review`}</Button>
+      </div>
+    </div>
+  );
   return (
     <section className="max-h-[60%] shrink-0 overflow-y-auto border-b border-border/70 px-3 py-2">
       <Button
@@ -173,141 +310,42 @@ export function LocalReviewPanel({
         onClick={() => setExpanded(!expanded)}
         aria-expanded={expanded}
       >
+        <ScanLineIcon aria-hidden />
         {design ? gt`Review design` : gt`AI review`}
       </Button>
       {expanded ? (
         <div className="mt-3 flex flex-col gap-3">
-          <p className="text-xs text-muted-foreground">
-            <T>Review a fixed local version. No push or pull request is needed.</T>
-          </p>
-          {selected ? (
-            <ProviderModelPicker
-              environmentId={threadRef.environmentId}
-              activeInstanceId={selected.instanceId}
-              model={selected.model}
-              lockedProvider={null}
-              instanceEntries={entries}
-              modelOptionsByInstance={models}
-              triggerAriaLabel={gt`Reviewer model`}
-              getModelDisabledReason={(instanceId) =>
-                config?.providers.find((entry) => entry.instanceId === instanceId)
-                  ?.supportsLocalReview === true
-                  ? null
-                  : gt`This provider cannot review code read-only.`
-              }
-              onInstanceModelChange={(instanceId, model) => setSelection({ instanceId, model })}
-            />
-          ) : null}
-          <Textarea
-            aria-label={gt`Review objective`}
-            value={instructions}
-            onChange={(event) => setInstructions(event.target.value)}
-            placeholder={gt`What should this change accomplish?`}
-          />
-          {!design ? (
-            <div className="flex flex-col gap-2">
-              <Select
-                items={[
-                  { value: "thread", label: gt`Thread changes` },
-                  { value: "working-tree", label: gt`Uncommitted changes` },
-                  { value: "branch-range", label: gt`Branch changes` },
-                  { value: "commit", label: gt`Local commit` },
-                ]}
-                value={source}
-                onValueChange={(value) => {
-                  if (
-                    value === "working-tree" ||
-                    value === "branch-range" ||
-                    value === "thread" ||
-                    value === "commit"
-                  ) {
-                    setSource(value);
-                    setBaseRef("");
-                  }
-                }}
-              >
-                <SelectTrigger aria-label={gt`Review range`}>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectPopup>
-                  <SelectItem value="thread">{gt`Thread changes`}</SelectItem>
-                  <SelectItem value="working-tree">{gt`Uncommitted changes`}</SelectItem>
-                  <SelectItem value="branch-range">{gt`Branch changes`}</SelectItem>
-                  <SelectItem value="commit">{gt`Local commit`}</SelectItem>
-                </SelectPopup>
-              </Select>
-              {source === "branch-range" || source === "commit" ? (
-                <Input
-                  aria-label={source === "commit" ? gt`Commit SHA` : gt`Base ref`}
-                  value={baseRef}
-                  onChange={(event) => setBaseRef(event.target.value)}
-                  placeholder={gt`Base branch or commit`}
-                />
-              ) : null}
-            </div>
-          ) : null}
-          <div className="flex flex-wrap gap-2">
-            <Button
-              size="xs"
-              disabled={
-                !canStart ||
-                busy ||
-                running ||
-                !selected ||
-                !instructions.trim() ||
-                (!design && source === "branch-range" && !baseRef.trim()) ||
-                (!design && source === "commit" && !/^[0-9a-f]{40,64}$/.test(baseRef))
-              }
-              onClick={() => void submit()}
-            >{gt`Start review`}</Button>
-            {latest && (latest.status === "running" || latest.status === "queued") ? (
-              <Button
-                size="xs"
-                variant="outline"
-                disabled={!canStart}
-                onClick={() =>
-                  void cancel({
-                    environmentId: threadRef.environmentId,
-                    input: { threadId: threadRef.threadId, reviewId: latest.id },
-                  })
-                }
-              >{gt`Cancel review`}</Button>
-            ) : null}
-          </div>
-          {policy.data ? (
-            <div className="flex flex-col gap-2 text-xs">
-              <label className="flex items-center justify-between gap-3">
-                <T>Review after completion</T>
-                <Switch
-                  checked={policy.data.automatic}
-                  disabled={!canStart}
-                  onCheckedChange={(automatic) => void savePolicy({ automatic })}
-                />
-              </label>
-              <label className="flex items-center justify-between gap-3">
-                <T>Automatically fix findings</T>
-                <Switch
-                  checked={policy.data.autoFix}
-                  disabled={!canStart}
-                  onCheckedChange={(autoFix) => void savePolicy({ autoFix })}
-                />
-              </label>
-              <label className="flex items-center justify-between gap-3">
-                <T>Maximum fix rounds</T>
-                <Input
-                  type="number"
-                  min={1}
-                  max={10}
-                  value={policy.data.maxFixRounds}
-                  disabled={!canStart}
-                  onChange={(event) => {
-                    const maxFixRounds = Number(event.target.value);
-                    if (Number.isInteger(maxFixRounds) && maxFixRounds >= 1 && maxFixRounds <= 10)
-                      void savePolicy({ maxFixRounds });
-                  }}
-                />
-              </label>
-            </div>
+          {reviewHistory.length > 1 ? (
+            <Select
+              value={latest?.id ?? null}
+              onValueChange={(value) => setSelectedId(value)}
+              items={reviewHistory.map((entry) => ({
+                value: entry.id,
+                label: `${formatDateTimeTimestamp(entry.updatedAt, timestampFormat)} · ${entry.status === "failed" ? gt`Review failed` : entry.status === "cancelled" ? gt`Review cancelled` : entry.status === "queued" ? gt`Queued` : entry.status === "running" ? gt`Reviewing…` : entry.verdict === "approve" ? gt`Approved version` : gt`Changes requested`}`,
+              }))}
+            >
+              <SelectTrigger aria-label={gt`Review history`}>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectPopup>
+                {reviewHistory.map((entry) => (
+                  <SelectItem key={entry.id} value={entry.id}>
+                    {formatDateTimeTimestamp(entry.updatedAt, timestampFormat)} ·{" "}
+                    {entry.status === "failed"
+                      ? gt`Review failed`
+                      : entry.status === "cancelled"
+                        ? gt`Review cancelled`
+                        : entry.status === "queued"
+                          ? gt`Queued`
+                          : entry.status === "running"
+                            ? gt`Reviewing…`
+                            : entry.verdict === "approve"
+                              ? gt`Approved version`
+                              : gt`Changes requested`}
+                  </SelectItem>
+                ))}
+              </SelectPopup>
+            </Select>
           ) : null}
           {runs.error || details.error ? (
             <p role="alert" className="text-xs text-destructive">
@@ -316,18 +354,57 @@ export function LocalReviewPanel({
           ) : null}
           {latest ? (
             <div className="flex flex-col gap-2 text-xs">
-              <Badge variant="secondary">
-                {latest.status === "running" || latest.status === "queued"
-                  ? gt`Reviewing…`
-                  : latest.status === "failed"
-                    ? gt`Review failed`
-                    : latest.status === "cancelled"
-                      ? gt`Review cancelled`
-                      : latest.verdict === "approve"
-                        ? gt`Approved version`
-                        : gt`Changes requested`}
-              </Badge>
-              <p>{latest.summary}</p>
+              <Alert
+                size="compact"
+                variant={
+                  latest.status === "failed"
+                    ? "error"
+                    : latest.status === "completed" && latest.verdict === "approve" && !outdated
+                      ? "success"
+                      : latest.status === "completed"
+                        ? "warning"
+                        : "info"
+                }
+                role="status"
+              >
+                <StatusIcon aria-hidden />
+                <AlertTitle>
+                  {latest.status === "queued"
+                    ? gt`Queued`
+                    : latest.status === "running"
+                      ? gt`Reviewing…`
+                      : latest.status === "failed"
+                        ? gt`Review failed`
+                        : latest.status === "cancelled"
+                          ? gt`Review cancelled`
+                          : latest.verdict === "approve"
+                            ? gt`Approved version`
+                            : gt`Changes requested`}
+                </AlertTitle>
+                <AlertDescription>
+                  {latest.summary ||
+                    (latest.status === "queued" || latest.status === "running"
+                      ? gt`Review in progress. Findings will appear when inspection completes.`
+                      : latest.status === "cancelled"
+                        ? gt`This review was cancelled. No approval was granted.`
+                        : latest.status === "failed"
+                          ? gt`The review did not complete. No approval was granted.`
+                          : null)}
+                </AlertDescription>
+              </Alert>
+              {details.data ? (
+                <div
+                  className="flex flex-wrap items-center gap-2"
+                  aria-label={gt`Outstanding findings`}
+                >
+                  <Badge variant="error">{gt`Bugs: ${{ count: bugs }}`}</Badge>
+                  <Badge variant="warning">{gt`Risks: ${{ count: risks }}`}</Badge>
+                  <Badge variant="secondary">{gt`Debt: ${{ count: debt }}`}</Badge>
+                </div>
+              ) : null}
+              {latest.status === "completed" && details.data && outstanding.length === 0 ? (
+                <p className="text-muted-foreground">{gt`No outstanding findings.`}</p>
+              ) : null}
               {outdated ? (
                 <p
                   role="status"
@@ -340,13 +417,49 @@ export function LocalReviewPanel({
                 onClick={details.refresh}
               >{gt`Check version`}</Button>
               {details.data?.failure ? (
-                <p role="alert">{m(localReviewFailureMessages[details.data.failure])}</p>
+                <Alert size="compact" variant="error">
+                  <AlertDescription>
+                    {m(localReviewFailureMessages[details.data.failure])}
+                  </AlertDescription>
+                </Alert>
+              ) : null}
+              {details.data ? (
+                <p className="text-muted-foreground">{gt`Reviewer model: ${{ model: details.data.modelSelection.model }}`}</p>
               ) : null}
               {details.data?.version ? (
                 <p className="break-all text-muted-foreground">{gt`Reviewed version: ${{ version: details.data.version }}`}</p>
               ) : null}
               {details.data?.findings.map((finding) => (
-                <div key={finding.id} className="rounded-lg border border-border p-2">
+                <article
+                  key={finding.id}
+                  className="flex flex-col gap-2 rounded-lg border border-border bg-card p-3"
+                >
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Badge
+                      variant={
+                        finding.severity === "bug"
+                          ? "error"
+                          : finding.severity === "risk"
+                            ? "warning"
+                            : "secondary"
+                      }
+                    >
+                      {finding.severity === "bug"
+                        ? gt`Bug`
+                        : finding.severity === "risk"
+                          ? gt`Risk`
+                          : gt`Debt`}
+                    </Badge>
+                    <span className="text-muted-foreground">
+                      {finding.state === "open"
+                        ? gt`Open`
+                        : finding.state === "addressed"
+                          ? gt`Awaiting verification`
+                          : finding.state === "dismissed"
+                            ? gt`Dismissed`
+                            : gt`Resolved`}
+                    </span>
+                  </div>
                   {finding.path && onSelectFile ? (
                     <Button
                       variant="ghost"
@@ -365,15 +478,6 @@ export function LocalReviewPanel({
                     </p>
                   )}
                   <p className="whitespace-pre-wrap">{finding.body}</p>
-                  <p className="mt-1 text-muted-foreground">
-                    {finding.state === "open"
-                      ? gt`Open`
-                      : finding.state === "addressed"
-                        ? gt`Awaiting verification`
-                        : finding.state === "dismissed"
-                          ? gt`Dismissed`
-                          : gt`Resolved`}
-                  </p>
                   {finding.state === "open" && canStart ? (
                     <Button
                       variant="ghost"
@@ -411,7 +515,7 @@ export function LocalReviewPanel({
                       }
                     >{gt`Dismiss with reason`}</Button>
                   ) : null}
-                </div>
+                </article>
               ))}
               {details.data?.findings.length ? (
                 <Input
@@ -435,6 +539,19 @@ export function LocalReviewPanel({
                   {details.data?.fixRunId ? gt`Fix queued` : gt`Fix findings`}
                 </Button>
               ) : null}
+              {latest && (latest.status === "running" || latest.status === "queued") ? (
+                <Button
+                  size="xs"
+                  variant="outline"
+                  disabled={!canStart}
+                  onClick={() =>
+                    void cancel({
+                      environmentId: threadRef.environmentId,
+                      input: { threadId: threadRef.threadId, reviewId: latest.id },
+                    })
+                  }
+                >{gt`Cancel review`}</Button>
+              ) : null}
               {!running && details.data ? (
                 <Button
                   size="xs"
@@ -445,6 +562,14 @@ export function LocalReviewPanel({
               ) : null}
             </div>
           ) : null}
+          {latest ? (
+            <details>
+              <summary className="cursor-pointer text-xs font-medium">{gt`Start another review`}</summary>
+              <div className="mt-3">{reviewForm}</div>
+            </details>
+          ) : (
+            reviewForm
+          )}
         </div>
       ) : null}
     </section>

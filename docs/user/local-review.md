@@ -1,8 +1,8 @@
 # Review local work
 
-Open a thread's changes and choose **AI review** to check its work before sharing it. For a proposed plan, choose **Review design** on its card. Describe the intended result and select a reviewer model that can inspect code read-only. The reviewer can differ from the agent that wrote the code. A push or pull request is not required.
+Open a thread's changes and choose **AI review** to check its work before sharing it. Describe the intended result, choose a range and select a read-only reviewer. For automatic review, enable **Review after completion** in **Settings → Source control & issues → Local review**. Project settings override environment defaults. **AI review** in session details opens the same review panel. For a proposed plan, choose **Review design** on its card. The reviewer can differ from the agent that wrote the code. A push or pull request is not required.
 
-Choose a scope that matches the question you want answered:
+Automatic reviews check **Thread changes**, from the session baseline to its latest saved checkpoints. Manual review in Changes supports these scopes:
 
 | Scope               | What it reviews                                                                                                                                                       | When to use it                                                      |
 | ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
@@ -13,9 +13,11 @@ Choose a scope that matches the question you want answered:
 
 Branch changes are broader than the branch's committed changes. Use **Local commit** when you want to exclude later edits. In a workspace with multiple repositories, select a repository for a local commit review.
 
+The review panel shows its status and conclusion first, with outstanding bug, risk and debt counts and severity-labelled findings. Select **Review history** to inspect an earlier attempt. Each result identifies its reviewer and captured version; a failed or cancelled attempt never counts as approval. **Start another review** opens the model and range controls.
+
 The result applies to the version shown in the review. **Check version** checks whether local changes have made it outdated. Open findings remain visible until they are independently verified or dismissed with a reason. **Fix findings** queues them for the original agent; **Review again** checks the next version. Approval does not commit your work or accept a design on your behalf.
 
-Choose a reviewer and set defaults in **Settings → Source control & issues → Local review**, or override them in a thread's review controls. Project defaults override environment defaults, and thread overrides take precedence. Reset the reviewer to use the inherited model. Currently Codex and Claude Code support independent read-only investigation; other providers can still write the code being reviewed.
+Choose a reviewer and set automation in **Settings → Source control & issues → Local review**. Project defaults override environment defaults; older session overrides no longer apply. Reset the reviewer to use the inherited model. A manual model override in Changes applies to that review; choose **Use settings** to restore the configured reviewer. Changing the configured reviewer replaces an older temporary override, including its model options. Currently Codex and Claude Code support independent read-only investigation; other providers can still write the code being reviewed.
 
 | Option                     | Behavior                                                                                                                                                                                                                             |
 | -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -25,7 +27,7 @@ Choose a reviewer and set defaults in **Settings → Source control & issues →
 
 The automatic cycle is review → repair in the original thread → checkpoint → re-review. A repair triggers re-review even when **Review after completion** is off. A failed or blocked review stops that cycle. Turning off **Automatically fix findings** stops further automatic repair requests; it does not cancel a repair already queued. The round limit applies to automatic repairs; **Fix findings** remains an explicit manual action.
 
-If background work is still pending when the completion checkpoint arrives, automatic review can be skipped. Once that work has finished, start **AI review** manually.
+If background work or a request is still pending when the completion checkpoint arrives, automatic review waits and checks again when that work ends. Repeated completion updates do not start duplicate reviews. Turn off **Review after completion** in settings to stop automatic review on later runs; use **Cancel review** to stop one already running.
 
 A review first captures a fixed version, then invokes the reviewer, then records its conclusion and findings. Capturing a review leaves your branch, index and working files intact. The reviewer inspects that captured version with read-only tools. The original agent performs any requested repairs under its existing permissions. Only independent verification resolves an addressed finding; an agent saying it fixed the issue is insufficient.
 

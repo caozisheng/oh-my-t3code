@@ -4,6 +4,9 @@ import {
   type ScopedThreadRef,
   type ModelSelection,
 } from "@t3tools/contracts";
+import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
+import * as Equal from "effect/Equal";
+import { resolveLocalReviewModelSelection } from "@t3tools/shared/serverSettings";
 import { useState } from "react";
 import { View } from "react-native";
 import { LocalReviewModelPicker } from "./LocalReviewModelPicker";
@@ -32,12 +35,15 @@ export function LocalReviewCard({
   const m = useMessages();
   const navigation = useNavigation();
   const [expanded, setExpanded] = useState(false);
-  const [modelOverride, setModelOverride] = useState<ModelSelection | null>(null);
+  const [modelOverride, setModelOverride] = useState<{
+    context: string;
+    inherited: ModelSelection;
+    value: ModelSelection;
+  } | null>(null);
   const [baseRef, setBaseRef] = useState("");
   const [source, setSource] = useState<"thread" | "working-tree" | "branch-range" | "commit">(
     "thread",
   );
-  const [policyRevision, setPolicyRevision] = useState("");
   const config = useAtomValue(serverEnvironment.configValueAtom(threadRef.environmentId));
   const thread = useQuietThreadShell(threadRef);
   const allowed = useAtomValue(
@@ -48,15 +54,6 @@ export function LocalReviewCard({
   const cancel = useAtomCommand(reviewEnvironment.cancelReview);
   const fix = useAtomCommand(reviewEnvironment.requestReviewFix);
   const update = useAtomCommand(reviewEnvironment.updateReviewFinding);
-  const configure = useAtomCommand(reviewEnvironment.configureReview);
-  const policy = useEnvironmentQuery(
-    expanded
-      ? reviewEnvironment.reviewPolicy({
-          environmentId: threadRef.environmentId,
-          input: { threadId: threadRef.threadId, revision: policyRevision },
-        })
-      : null,
-  );
   const runs = useEnvironmentQuery(
     expanded && canRead
       ? reviewEnvironment.localReviews({
@@ -78,35 +75,25 @@ export function LocalReviewCard({
         })
       : null,
   );
-  const settings = config?.settings;
+  const settings = config
+    ? resolveProjectSettings(config.settings, thread?.projectId ?? null).settings
+    : undefined;
+  const outstanding =
+    details.data?.findings.filter(
+      (finding) => finding.state === "open" || finding.state === "addressed",
+    ) ?? [];
   const outdated =
     details.data?.current === false ||
     (design !== undefined &&
       details.data?.target.kind === "design" &&
       details.data.target.text !== design);
-  const selection =
-    modelOverride ??
-    policy.data?.modelSelection ??
-    settings?.localReview.modelSelection ??
-    settings?.reviewGuideModelSelection ??
-    settings?.sourceControlWriterModelSelection ??
-    settings?.textGenerationModelSelection;
+  const inherited = settings ? resolveLocalReviewModelSelection(settings) : null;
+  const selectionContext = `${threadRef.environmentId}:${threadRef.threadId}:${design ? "design" : "changes"}`;
+  const hasOverride =
+    modelOverride?.context === selectionContext && Equal.equals(modelOverride.inherited, inherited);
+  if (modelOverride && !hasOverride) setModelOverride(null);
+  const selection = hasOverride ? modelOverride.value : inherited;
   const running = latest?.status === "queued" || latest?.status === "running";
-  const savePolicy = async (change: {
-    automatic?: boolean;
-    autoFix?: boolean;
-    maxFixRounds?: number;
-  }) => {
-    if (!policy.data || !selection) return;
-    const result = await configure({
-      environmentId: threadRef.environmentId,
-      input: {
-        threadId: threadRef.threadId,
-        policy: { ...policy.data, ...change, modelSelection: selection },
-      },
-    });
-    if (result._tag === "Success") setPolicyRevision(uuidv4());
-  };
   const submit = (rereview = false) => {
     if (!selection || !thread) return;
     void start({
@@ -145,8 +132,18 @@ export function LocalReviewCard({
             projectId={thread?.projectId}
             selection={selection}
             disabled={!allowed}
-            onSelect={setModelOverride}
+            onSelect={(value) => {
+              if (inherited) setModelOverride({ context: selectionContext, inherited, value });
+            }}
           />
+          {hasOverride ? (
+            <Button
+              size="compact"
+              tone="text"
+              label={gt`Use settings`}
+              onPress={() => setModelOverride(null)}
+            />
+          ) : null}
           {!design ? (
             <Button
               size="compact"
@@ -194,50 +191,6 @@ export function LocalReviewCard({
             disabled={!allowed || !selection || running}
             onPress={() => submit()}
           />
-          {policy.data ? (
-            <View className="gap-2">
-              <Button
-                size="compact"
-                tone="text"
-                disabled={!allowed}
-                label={
-                  policy.data.automatic
-                    ? gt`Turn off automatic review`
-                    : gt`Review after completion`
-                }
-                onPress={() => void savePolicy({ automatic: !policy.data!.automatic })}
-              />
-              <Button
-                size="compact"
-                tone="text"
-                disabled={!allowed}
-                label={
-                  policy.data.autoFix
-                    ? gt`Turn off automatic fixes`
-                    : gt`Automatically fix findings`
-                }
-                onPress={() => void savePolicy({ autoFix: !policy.data!.autoFix })}
-              />
-              <Button
-                size="compact"
-                tone="text"
-                disabled={!allowed}
-                label={gt`Maximum fix rounds: ${{ rounds: policy.data.maxFixRounds }}`}
-                onPress={() =>
-                  Dialog.prompt({
-                    title: gt`Maximum fix rounds`,
-                    initialValue: String(policy.data!.maxFixRounds),
-                    confirmText: gt`Save`,
-                    onConfirm: (value) => {
-                      const rounds = Number(value);
-                      if (Number.isInteger(rounds) && rounds >= 1 && rounds <= 10)
-                        void savePolicy({ maxFixRounds: rounds });
-                    },
-                  })
-                }
-              />
-            </View>
-          ) : null}
           {running && latest ? (
             <Button
               size="compact"
@@ -266,10 +219,23 @@ export function LocalReviewCard({
             </Text>
           ) : null}
           {latest?.summary ? <Text>{latest.summary}</Text> : null}
+          {details.data ? (
+            <View className="gap-1 rounded-lg border border-border bg-card p-3">
+              <Text>{gt`Bugs: ${{ count: outstanding.filter((finding) => finding.severity === "bug").length }}`}</Text>
+              <Text>{gt`Risks: ${{ count: outstanding.filter((finding) => finding.severity === "risk").length }}`}</Text>
+              <Text>{gt`Debt: ${{ count: outstanding.filter((finding) => finding.severity === "debt").length }}`}</Text>
+            </View>
+          ) : null}
+          {latest?.status === "completed" && details.data && outstanding.length === 0 ? (
+            <Text>{gt`No outstanding findings.`}</Text>
+          ) : null}
           {details.data?.failure ? (
             <Text accessibilityRole="alert">
               {m(localReviewFailureMessages[details.data.failure])}
             </Text>
+          ) : null}
+          {details.data ? (
+            <Text className="text-xs text-muted-foreground">{gt`Reviewer model: ${{ model: details.data.modelSelection.model }}`}</Text>
           ) : null}
           {details.data?.version ? (
             <Text className="text-xs text-muted-foreground" selectable>
@@ -296,7 +262,14 @@ export function LocalReviewCard({
             <Text accessibilityRole="alert">{runs.error ?? details.error}</Text>
           ) : null}
           {details.data?.findings.map((finding) => (
-            <View key={finding.id} className="gap-1 rounded-lg border border-border p-2">
+            <View key={finding.id} className="gap-2 rounded-lg border border-border bg-card p-3">
+              <Text className="font-semibold">
+                {finding.severity === "bug"
+                  ? gt`Bug`
+                  : finding.severity === "risk"
+                    ? gt`Risk`
+                    : gt`Debt`}
+              </Text>
               <Text className="font-medium">
                 {finding.repository ? `${finding.repository} / ` : ""}
                 {finding.path}

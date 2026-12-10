@@ -1,3 +1,4 @@
+import { resolveLocalReviewModelSelection } from "@t3tools/shared/serverSettings";
 import { T, useGT } from "gt-react";
 import { useScopedSettings, useUpdateScopedSettings } from "./useScopedSettings";
 import { SettingsRow, SettingsSection } from "./settingsLayout";
@@ -24,16 +25,13 @@ export function LocalReviewSettings() {
     EMPTY_SERVER_PROVIDERS;
   const entries = providerInstanceEntriesFor(providers, settings, target?.projectId ?? null);
   const modelDisabledReason = useScopedModelDisabledReason(settings, entries, true);
-  const selection =
-    policy.modelSelection ??
-    settings.reviewGuideModelSelection ??
-    settings.sourceControlWriterModelSelection ??
-    settings.textGenerationModelSelection;
+  const selection = resolveLocalReviewModelSelection(settings);
   return (
     <SettingsSection title={gt`Local review`}>
       <p className="text-sm text-muted-foreground">
         <T>
-          Review designs and local changes before sharing them. Threads can override these defaults.
+          Review session changes automatically after completion. Project settings override
+          environment defaults.
         </T>
       </p>
       <SettingsRow
