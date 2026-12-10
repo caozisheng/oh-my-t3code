@@ -105,6 +105,21 @@ Direct pairing of a route discovered through T3 Connect creates a renewable host
 pairing bound to the device's session key, so the route can survive relay outages.
 Signing out or switching Connect accounts removes these routes from the client.
 
+People connected through a direct local or Tailscale route can upload files up to
+2 GiB. Relay routes and agent attachment tools retain the 50 MiB file limit.
+Persisted attachments encode larger files with a capped legacy size and a separate
+full size, allowing older readers to keep loading the thread.
+
+Usage limit displays on web and both mobile clients can show consumption instead
+of remaining allowance through the shared Appearance preference. The preference
+changes bar direction and labels while preserving the provider's underlying quota.
+
+A continuation after T3 interrupts a failed provider turn identifies the server
+failure, so the agent does not mistake it for a person's request to stop. Stopping
+a pull request watch reports an existing snooze that still keeps the thread out
+of the inbox. Fork PR guidance continues to monitor newly created implementation
+PRs until merge or closure and uses the host's PR tools when they are available.
+
 Terminal startup keeps the fork's reservation against overlapping workspace
 restores and uses the shared folder lease with a separate terminal startup lock.
 An unrelated Git commit or push therefore does not delay opening a terminal,
