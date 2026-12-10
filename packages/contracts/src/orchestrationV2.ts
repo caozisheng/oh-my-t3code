@@ -578,6 +578,17 @@ export const ThreadGroup = Schema.Struct({
 });
 export type ThreadGroup = typeof ThreadGroup.Type;
 
+export const PullRequestAutomationPolicy = Schema.Struct({
+  create: Schema.Boolean,
+  fixCi: Schema.Boolean,
+  merge: Schema.Boolean,
+}).check(
+  Schema.makeFilter(
+    (policy) => (!policy.fixCi || policy.create) && (!policy.merge || policy.fixCi),
+  ),
+);
+export type PullRequestAutomationPolicy = typeof PullRequestAutomationPolicy.Type;
+
 export const OrchestrationV2AppThread = Schema.Struct({
   ...OrchestrationV2CreationFields,
   id: ThreadId,
@@ -639,6 +650,7 @@ export const OrchestrationV2AppThread = Schema.Struct({
   group: Schema.optional(Schema.NullOr(ThreadGroup)),
   /** MCP servers and skills this thread switches on or off. Absent: tools follow settings. */
   toolOverrides: Schema.optional(ThreadToolOverrides),
+  pullRequestAutomation: Schema.optional(PullRequestAutomationPolicy),
   lastVisitedAt: Schema.NullOr(Schema.DateTimeUtc).pipe(
     Schema.withDecodingDefault(Effect.succeed(null)),
   ),
@@ -2722,6 +2734,7 @@ export const OrchestrationV2ThreadShell = Schema.Struct({
   group: Schema.optional(Schema.NullOr(ThreadGroup)),
   /** MCP servers and skills this thread switches on or off. Absent: tools follow settings. */
   toolOverrides: Schema.optional(ThreadToolOverrides),
+  pullRequestAutomation: Schema.optional(PullRequestAutomationPolicy),
   lastVisitedAt: Schema.optional(Schema.NullOr(Schema.DateTimeUtc)),
   opens: Schema.optional(LenientThreadOpens),
   titleRegeneration: Schema.optional(
@@ -2810,6 +2823,7 @@ export const OrchestrationV2ThreadShellPatch = Schema.Struct({
   tags: OrchestrationV2ThreadShell.fields.tags,
   group: OrchestrationV2ThreadShell.fields.group,
   toolOverrides: OrchestrationV2ThreadShell.fields.toolOverrides,
+  pullRequestAutomation: OrchestrationV2ThreadShell.fields.pullRequestAutomation,
   lastVisitedAt: OrchestrationV2ThreadShell.fields.lastVisitedAt,
   opens: OrchestrationV2ThreadShell.fields.opens,
   titleRegeneration: OrchestrationV2ThreadShell.fields.titleRegeneration,
@@ -3722,6 +3736,7 @@ export const OrchestrationV2Command = Schema.Union([
     branch: Schema.NullOr(GitRefName),
     worktreePath: Schema.NullOr(TrimmedNonEmptyString),
     toolOverrides: Schema.optional(ThreadToolOverrides),
+    pullRequestAutomation: Schema.optional(PullRequestAutomationPolicy),
     /** The group the new thread starts in. Ignored while Thread groups is off. */
     group: Schema.optional(ThreadGroup),
     /** Only the server sets this; a client's thread.create never carries one. */
@@ -3891,6 +3906,7 @@ export const OrchestrationV2Command = Schema.Union([
     type: Schema.Literal("thread.metadata.update"),
     commandId: CommandId,
     threadId: ThreadId,
+    pullRequestAutomation: Schema.optional(PullRequestAutomationPolicy),
     title: Schema.optional(TrimmedNonEmptyString),
     regenerateTitle: Schema.optional(Schema.Boolean),
     branch: Schema.optional(Schema.NullOr(GitRefName)),
@@ -4021,6 +4037,8 @@ export const OrchestrationV2Command = Schema.Union([
   }),
   Schema.Struct({
     type: Schema.Literal("message.dispatch"),
+    /** Atomically refuses stale or stopped delivery automation. Only the host may set this. */
+    pullRequestAutomationAfterRunId: Schema.optional(RunId),
     notification: Schema.optional(OrchestrationV2Notification),
     /** Sends this pending guest message; the server uses the guest's text, not `text`. */
     guestMessageId: Schema.optional(GuestMessageId),
@@ -4670,6 +4688,7 @@ export const OrchestrationV2ArchivedShellSnapshot = withCompactShellWire(
 export type OrchestrationV2ArchivedShellSnapshot = typeof OrchestrationV2ArchivedShellSnapshot.Type;
 
 export const OrchestrationV2ThreadLaunchInput = Schema.Struct({
+  pullRequestAutomation: Schema.optional(PullRequestAutomationPolicy),
   commandId: CommandId,
   creationSource: Schema.optional(OrchestrationV2CreationSource),
   threadId: Schema.optional(ThreadId),

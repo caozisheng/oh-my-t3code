@@ -23145,5 +23145,9 @@
   "ca834f7ebabb9f37": [["label"], ": ", ["used"], " % använt över ", ["accounts"], " konton"],
   "39b83a62239554fc": "Återställ riktning för användningsgränsstaplar till standard",
   "1d28859f957f9a4b": "Använt",
-  "4817dcff4ca87b3a": [["elapsed"], " % använt vid det här laget"]
+  "4817dcff4ca87b3a": [["elapsed"], " % använt vid det här laget"],
+  "55b69b277faeaefb": "Skapa PR/MR efter implementation",
+  "73d587f103cda1b5": "Åtgärda CI-fel och konflikter",
+  "0886c75ff7552f46": "Slå ihop när CI godkänns",
+  "511b4660995f47d6": "PR/MR-automatisering"
 }

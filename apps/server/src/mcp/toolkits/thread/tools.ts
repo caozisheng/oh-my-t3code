@@ -10,6 +10,7 @@ import {
   ModelSelection,
   RuntimeMode,
   ProviderInteractionMode,
+  PullRequestAutomationPolicy,
   RuntimeRequestId,
   ProviderUserInputAnswers,
   IsoDateTime,
@@ -170,6 +171,7 @@ const threadConfiguration = Schema.Struct({
   modelSelection: ModelSelection,
   runtimeMode: RuntimeMode,
   interactionMode: ProviderInteractionMode,
+  pullRequestAutomation: PullRequestAutomationPolicy,
 });
 const ThreadConfigureTool = Tool.make("t3_thread_configure", {
   ...commandTool,

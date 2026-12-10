@@ -2044,8 +2044,13 @@ it.effect("bounds concurrent first launches to one thread per command", () =>
         message: "Race me",
         workspace: { type: "worktree", baseRef: "main" },
       });
+      const pullRequestAutomation = { create: true, fixCi: true, merge: false };
+      const configured = { ...rest, pullRequestAutomation };
       const results = yield* Effect.all(
-        [launches.launch(rest).pipe(Effect.exit), launches.launch(rest).pipe(Effect.exit)],
+        [
+          launches.launch(configured).pipe(Effect.exit),
+          launches.launch(configured).pipe(Effect.exit),
+        ],
         { concurrency: "unbounded" },
       );
       const winner = results.find(Exit.isSuccess);
@@ -2073,6 +2078,7 @@ it.effect("bounds concurrent first launches to one thread per command", () =>
       const projection = yield* threads.getThreadProjection(threadId);
       assert.equal(projection.messages.length, 1);
       assert.equal(projection.runs.length, 1);
+      assert.deepEqual(projection.thread.pullRequestAutomation, pullRequestAutomation);
       yield* Deferred.await(setupEntered);
       assert.equal(harness.runSetup.mock.calls.length, 1);
       yield* Deferred.succeed(allowSetup, undefined);

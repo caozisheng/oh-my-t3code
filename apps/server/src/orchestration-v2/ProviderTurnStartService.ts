@@ -20,6 +20,7 @@ import {
   type OrchestrationV2ThreadProjection,
   type OrchestrationV2TurnItem,
   isDeliveredProviderTurn,
+  isDelegatedAppThread,
   parseGoalCommand,
   RunId,
   RunAttemptId,
@@ -40,6 +41,7 @@ import * as Semaphore from "effect/Semaphore";
 import * as EffectAcpErrors from "effect-acp/errors";
 
 import * as ServerConfig from "../config.ts";
+import { pullRequestAutomationInstructions } from "../pullRequest/pullRequestAutomationInstructions.ts";
 import {
   CLAUDE_PROVIDER,
   CLAUDE_QUERY_ENDED_BEFORE_TURN_DETAIL,
@@ -2715,7 +2717,19 @@ export const layer: Layer.Layer<
             ),
             ...(sideChatContext === "" || sideChatHandoff === undefined ? [] : [sideChatHandoff]),
           ];
-          const context = [delivery.context, sideChatContext, restartNote]
+          const currentThread =
+            projection.thread.pullRequestAutomation === undefined
+              ? projection.thread
+              : yield* projectionStore.getThread(run.threadId);
+          const automationContext =
+            compact ||
+            slashCommand ||
+            currentThread.pullRequestAutomation === undefined ||
+            isDelegatedAppThread(currentThread) ||
+            currentThread.lineage.sideChat === true
+              ? ""
+              : `${pullRequestAutomationInstructions(currentThread.pullRequestAutomation)}\nRead the latest policy with t3_thread_configure before delivery or acting on a PR/MR wake. The user's explicit instructions remain authoritative.`;
+          const context = [delivery.context, sideChatContext, restartNote, automationContext]
             .filter((part) => part !== "")
             .join("\n\n");
           const { restartContinuationOfRunId: _resumedRunId, ...promptedInput } = turnInput;
@@ -2936,9 +2950,10 @@ export const layer: Layer.Layer<
               }),
         ),
       );
-      const deliverySession = carriesPendingContext
-        ? makeDeliverySession(session, startWithHandoffs)
-        : session;
+      const deliverySession =
+        carriesPendingContext || projection.thread.pullRequestAutomation !== undefined
+          ? makeDeliverySession(session, startWithHandoffs)
+          : session;
       return runExecution.startRootRun({
         commandId: CommandId.make(`command:effect:provider-turn.start:${run.id}`),
         appThread: projection.thread,

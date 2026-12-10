@@ -530,6 +530,7 @@ function makeLocalCommandHarness(input: {
   readonly nativeResumeUnsupported?: boolean;
   readonly steeringRestart?: boolean;
   readonly nativeGoals?: boolean;
+  readonly deliveryAutomation?: boolean;
   readonly canForkWhileSourceRunning?: boolean;
   readonly exposesNativeTurnId?: boolean;
   readonly goalDriver?: "opencode" | "antigravity";
@@ -654,6 +655,9 @@ function makeLocalCommandHarness(input: {
       activeProviderThreadId: providerThreadId,
       projectId: ProjectId.make("project-native-account-command"),
       runtimeMode: "full-access",
+      ...(input.deliveryAutomation
+        ? { pullRequestAutomation: { create: true, fixCi: true, merge: true } }
+        : {}),
       interactionMode: "default",
       branch: input.worktreePath === undefined ? null : "feature/restore",
       worktreePath: input.worktreePath ?? null,
@@ -1246,7 +1250,7 @@ function makeLocalCommandHarness(input: {
           startTurn(ProviderAdapter.resumeTurnInput(input)),
   };
   const open = vi.fn(() =>
-    input.sideChat !== undefined
+    input.sideChat !== undefined || input.deliveryAutomation
       ? Effect.succeed(sideChatSession as never)
       : input.interruptOpen === true
         ? Effect.interrupt
@@ -1282,7 +1286,7 @@ function makeLocalCommandHarness(input: {
       input: RunExecutionService.RunExecutionServiceV2StartRootRunInput,
     ) => Effect.Effect<void, RunExecutionService.RunExecutionServiceV2Error>
   >((runInput) =>
-    input.sideChat !== undefined
+    input.sideChat !== undefined || input.deliveryAutomation
       ? (runInput.resume
           ? runInput.session.resumeTurn!({
               ...runInput,
@@ -1488,7 +1492,9 @@ function makeLocalCommandHarness(input: {
           getThread,
           getRun,
           getTurnStartHistory: () =>
-            input.sideChat !== undefined || input.previousTurn !== undefined
+            input.sideChat !== undefined ||
+            input.deliveryAutomation ||
+            input.previousTurn !== undefined
               ? Effect.succeed([])
               : Effect.fail(
                   new ProjectionStore.ProjectionStoreReadError({
@@ -2902,5 +2908,27 @@ effectIt.effect.each([
     expect(harness.tryHandlePromptCommand).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({ sentByPerson: false }),
     );
+  }),
+);
+
+effectIt.effect("retains the latest delivery policy when composing the final provider prompt", () =>
+  Effect.gen(function* () {
+    const harness = makeLocalCommandHarness({
+      text: "Publish the completed task",
+      deliveryAutomation: true,
+    });
+    harness.getThread.mockImplementation(() =>
+      Effect.succeed({
+        ...harness.projection().thread,
+        pullRequestAutomation: { create: false, fixCi: false, merge: false },
+      }),
+    );
+    yield* harness.start;
+    const delivered = harness.startTurn.mock.calls[0]?.[0];
+    expect(delivered?.message.text).toContain("Automatic PR/MR creation is disabled");
+    expect(delivered?.message.text).toContain("Automatic merge is disabled");
+    expect(delivered?.message.text).toContain("t3_thread_configure");
+    expect(delivered?.message.text).toContain("Publish the completed task");
+    expect(delivered?.inlineContextLength).toBeGreaterThan(0);
   }),
 );

@@ -3024,6 +3024,9 @@ export const layerWsRpc = (
                           ? {}
                           : { generateTitle: input.generateTitle }),
                         modelSelection: input.modelSelection,
+                        ...(input.pullRequestAutomation === undefined
+                          ? {}
+                          : { pullRequestAutomation: input.pullRequestAutomation }),
                         runtimeMode: input.runtimeMode,
                         interactionMode: input.interactionMode,
                         workspaceStrategy,

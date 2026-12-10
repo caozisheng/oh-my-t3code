@@ -4420,6 +4420,9 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       branch: command.branch,
       worktreePath: command.worktreePath,
       ...(command.toolOverrides === undefined ? {} : { toolOverrides: command.toolOverrides }),
+      ...(command.pullRequestAutomation === undefined
+        ? {}
+        : { pullRequestAutomation: command.pullRequestAutomation }),
       ...(group === undefined ? {} : { group }),
       activeProviderThreadId: null,
       pullRequests: [],
@@ -5732,6 +5735,9 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           return {
             ...thread,
             ...(command.title === undefined ? {} : { title: command.title, titleRenamed: true }),
+            ...(command.pullRequestAutomation === undefined
+              ? {}
+              : { pullRequestAutomation: command.pullRequestAutomation }),
             ...(command.limitRecovery === undefined ? {} : { limitRecovery }),
             ...(command.limitRecovery !== undefined &&
             limitRecovery?.snooze === true &&
@@ -8000,6 +8006,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       });
     }
     const keepRunIds = [
+      command.pullRequestAutomationAfterRunId,
       command.specSync?.sourceRunId,
       command.specSync?.afterRunId,
       command.manualContinuationOfRunId,
@@ -8030,6 +8037,40 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           }
         : undefined,
     );
+    if (command.pullRequestAutomationAfterRunId !== undefined) {
+      const shell = yield* projectionStore
+        .getThreadShell(command.threadId)
+        .pipe(mapDispatchError(command));
+      const previous = projection.runs.find(
+        (run) => run.id === command.pullRequestAutomationAfterRunId,
+      );
+      if (
+        command.createdBy !== "system" ||
+        command.creationSource !== "server" ||
+        command.dispatchMode.type !== "queue_after_active" ||
+        !shell?.pullRequestAutomation?.create ||
+        shell.latestRunId !== previous?.id ||
+        shell.activeRunId !== null ||
+        shell.latestRunStopRequested ||
+        shell.pendingRuntimeRequest ||
+        (shell.pendingBackgroundTasks?.length ?? 0) > 0 ||
+        shell.archivedAt !== null ||
+        shell.deletedAt !== null ||
+        shell.settledOverride === "settled" ||
+        shell.interactionMode !== "default" ||
+        shell.lineage.relationshipToParent === "subagent" ||
+        shell.lineage.sideChat === true ||
+        previous?.status !== "completed" ||
+        previous.checkpointId === null ||
+        (yield* stopReachedRun(command, command.threadId, previous.id))
+      ) {
+        return yield* new OrchestratorDispatchError({
+          commandId: command.commandId,
+          commandType: command.type,
+          cause: "Pull request automation no longer applies to the completed run.",
+        });
+      }
+    }
     if (command.specSync !== undefined) {
       const previous = projection.runs.find((run) => run.id === command.specSync?.afterRunId);
       const latest = projection.runs.reduce<OrchestrationV2Run | undefined>(

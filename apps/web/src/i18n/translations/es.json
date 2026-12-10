@@ -23304,5 +23304,9 @@
   "ca834f7ebabb9f37": [["label"], ": ", ["used"], " % usado entre ", ["accounts"], " cuentas"],
   "39b83a62239554fc": "Restablecer la dirección de las barras de límites de uso al valor predeterminado",
   "1d28859f957f9a4b": "Usado",
-  "4817dcff4ca87b3a": ["Debería haberse usado un ", ["elapsed"], "% a estas alturas"]
+  "4817dcff4ca87b3a": ["Debería haberse usado un ", ["elapsed"], "% a estas alturas"],
+  "55b69b277faeaefb": "Crear PR/MR tras la implementación",
+  "73d587f103cda1b5": "Corregir fallos de CI y conflictos",
+  "0886c75ff7552f46": "Fusionar cuando pase la CI",
+  "511b4660995f47d6": "Automatización de PR/MR"
 }

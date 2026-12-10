@@ -27,6 +27,7 @@ import { ThreadRelationshipsPanel } from "./ThreadRelationshipsControl";
 import { ThreadRepositorySections } from "./ThreadRepositorySections";
 import { ThreadServersPanel } from "./ThreadServersPanel";
 import { ThreadDetailsLocalReview } from "./ThreadDetailsLocalReview";
+import { ThreadPullRequestAutomation } from "./ThreadPullRequestAutomation";
 import {
   ThreadDetailsContext,
   ThreadDetailsUsage,
@@ -286,18 +287,26 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
           ) : null,
           scripts:
             show.scripts && props.activeProjectScripts ? (
-              <ProjectScriptsControl
-                environmentId={props.environmentId}
-                displayMode="panel"
-                scripts={props.activeProjectScripts}
-                fileScripts={t3File.scripts}
-                onActionsMenuOpen={t3File.refresh}
-                preferredScriptId={props.preferredScriptId}
-                onRunScript={props.onRunProjectScript}
-                onAddScript={props.onAddProjectScript}
-                onUpdateScript={props.onUpdateProjectScript}
-                onDeleteScript={props.onDeleteProjectScript}
-              />
+              <>
+                <ProjectScriptsControl
+                  environmentId={props.environmentId}
+                  displayMode="panel"
+                  scripts={props.activeProjectScripts}
+                  fileScripts={t3File.scripts}
+                  onActionsMenuOpen={t3File.refresh}
+                  preferredScriptId={props.preferredScriptId}
+                  onRunScript={props.onRunProjectScript}
+                  onAddScript={props.onAddProjectScript}
+                  onUpdateScript={props.onUpdateProjectScript}
+                  onDeleteScript={props.onDeleteProjectScript}
+                />
+                {folderIsRepo || tracksFolders ? (
+                  <ThreadPullRequestAutomation
+                    threadRef={activeThreadRef}
+                    {...(props.draftId ? { draftId: props.draftId } : {})}
+                  />
+                ) : null}
+              </>
             ) : null,
           branch:
             show.branch || show.pullRequests ? (

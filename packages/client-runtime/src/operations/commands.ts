@@ -155,6 +155,7 @@ export interface VisitThreadInput extends ThreadCommandInput {
 export type MarkThreadUnreadInput = ThreadCommandInput;
 
 export interface UpdateThreadMetadataInput extends ThreadCommandInput {
+  readonly pullRequestAutomation?: import("@t3tools/contracts").PullRequestAutomationPolicy;
   readonly limitRecovery?: import("@t3tools/contracts").OrchestrationV2LimitRecoveryUpdate | null;
   readonly title?: string;
   readonly modelSelection?: ModelSelection;
@@ -185,6 +186,7 @@ export interface SetThreadGroupInput extends ThreadCommandInput {
 
 interface StartThreadBootstrap {
   readonly createThread?: {
+    readonly pullRequestAutomation?: import("@t3tools/contracts").PullRequestAutomationPolicy;
     readonly projectId: ProjectId;
     readonly title: string;
     readonly modelSelection: ModelSelection;
@@ -784,10 +786,14 @@ export const updateThreadMetadata = Effect.fn("EnvironmentCommands.updateThreadM
       input.worktreePath !== undefined ||
       input.regenerateTitle !== undefined ||
       input.linkedPullRequest !== undefined ||
-      input.limitRecovery !== undefined
+      input.limitRecovery !== undefined ||
+      input.pullRequestAutomation !== undefined
     ) {
       result = yield* dispatch({
         type: "thread.metadata.update",
+        ...(input.pullRequestAutomation === undefined
+          ? {}
+          : { pullRequestAutomation: input.pullRequestAutomation }),
         ...(input.limitRecovery === undefined ? {} : { limitRecovery: input.limitRecovery }),
         commandId,
         threadId: input.threadId,
@@ -925,6 +931,9 @@ export const startThreadTurn = Effect.fn("EnvironmentCommands.startThreadTurn")(
       interactionMode: input.interactionMode,
       workspaceStrategy,
       ...(bootstrap?.group === undefined ? {} : { group: bootstrap.group }),
+      ...(bootstrap?.pullRequestAutomation === undefined
+        ? {}
+        : { pullRequestAutomation: bootstrap.pullRequestAutomation }),
       initialMessage: {
         messageId: input.message.messageId,
         text: input.message.text,

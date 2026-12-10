@@ -85,6 +85,55 @@ const makeTestLayer = (
   );
 const layerTest = makeTestLayer();
 
+it.effect("persists delivery switches and refuses stale or non-host delivery continuations", () =>
+  Effect.gen(function* () {
+    const orchestrator = yield* Orchestrator.OrchestratorV2;
+    const projections = yield* ProjectionStore.ProjectionStoreV2;
+    const threadId = ThreadId.make("thread:pr-automation");
+    yield* orchestrator.dispatch({
+      type: "thread.create",
+      commandId: CommandId.make("delivery:create"),
+      threadId,
+      projectId: ProjectId.make("project:delivery"),
+      title: "Delivery",
+      modelSelection,
+      runtimeMode: "full-access",
+      interactionMode: "default",
+      branch: "feature/delivery",
+      worktreePath: null,
+      createdBy: "user",
+      creationSource: "web",
+    });
+    const policy = { create: true, fixCi: true, merge: true };
+    yield* orchestrator.dispatch({
+      type: "thread.metadata.update",
+      commandId: CommandId.make("delivery:configure"),
+      threadId,
+      pullRequestAutomation: policy,
+    });
+    assert.deepEqual((yield* projections.getThread(threadId)).pullRequestAutomation, policy);
+    assert.deepEqual((yield* projections.getThreadShell(threadId))?.pullRequestAutomation, policy);
+    for (const createdBy of ["user", "system"] as const) {
+      const result = yield* orchestrator
+        .dispatch({
+          type: "message.dispatch",
+          commandId: CommandId.make(`delivery:stale:${createdBy}`),
+          messageId: MessageId.make(`delivery:stale:${createdBy}`),
+          threadId,
+          pullRequestAutomationAfterRunId: RunId.make("old-run"),
+          text: "Publish",
+          createdBy,
+          creationSource: "server",
+          dispatchMode: { type: "queue_after_active" },
+          attachments: [],
+        })
+        .pipe(Effect.result);
+      assert.isTrue(Result.isFailure(result));
+    }
+    assert.equal(yield* projections.getRunCount(threadId), 0);
+  }).pipe(Effect.provide(layerTest)),
+);
+
 it.effect.each(
   (["provider.switch", "thread.model-selection.set"] as const).flatMap((type) =>
     [
