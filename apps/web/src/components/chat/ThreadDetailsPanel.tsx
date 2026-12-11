@@ -61,6 +61,7 @@ import {
 } from "./threadDetailsPanelStyles";
 import { Menu, MenuPopup } from "../ui/menu";
 import { ThreadDetailsSection } from "./ThreadDetailsSection";
+import { ThreadDetailsThreadIssueRows } from "./ThreadDetailsIssueRows";
 
 interface ThreadDetailsPanelProps extends Pick<
   ComponentProps<typeof ThreadDetailsCard>,
