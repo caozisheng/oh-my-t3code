@@ -62,7 +62,6 @@ import {
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
 import { useLocation, useNavigate, useRouter } from "@tanstack/react-router";
 import {
-  AppWindowIcon,
   ArrowLeftIcon,
   BotIcon,
   BugIcon,
@@ -345,13 +344,6 @@ function openIntentView(
 }
 
 const NEW_THREAD_NO_PROJECT_VALUE = "new-thread-in:no-project";
-
-// A sync IPC read, so it runs once: switching frontends always reloads the window.
-let runningCustomFrontend: boolean | undefined;
-function isRunningCustomFrontend(): boolean {
-  runningCustomFrontend ??= window.desktopBridge?.isCustomFrontend?.() === true;
-  return runningCustomFrontend;
-}
 
 export function CommandPalette({ children }: { children: ReactNode }) {
   useCommandPaletteMount();
