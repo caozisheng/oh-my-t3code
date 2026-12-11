@@ -114,6 +114,7 @@ describe("V2 preview upgrade", () => {
         [133, "StripStoredToolOutputImageBytes"],
         [134, "LocalReviews"],
         [135, "LocalReviewPolicies"],
+        [136, "RefreshLinkLabelSearchText"],
       ]);
       assert.deepStrictEqual(yield* runMigrations(), []);
       yield* sql`INSERT INTO local_review_policies (thread_id, policy_json) VALUES ('preview-thread', '{}')`;
