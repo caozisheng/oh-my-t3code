@@ -1,8 +1,21 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { cliArchiveTarCommand, newestCliReleaseVersion, parseChecksums } from "./cliRelease.ts";
+import {
+  cliArchiveTarCommand,
+  newestCliReleaseVersion,
+  parseForkReleaseVersion,
+  parseChecksums,
+} from "./cliRelease.ts";
 
 describe("cliRelease", () => {
+  it.each([
+    ["0.1.15-gf2e50f56", "0.1.15.f2e50f56"],
+    ["0.1.15", undefined],
+    ["0.1.15-gf2e50f5", undefined],
+  ])("resolves fork release identity for %s", (version, identity) => {
+    expect(parseForkReleaseVersion(version)?.identity).toBe(identity);
+  });
+
   it("parses sha256sum output including binary-mode markers", () => {
     const checksums = parseChecksums(
       [
