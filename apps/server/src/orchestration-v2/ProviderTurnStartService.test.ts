@@ -1373,7 +1373,7 @@ function makeLocalCommandHarness(input: {
           startTurn(ProviderAdapter.resumeTurnInput(input)),
   };
   const open = vi.fn(() =>
-    input.sideChat !== undefined || input.deliveryAutomation
+    input.sideChat !== undefined || input.deliveryAutomation || input.recoveryAfterRollback === true
       ? Effect.succeed(sideChatSession as never)
       : input.interruptOpen === true
         ? Effect.interrupt
@@ -1395,7 +1395,9 @@ function makeLocalCommandHarness(input: {
                     ),
                   ),
                 )
-              : input.failReadsAfterRunning === true || input.previousTurn !== undefined
+              : input.failReadsAfterRunning === true ||
+                  input.previousTurn !== undefined ||
+                  input.recoveryAfterRollback === true
                 ? Effect.succeed({
                     driver: providerThread.driver,
                     providerSession,
@@ -1419,7 +1421,7 @@ function makeLocalCommandHarness(input: {
       input: RunExecutionService.RunExecutionServiceV2StartRootRunInput,
     ) => Effect.Effect<void, RunExecutionService.RunExecutionServiceV2Error>
   >((runInput) =>
-    input.sideChat !== undefined || input.deliveryAutomation
+    input.sideChat !== undefined || input.deliveryAutomation || input.recoveryAfterRollback === true
       ? (runInput.resume
           ? runInput.session.resumeTurn!({
               ...runInput,
@@ -1427,7 +1429,9 @@ function makeLocalCommandHarness(input: {
             } as never)
           : runInput.session.startTurn(runInput as never)
         ).pipe(Effect.orDie)
-      : input.failReadsAfterRunning === true || input.previousTurn !== undefined
+      : input.failReadsAfterRunning === true ||
+          input.previousTurn !== undefined ||
+          input.recoveryAfterRollback === true
         ? Effect.suspend(() =>
             providerBusy ? Effect.die("The previous provider turn is still running.") : Effect.void,
           )
@@ -1628,16 +1632,18 @@ function makeLocalCommandHarness(input: {
           getThread,
           getRun,
           getTurnStartHistory: () =>
-            input.sideChat !== undefined ||
-            input.deliveryAutomation ||
-            input.previousTurn !== undefined
-              ? Effect.succeed([])
-              : Effect.fail(
-                  new ProjectionStore.ProjectionStoreReadError({
-                    threadId,
-                    cause: input.historyReadFailureAfterFallback,
-                  }),
-                ),
+            input.recoveryAfterRollback === true
+              ? Effect.succeed(recoveryHistoryItems)
+              : input.sideChat !== undefined ||
+                  input.deliveryAutomation ||
+                  input.previousTurn !== undefined
+                ? Effect.succeed([])
+                : Effect.fail(
+                    new ProjectionStore.ProjectionStoreReadError({
+                      threadId,
+                      cause: input.historyReadFailureAfterFallback,
+                    }),
+                  ),
         }),
         Layer.mock(ProviderSessionManager.ProviderSessionManagerV2)({
           open,
