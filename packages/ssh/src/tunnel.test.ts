@@ -132,6 +132,18 @@ describe("ssh tunnel scripts", () => {
     );
   });
 
+  it("downloads fork SSH assets from the release identity, preserving the runtime version", () => {
+    const script = SshTunnel.buildRemoteT3RunnerScript({
+      archiveVersion: "0.1.15-gf2e50f56",
+      releaseVersion: "0.1.15.f2e50f56",
+    });
+    assert.include(script, "T3_RELEASE_VERSION='0.1.15.f2e50f56'");
+    assert.include(script, "T3_ARCHIVE_VERSION='0.1.15-gf2e50f56'");
+    assert.include(script, "/v$T3_RELEASE_VERSION/SHA256SUMS");
+    assert.include(script, "/v$T3_RELEASE_VERSION/$T3_ARCHIVE");
+    assert.include(script, 'T3_ARCHIVE="t3-$T3_ARCHIVE_VERSION-$T3_PLATFORM_KEY.tar.gz"');
+  });
+
   it.each([
     { host: "Darwin x86_64", system: "Darwin", machine: "x86_64", downloads: false },
     { host: "Darwin arm64", system: "Darwin", machine: "arm64", downloads: true },
