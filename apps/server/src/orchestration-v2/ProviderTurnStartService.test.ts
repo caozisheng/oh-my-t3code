@@ -1252,8 +1252,6 @@ function makeLocalCommandHarness(input: {
       turnItems: recoveryHistoryItems,
     };
   }
-  const recoveringAfterRollback =
-    "recoveryAfterRollback" in input && input.recoveryAfterRollback === true;
   let providerBusy =
     (input.previousTurn?.runStatus === "failed" ||
       input.previousTurn?.runStatus === "interrupted") &&
@@ -1326,9 +1324,10 @@ function makeLocalCommandHarness(input: {
       },
       checkpointing: {
         ...CodexProviderCapabilitiesV2.checkpointing,
-        providerCanRollbackConversation: recoveringAfterRollback
-          ? false
-          : CodexProviderCapabilitiesV2.checkpointing.providerCanRollbackConversation,
+        providerCanRollbackConversation:
+          input.recoveryAfterRollback === true
+            ? false
+            : CodexProviderCapabilitiesV2.checkpointing.providerCanRollbackConversation,
       },
     },
     createdAt: now,
@@ -1374,7 +1373,7 @@ function makeLocalCommandHarness(input: {
           startTurn(ProviderAdapter.resumeTurnInput(input)),
   };
   const open = vi.fn(() =>
-    input.sideChat !== undefined || input.deliveryAutomation || input.recoveryAfterRollback === true
+    input.sideChat !== undefined || input.deliveryAutomation
       ? Effect.succeed(sideChatSession as never)
       : input.interruptOpen === true
         ? Effect.interrupt
@@ -1396,24 +1395,24 @@ function makeLocalCommandHarness(input: {
                     ),
                   ),
                 )
-              : input.failReadsAfterRunning === true ||
-                  input.previousTurn !== undefined ||
-                  recoveringAfterRollback
+              : input.failReadsAfterRunning === true || input.previousTurn !== undefined
                 ? Effect.succeed({
                     driver: providerThread.driver,
                     providerSession,
                     ensureThread: () => Effect.succeed(providerThread),
                     resumeThread: () => Effect.succeed(projection.providerThreads[0]),
-                    ...(recoveringAfterRollback
-                      ? {
-                          startTurn,
-                          resumeTurn: (
-                            resumeInput: ProviderAdapter.ProviderAdapterV2ResumeTurnInput,
-                          ) => startTurn(ProviderAdapter.resumeTurnInput(resumeInput)),
-                        }
-                      : {}),
                   } as never)
-                : Effect.die("A local command must not open a native session."),
+                : input.recoveryAfterRollback === true
+                  ? Effect.succeed({
+                      driver: providerThread.driver,
+                      providerSession,
+                      ensureThread: () => Effect.succeed(projection.providerThreads[0]!),
+                      resumeThread: () => Effect.succeed(projection.providerThreads[0]!),
+                      startTurn,
+                      resumeTurn: (resumeInput: ProviderAdapter.ProviderAdapterV2ResumeTurnInput) =>
+                        startTurn(ProviderAdapter.resumeTurnInput(resumeInput)),
+                    } as never)
+                  : Effect.die("A local command must not open a native session."),
   );
   const startRootRun = vi.fn<
     (
@@ -1428,9 +1427,7 @@ function makeLocalCommandHarness(input: {
             } as never)
           : runInput.session.startTurn(runInput as never)
         ).pipe(Effect.orDie)
-      : input.failReadsAfterRunning === true ||
-          input.previousTurn !== undefined ||
-          input.recoveryAfterRollback === true
+      : input.failReadsAfterRunning === true || input.previousTurn !== undefined
         ? Effect.suspend(() =>
             providerBusy ? Effect.die("The previous provider turn is still running.") : Effect.void,
           )

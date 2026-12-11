@@ -95,6 +95,9 @@ transaction commits. Provider adapters own protocol differences. Clients render
 shared contracts and persisted state rather than independently deciding when a
 task has settled. Provider execution ending and workspace finalization are separate
 milestones; finalization must preserve Stop, cancellation and rollback behavior.
+When rollback replaces a provider's native session, recovery carries forward only
+kept runs and their history. Handoff coverage ends at the last kept run, and the
+replacement session starts the resumed turn with the current delivery policy.
 Queued requests that wait for a result remain attached to the selected message
 when Send now interrupts checkpoint work. Removing a queued request reports
 cancellation to its caller. Deleting a thread preserves a worktree still used by
