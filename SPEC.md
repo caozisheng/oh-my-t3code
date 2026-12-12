@@ -274,6 +274,9 @@ checker, while desktop builds run independently. The fork keeps hosted Ubuntu
 runners and bounded mirror failover for build dependencies. Published database
 migration identities remain stable; incoming upstream migrations with colliding
 identifiers are appended after existing fork migrations.
+The upstream ban on mocks in new tests also applies to this fork. Its existing
+mock-based regression suites remain in the explicit legacy baseline, preserving
+their coverage while new suites use real layers, Story tests or scenarios.
 
 ## Local review
 

@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - Skip workflow-specific tests when the fork removes release workflows.
+// oxlint-disable effecttsgo/node-builtin-import -- Skip workflow-specific tests when the fork removes release workflows.
 import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";
 

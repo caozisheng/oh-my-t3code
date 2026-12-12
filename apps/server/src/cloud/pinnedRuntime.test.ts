@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off -- Windows path fixtures need node:path.win32.
+// oxlint-disable effecttsgo/node-builtin-import -- Windows path fixtures need node:path.win32.
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
 import * as Deferred from "effect/Deferred";

@@ -1,4 +1,4 @@
-// @effect-diagnostics-next-line nodeBuiltinImport:off -- The recovery fixture needs filesystem inode identity.
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- The recovery fixture needs filesystem inode identity.
 import * as NodeFSP from "node:fs/promises";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";

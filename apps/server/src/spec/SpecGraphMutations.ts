@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off
+// oxlint-disable effecttsgo/node-builtin-import -- Spec writes compare native file identities and resolve symlinks before replacing on-disk content.
 import * as NodeFSP from "node:fs/promises";
 import * as NodePath from "node:path";
 import {

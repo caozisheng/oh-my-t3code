@@ -1,4 +1,4 @@
-// @effect-diagnostics-next-line nodeBuiltinImport:off -- Count actual filesystem operations in the scan regression tests.
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- Count actual filesystem operations in the scan regression tests.
 import * as NodeFSP from "node:fs/promises";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
