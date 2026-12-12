@@ -2560,15 +2560,12 @@
   "01b45ad6a6f25940": "Nieprawidłowy kod QR",
   "67fd501fd7aa6a46": "Zeskanowany kod QR nie został rozpoznany.",
   "43f4881f5172b3f8": "Dotknij, aby zeskanować",
-  "fe7ed9a799b19956": ["Zeskanuj kod z ", ["command"], " lub z ustawień Połączeń na komputerze"],
-  "aa07e5e83f9b1045": "Albo wpisz go",
   "85a52700c61c0ced": "Adres",
   "0c883e0c85fa0dc2": "Kod",
   "1beaf4a85c14844b": "Kod parowania",
   "db241d2806290873": "Dla maszyn w Twojej sieci lokalnej lub tailnecie. Maszyna zachowuje własne dane uwierzytelniające dostawcy.",
   "28bf693bf7f84961": "Albo skorzystaj z zarządzanego Relay",
   "52e33943213027a8": ["Zaloguj się do ", ["product"]],
-  "215302adde97fdc9": "Docieraj do swoich maszyn z dowolnego miejsca, bez konfiguracji sieci.",
   "80015361e96c9fa9": "System",
   "16f6b88e3730bacf": "Jasny",
   "72fcf8a60ce58eb4": "Ciemny",
@@ -4111,7 +4108,6 @@
       }
     ]
   ],
-  "dbee4a379a014b98": "Wypełnij oczekujące odpowiedzi",
   "ae12c2b2be63ee1b": "Albo wpisz własną odpowiedź",
   "3e6dabf84db3ba18": "Prześlij odpowiedzi",
   "fab1b6c87b210073": "Odrzuć bez odpowiadania",
@@ -4461,7 +4457,6 @@
   "552e139c0166cffe": "W tempie",
   "e9a32d3bc6c4b17d": "Poniżej tempa",
   "b6ce3d3b43671157": "Konto",
-  "7a394a97cf7b831e": "wykorzystano",
   "748868c96e771b99": "Wybierz środowisko, aby zobaczyć limity.",
   "51aa0219340d940c": "Żaden dostawca w wybranych środowiskach nie zgłasza limitów subskrypcji.",
   "0feee62454e0bc13": [["labels"], " could not refresh limits. Showing the last known values."],
@@ -4483,24 +4478,8 @@
   "85cec19205032d9a": "Użycie",
   "2a9c310dfe03acff": "Udostępnione użycie ChatGPT",
   "3ef8f53ea80006dd": [["accounts"], ". Open ChatGPT with the account you connected."],
-  "7b93ae1a94cbf801": "Koszt surowych tokenów",
   "1970dd579f8318a4": "Przetworzone tokeny",
-  "5adf08393a398d50": "* przy rozliczaniu w pełnej stawce API",
-  "f76787a89714a83e": [
-    [
-      "count",
-      "plural",
-      {
-        "few": ["W ", ["sessions"], " sesjach"],
-        "many": ["W ", ["sessions"], " sesjach"],
-        "one": ["W ", ["sessions"], " sesji"],
-        "other": ["W ", ["sessions"], " sesjach"]
-      }
-    ]
-  ],
   "4564e9e5b4079c9a": "Brak aktywności w tym oknie.",
-  "fc558c93bfb05661": [["share"], " kosztu · ", ["tokens"], " tokenów"],
-  "537e46319d96bb6d": [["share"], " tokenów · ", ["cost"]],
   "09babaefe414c995": [["tokens"], " na aktywną godzinę"],
   "e21525aaf4d46f6c": [["tokens"], " na aktywny dzień"],
   "3871b65032981a52": "Oszczędności cache",
@@ -4527,13 +4506,10 @@
   "ad023fae4ab1cca4": "Fast",
   "7bb15878b4ca3ccb": "Ultrafast",
   "6c9aa89730dc32f3": "Wg modelu",
-  "fa9f7f538b97854d": [["share"], " tokenów · brak znanych stawek"],
-  "c6cd87704b0dea55": ["brak znanych stawek · ", ["tokens"], " tokenów"],
   "2f3938b87c64406c": "Niewycenione",
   "3c3a60f7ed588826": "Nie udało się odczytać tego nagrania. Spróbuj nagrać ponownie.",
   "acceb71163899fef": "Szkic",
   "392ddd7038b5cc2b": "Przygotowywanie",
-  "357e12a1c75e47a0": ["Nagrywanie ", ["time"]],
   "ab3942bf93ba68fc": "Transkrybowanie",
   "14818869352bed1b": "Transkrypcja głosowa nie mogła przygotować tego języka.",
   "cc49f30722bb861a": "Transkrypcja głosowa nie obsługuje żadnego z Twoich języków.",
@@ -9200,7 +9176,6 @@
   "a1dbcb6bfbe48af8": ["Nie udało się wysłać informacji zwrotnej do OpenAI.\n\n", ["errorMessage"]],
   "7c3356f5c9b20257": "<1 min",
   "99176868269d7231": "Więcej",
-  "d45dc451f6f567a2": "Uporządkuj",
   "9d8419ae066f8832": "Zmień kolejność",
   "912fa18b4e5bb780": "Cofnij dokończenie",
   "1fd83569bffef27c": "Obudź",
@@ -12494,7 +12469,6 @@
     ", w jego Ustawieniach → Udostępnianie i dostęp albo poleceniem `t3 auth pairing create`, i wpisz go tutaj."
   ],
   "7faad0b047fe4aa9": "Zeskanuj kod QR",
-  "b39cfcc77695cca9": "Albo wpisz go",
   "5aecefdf7630f733": "Dotknij, aby zeskanować",
   "230a7de3117292db": "Albo skorzystaj z zarządzanego Relay",
   "5883004554464d02": "Zamknij środowiska",
@@ -12709,8 +12683,6 @@
       ]
     }
   ],
-  "c690eb4cecfe1ee0": "Pokazuj wątki z każdego środowiska",
-  "95777969dc4e701b": "Pokazuj wątki z każdego projektu",
   "4dff75c6cde64b6e": "T3 Code, Wątki",
   "da26d922c7e1895b": ["Wymuś zatrzymanie ", ["name"]],
   "c4664e872a13bbbb": "Filtruj wątki według środowiska",
@@ -14261,7 +14233,6 @@
       "t": "p"
     }
   },
-  "a5ab121035166e53": "Wypełnij oczekujące odpowiedzi",
   "545e67cafc32dc6b": "To połączenie nie może przesłać odpowiedzi.",
   "24072b0c95f5549b": [
     "Klonowanie ",
@@ -14910,36 +14881,6 @@
   ],
   "d0fa717d49d42313": "Ukryj adres e-mail konta",
   "9028c87074e02483": "Odkryj adres e-mail konta",
-  "5b846858b8f65524": [
-    {
-      "t": "Text",
-      "i": 1,
-      "c": [
-        {
-          "i": 2,
-          "v": "v"
-        },
-        "%"
-      ]
-    },
-    " ",
-    "wykorzystano"
-  ],
-  "15e5138588b1ae1d": [
-    {
-      "t": "Text",
-      "i": 1,
-      "c": [
-        {
-          "i": 2,
-          "v": "v"
-        },
-        "%"
-      ]
-    },
-    " ",
-    "pozostało"
-  ],
   "ef6f24ec951d5f6b": [
     {
       "i": 1,
@@ -15013,38 +14954,7 @@
   "68fe54fc4a6d82fb": "Przetworzone tokeny godzinne",
   "49d64133cd934a93": "Koszt dzienny",
   "0c581a229e4b9f18": "Przetworzone tokeny dzienne",
-  "a9f93d88f46da966": [
-    ["share"],
-    " kosztu · ",
-    ["tokens"],
-    " ",
-    [
-      "n",
-      "plural",
-      {
-        "few": "tokeny",
-        "many": "tokenów",
-        "one": "token",
-        "other": "tokena"
-      }
-    ]
-  ],
   "0bc681fd24f62161": ["Tokeny zapisane w cache: ", ["tokens"]],
-  "cf2ff8847f78cd79": [
-    "brak znanych stawek · ",
-    ["tokens"],
-    " ",
-    [
-      "n",
-      "plural",
-      {
-        "few": "tokeny",
-        "many": "tokenów",
-        "one": "token",
-        "other": "tokena"
-      }
-    ]
-  ],
   "6ae2efb2b48d3ff6": [
     "Liczone raz w środowiskach współdzielących katalog transkrypcji:",
     " ",
@@ -15057,14 +14967,10 @@
   "49c4cd88ca4d260a": "Brak aktywności w tym oknie.",
   "a3edb5a4f8bb2dce": "Odrzuć błąd wejścia głosowego",
   "e530f384a0d19632": "Anuluj dyktowanie",
-  "f03e8cc5b9869a42": "Zakończ dyktowanie",
   "27462e1470f4846e": "Przygotowywanie wejścia głosowego",
   "af3f008d527296eb": "Zatrzymaj wejście głosowe",
   "90a904efa41ed1d8": "Otwórz ustawienia mikrofonu",
   "7b24d6356be51736": "Rozpocznij dyktowanie",
-  "28e0e9951a3121ab": [["status"], ", dyktowanie do ", ["destination"]],
-  "26fd3bee79115f93": "Pokazuje kontrolki dyktowania",
-  "c43ff42b3f7fabea": "Ukrywa kontrolki dyktowania",
   "6cd19936ba9f9f89": "Ponów dyktowanie",
   "136e886dfbe5951a": "Rejestrator głosu nie jest gotowy. Spróbuj ponownie.",
   "8aa3e3ac3bbc5255": "Zaktualizuj T3 Code, aby transkrybować na środowisku.",
@@ -15310,5 +15216,100 @@
   "1ab119761e56e578": "Ustawia zarówno jasny, jak i ciemny wygląd",
   "24acaf6376f08666": ["Motyw ", ["theme"]],
   "fc81bc22e1922b68": ["Wygląd ", ["mode"]],
-  "8d545d54c0a9e950": "Ukrywa polecenia, edycje i wyszukiwania uruchamiane przez agentów. Ukryj udane zachowuje niepowodzenia. Zen pokazuje tylko końcowe odpowiedzi. Zatwierdzenia, pytania i błędy są zawsze widoczne."
+  "8d545d54c0a9e950": "Ukrywa polecenia, edycje i wyszukiwania uruchamiane przez agentów. Ukryj udane zachowuje niepowodzenia. Zen pokazuje tylko końcowe odpowiedzi. Zatwierdzenia, pytania i błędy są zawsze widoczne.",
+  "2f88c222a37f8bb1": "Stuknij inny wiersz, aby zaznaczyć zakres",
+  "96d0a9d0e6ec43e4": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " wiersz"],
+        "few": [["count"], " wiersze"],
+        "many": [["count"], " wierszy"],
+        "other": [["count"], " wierszy"]
+      }
+    ]
+  ],
+  "1d693f240f41851d": "Cytuj",
+  "742ebcf8df19d4d8": "Skomentuj",
+  "33e4f8947262aec9": "Zacytowano w szkicu",
+  "c7cdc09400dfe9c4": ["Witamy w ", ["product"]],
+  "c6dc5a0c83a29571": "Zaloguj się raz, aby połączyć się ze wszystkimi swoimi komputerami.",
+  "7359ca37864018a9": "Zamiast tego połącz lokalnie",
+  "099277a4acd415fa": "Sparuj za pomocą kodu QR lub adresu",
+  "51152091b17b1cf2": "Połącz się automatycznie ze wszystkimi swoimi komputerami.",
+  "f98291ef4a631feb": [
+    "Na komputerze otwórz Udostępnianie i dostęp lub uruchom ",
+    ["command"],
+    "."
+  ],
+  "be83fe1c42b81898": "Lub wpisz adres i kod",
+  "bfe8496c33b2169d": "Kompaktowanie w tle",
+  "65ad422d24f5314e": "Zaznacz wszystkie pasujące odpowiedzi",
+  "fb8d1b27c581abb5": [
+    [
+      "count",
+      "plural",
+      {
+        "few": [["formatted"], " sesje"],
+        "many": [["formatted"], " sesji"],
+        "one": [["formatted"], " sesja"],
+        "other": [["formatted"], " sesji"]
+      }
+    ]
+  ],
+  "b8edb943bfbbf168": [["share"], " kosztów"],
+  "c7450e8d6a3fcc4a": [["share"], " tokenów"],
+  "d818fe0e2e529c56": "Szacunkowy koszt API",
+  "caba8b8c1ca63a47": [
+    [
+      "count",
+      "plural",
+      {
+        "few": [["tokens"], " tokeny"],
+        "many": [["tokens"], " tokenów"],
+        "one": [["tokens"], " token"],
+        "other": [["tokens"], " tokena"]
+      }
+    ]
+  ],
+  "95937b8d260b6a03": ["pozostało ", ["timeLeft"], "% okna"],
+  "b40f317a248dc666": "Nagrywanie",
+  "7f077a6f7a5a8548": [
+    "Przygotowuj kontekst, gdy agent pracuje z ",
+    ["providers"],
+    ". W testach Codex przerwy skróciły się z 7–8 sekund do około 20 ms. Codex wymaga zdalnej kompakcji v2 i stosuje zmiany od następnej tury."
+  ],
+  "a5f87c8cf33a6fcb": "Nie znaleziono mikrofonu.",
+  "a8241e5e113bd569": "Zaznacz wiersz",
+  "3febc68d653d9a80": "Zaznacz zakres wierszy",
+  "fc09b2c29743bc12": "Wyczyść zaznaczenie wierszy",
+  "dcb66ca96253d444": "Zacytuj zaznaczenie w kompozytorze",
+  "d1e9fedec3944e77": "Skomentuj zaznaczenie",
+  "d5fee41d56b41893": "Fragment pliku",
+  "ceaff808ba0d18b9": ["Przegląd PR #", ["number"]],
+  "356b52cd742988fa": "kompaktowanie w tle",
+  "d6b5637818cf8693": "Zaznacz wszystkie pasujące odpowiedzi",
+  "675ace56292fd9f2": "Filtruj według projektu",
+  "41c31c6ea26aba37": "Organizuj",
+  "cdba86ce40c29852": "Przekaż",
+  "1957ad8996a70911": [
+    "W kolejce (#",
+    ["position"],
+    ", ",
+    [
+      "state",
+      "select",
+      {
+        "locked": "zablokowano",
+        "mergeable": "gotowe do scalenia",
+        "other": "oczekiwanie na testy",
+        "queued": "oczekiwanie",
+        "unmergeable": "nie można scalić"
+      }
+    ],
+    ")"
+  ],
+  "c868b348e6b2f4b0": "Usuń z kolejki",
+  "a8edc9a3b31cf829": "Usuń z kolejki?"
 }

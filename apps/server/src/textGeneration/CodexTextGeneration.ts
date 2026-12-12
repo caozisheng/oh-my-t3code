@@ -488,5 +488,6 @@ export const makeCodexTextGeneration = Effect.fn("makeCodexTextGeneration")(func
 
   return TextGenerationOperations.fromRunner("CodexTextGeneration", runCodexJson, {
     supportsLocalReview: true,
+    enforcesOutputSchema: true,
   });
 });

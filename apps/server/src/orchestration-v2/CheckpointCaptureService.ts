@@ -327,7 +327,8 @@ export const layer: Layer.Layer<
             !legacyWaiting &&
             currentRun.status !== "completed" &&
             currentRun.status !== "interrupted" &&
-            currentRun.status !== "cancelled"
+            currentRun.status !== "cancelled" &&
+            currentRun.status !== "failed"
           ) {
             return;
           }

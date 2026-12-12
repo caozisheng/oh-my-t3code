@@ -20,6 +20,7 @@ import {
 import { observeResize } from "../../lib/observeResize";
 import { requestWorkspaceFocus } from "../../lib/workspaceFocus";
 import { ThreadPanelCard } from "./ThreadPanelCard";
+import { useOwnerWindow } from "../../lib/ownerWindow";
 
 interface ThreadDetailsCardProps {
   threadRef: ScopedThreadRef;
@@ -61,6 +62,7 @@ function InteractiveThreadDetailsCard({
   children,
 }: ThreadDetailsCardProps) {
   const gt = useGT();
+  const ownerDocument = useOwnerWindow().document;
   const detailsArea = workspaceAreaProps("details", 3, gt`Thread details`);
   const canvas = useChatCanvas();
   const preferredPlacement = canvas?.preferredDetailsCard ?? null;
@@ -233,7 +235,7 @@ function InteractiveThreadDetailsCard({
         role="dialog"
         data-workspace-focus-key={`details:${threadRef.environmentId}:${threadRef.threadId}`}
         initialFocus={() => {
-          requestWorkspaceFocus({ area: "details" });
+          requestWorkspaceFocus({ area: "details" }, ownerDocument);
           return false;
         }}
         anchor={anchor}
