@@ -61,7 +61,10 @@ full source commit. Packaged desktop identity embeds that same full commit so th
 updater can verify ancestry against the installed build. The updater rejects
 mismatched identities, upstream version regressions and commits that GitHub cannot
 prove are descendants of the installed commit; hashes never determine version
-order. Download replacement, recovery and remote update targets use that same
+order. Identity document requests follow bounded HTTP redirects to GitHub's release
+asset storage before checking the final status and validating metadata; a redirect
+loop or an invalid final document still fails the check. Download replacement,
+recovery and remote update targets use that same
 ordering. Legacy builds with independent
 three-part versions can transition by their embedded full commit rather than by
 their unrelated version number. Older installed updater code needs a manual

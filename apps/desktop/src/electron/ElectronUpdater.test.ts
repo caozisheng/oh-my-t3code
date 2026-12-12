@@ -56,6 +56,7 @@ it.effect.each([
   { result: "wrong-metadata", accepted: false },
   { result: "wrong-manifest", accepted: false },
   { result: "unavailable", accepted: false },
+  { result: "redirect-loop", accepted: false },
 ])("orders fork updates by verified commits: $result", ({ result, accepted }) =>
   Effect.gen(function* () {
     const running = "f".repeat(40);
@@ -66,25 +67,32 @@ it.effect.each([
       Effect.succeed(
         HttpClientResponse.fromWeb(
           request,
-          result === "unavailable"
-            ? new Response(null, { status: 503 })
-            : Response.json(
-                request.url.includes("release.json")
-                  ? {
-                      version: candidate,
-                      releaseVersion: "1.0.0.01234567",
-                      commit: result === "wrong-metadata" ? running : target,
-                      databaseMigration: 1,
-                    }
-                  : {
-                      status: result === "wrong-base" ? "ahead" : result,
-                      ahead_by: result === "behind" ? 0 : 2,
-                      behind_by: result === "behind" || result === "diverged" ? 2 : 0,
-                      merge_base_commit: {
-                        sha: result === "behind" || result === "wrong-base" ? target : running,
+          request.url.startsWith("https://github.com/") || result === "redirect-loop"
+            ? new Response(null, {
+                status: 302,
+                headers: {
+                  Location: `https://release-assets.githubusercontent.com${new URL(request.url).pathname}`,
+                },
+              })
+            : result === "unavailable"
+              ? new Response(null, { status: 503 })
+              : Response.json(
+                  request.url.includes("release.json")
+                    ? {
+                        version: candidate,
+                        releaseVersion: "1.0.0.01234567",
+                        commit: result === "wrong-metadata" ? running : target,
+                        databaseMigration: 1,
+                      }
+                    : {
+                        status: result === "wrong-base" ? "ahead" : result,
+                        ahead_by: result === "behind" ? 0 : 2,
+                        behind_by: result === "behind" || result === "diverged" ? 2 : 0,
+                        merge_base_commit: {
+                          sha: result === "behind" || result === "wrong-base" ? target : running,
+                        },
                       },
-                    },
-              ),
+                ),
         ),
       ),
     );
@@ -134,23 +142,30 @@ it.effect("uses release metadata to complete ancestry checks for legacy short id
       Effect.succeed(
         HttpClientResponse.fromWeb(
           request,
-          request.url.includes("release.json")
-            ? Response.json({
-                version: request.url.includes("42502d96") ? "0.1.15-g42502d96" : current,
-                releaseVersion: request.url.includes("42502d96")
-                  ? "0.1.15.42502d96"
-                  : "0.1.15.918f7aca",
-                commit: request.url.includes("42502d96")
-                  ? "42502d96" + "b".repeat(32)
-                  : fullCurrent,
-                databaseMigration: 1,
+          request.url.startsWith("https://github.com/")
+            ? new Response(null, {
+                status: 302,
+                headers: {
+                  Location: `https://release-assets.githubusercontent.com${new URL(request.url).pathname}`,
+                },
               })
-            : Response.json({
-                status: "ahead",
-                ahead_by: 1,
-                behind_by: 0,
-                merge_base_commit: { sha: fullCurrent },
-              }),
+            : request.url.includes("release.json")
+              ? Response.json({
+                  version: request.url.includes("42502d96") ? "0.1.15-g42502d96" : current,
+                  releaseVersion: request.url.includes("42502d96")
+                    ? "0.1.15.42502d96"
+                    : "0.1.15.918f7aca",
+                  commit: request.url.includes("42502d96")
+                    ? "42502d96" + "b".repeat(32)
+                    : fullCurrent,
+                  databaseMigration: 1,
+                })
+              : Response.json({
+                  status: "ahead",
+                  ahead_by: 1,
+                  behind_by: 0,
+                  merge_base_commit: { sha: fullCurrent },
+                }),
         ),
       ),
     );
