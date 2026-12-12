@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off
+// oxlint-disable effecttsgo/node-builtin-import -- Worktree migration reads inode identity to detect replacement before moving directories.
 import * as NodeFSP from "node:fs/promises";
 import { CommandId, TaskFolder, WorktreeMigrationReport } from "@t3tools/contracts";
 import { writeFileStringAtomically } from "@t3tools/shared/atomicWrite";

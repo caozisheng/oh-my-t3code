@@ -95,6 +95,9 @@ transaction commits. Provider adapters own protocol differences. Clients render
 shared contracts and persisted state rather than independently deciding when a
 task has settled. Provider execution ending and workspace finalization are separate
 milestones; finalization must preserve Stop, cancellation and rollback behavior.
+When rollback replaces a provider's native session, recovery carries forward only
+kept runs and their history. Handoff coverage ends at the last kept run, and the
+replacement session starts the resumed turn with the current delivery policy.
 Queued requests that wait for a result remain attached to the selected message
 when Send now interrupts checkpoint work. Removing a queued request reports
 cancellation to its caller. Deleting a thread preserves a worktree still used by
@@ -266,10 +269,14 @@ diff, describe the actual behavior, and report any remaining blocker honestly.
 CI build and test dependency installation uses responsive HTTPS Ubuntu mirrors
 with bounded connection waits and failover. Both hosted Ubuntu and Blacksmith
 mirror lists receive that configuration before package downloads begin.
-Remote typechecking records per-package task outcomes in its own run output,
-including failures without compiler diagnostics, so an aggregate failure can be
-traced to its owning task even while the desktop build runs concurrently. The eval
-package first runs directly so compiler diagnostics survive task-runner failures.
+CI checks formatting, lint and types together using the workspace's Effect-aware
+checker, while desktop builds run independently. The fork keeps hosted Ubuntu
+runners and bounded mirror failover for build dependencies. Published database
+migration identities remain stable; incoming upstream migrations with colliding
+identifiers are appended after existing fork migrations.
+The upstream ban on mocks in new tests also applies to this fork. Its existing
+mock-based regression suites remain in the explicit legacy baseline, preserving
+their coverage while new suites use real layers, Story tests or scenarios.
 
 ## Local review
 
