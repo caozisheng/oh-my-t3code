@@ -40,11 +40,12 @@ export const makeVersionComparison = (
   http: HttpClient.HttpClient,
   current: { readonly version: string; readonly commit: string | undefined },
 ) => {
+  const identityHttp = http.pipe(HttpClient.followRedirects());
   const commits = new Map<string, string>();
   const orders = new Map<string, number>();
   const running = parseForkReleaseVersion(current.version);
   const readDocument = Effect.fn("desktop.updates.readIdentityDocument")(function* (url: string) {
-    const response = yield* http.get(url, {
+    const response = yield* identityHttp.get(url, {
       headers: { Accept: "application/vnd.github+json", "User-Agent": "oh-my-t3code-updater" },
     });
     if (response.status !== 200) {
