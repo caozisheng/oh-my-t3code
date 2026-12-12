@@ -5,6 +5,7 @@
   "exports": {
     "./local-review-activity": "./src/localReviewActivity.ts",
     "./read-aloud": "./src/readAloud.ts",
+    "./welcome-motion": "./src/welcomeMotion.ts",
     "./navigation-entries": {
       "types": "./src/navigationEntries.ts",
       "default": "./src/navigationEntries.ts"

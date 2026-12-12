@@ -34,8 +34,11 @@ the distributed assets and check that they agree with their sources.
 ## Execution boundaries
 
 Desktop thread pop-outs share the main renderer's connections, drafts and thread
-state. Closing a pop-out returns its thread to the main window; opening a panel
-from it also returns the thread with that panel selected. Trusted custom frontends
+state and show their own files, diffs, terminal and thread details. Closing a
+pop-out returns its thread and stored panels to the main window. Conversation
+panels open the conversation's own page while a thread is popped out. File
+selections can be quoted into that thread's composer or annotated with comments.
+Trusted custom frontends
 can replace the desktop renderer while the existing backend and agents continue
 running. Frontend selection is local to the device and preserves its connections.
 
@@ -129,6 +132,11 @@ Terminal startup keeps the fork's reservation against overlapping workspace
 restores and uses the shared folder lease with a separate terminal startup lock.
 An unrelated Git commit or push therefore does not delay opening a terminal,
 while operations that rewrite its workspace still exclude startup.
+
+Automatic project pulls operate on tracked default branches without local commits.
+Repeated Git status failures back off separately for each checkout; slow scans
+also delay their next attempt, keeping unavailable or large workspaces from
+continually consuming background Git capacity.
 
 Worktree creation settings expose Start from new worktree as a switch over the
 existing default workspace mode. Enabling it selects a fresh worktree for new

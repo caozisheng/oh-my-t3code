@@ -1,3 +1,4 @@
+import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it, afterEach, expect, vi } from "@effect/vitest";
 import * as Effect from "effect/Effect";
@@ -390,6 +391,7 @@ layer("GitLabCli.layer", (it) => {
         const glab = yield* GitLabCli.GitLabCli;
         const cli = yield* GitLabPullRequestCli.make.pipe(
           Effect.provideService(GitLabCli.GitLabCli, glab),
+          Effect.provide(NodeCrypto.layerDigest),
         );
         const fingerprint = yield* cli.getMergeRequestWatchFingerprint({
           cwd: "/repo",
