@@ -136,6 +136,18 @@ restores and uses the shared folder lease with a separate terminal startup lock.
 An unrelated Git commit or push therefore does not delay opening a terminal,
 while operations that rewrite its workspace still exclude startup.
 
+Startup refuses databases with incompatible recorded migrations before opening
+them for writes. Desktop surfaces that refusal without repeated restart attempts;
+recovery offers retain the fork's verified release identity and commit ancestry
+rather than ordering commit hashes. Recreated worktrees retain pending setup on
+disk across failed hooks, stopped turns and restarts, including project-local
+worktrees.
+
+Composer undo history survives switching chats. Web, desktop and both mobile
+clients let users disable image attachment resizing, preserving original images
+when selected. Terminal composition previews input-method text at the cursor
+before committing it to the shell.
+
 Automatic project pulls operate on tracked default branches without local commits.
 Repeated Git status failures back off separately for each checkout; slow scans
 also delay their next attempt, keeping unavailable or large workspaces from
@@ -158,7 +170,9 @@ The chat's right panel keeps project issue browsing and workspace specifications
 alongside pull requests. Its Add panel surface menu lists Specs directly below
 Side chat; selecting Specs opens the workspace specifications in the right panel.
 The Subagents panel groups related agent threads and opens their inspectors on web
-and mobile. Web keeps Subagents, Issues and Specs as distinct panel surfaces; the
+and mobile. Child agents also appear inline with the work they perform; the mobile
+timeline exposes their inspector from that work rather than a separate header
+action. Web keeps Subagents, Issues and Specs as distinct panel surfaces; the
 React Native inspector supports both Agents and Specs without replacing either
 route. Shared lineage state resolves related threads across connected environments.
 A subagent opened in a web side panel has a titled header and read-only status bar,
@@ -285,6 +299,8 @@ checker, while desktop builds run independently. The fork keeps hosted Ubuntu
 runners and bounded mirror failover for build dependencies. Published database
 migration identities remain stable; incoming upstream migrations with colliding
 identifiers are appended after existing fork migrations.
+The unused projection indexes are dropped by migration 138, preserving the
+published local-review and scheduled-task migration identities.
 The upstream ban on mocks in new tests also applies to this fork. Its existing
 mock-based regression suites remain in the explicit legacy baseline, preserving
 their coverage while new suites use real layers, Story tests or scenarios.

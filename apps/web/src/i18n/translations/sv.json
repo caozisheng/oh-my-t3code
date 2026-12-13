@@ -11425,6 +11425,16 @@
   "3a02a2fef4bc8115": "Aktivitet",
   "2e3883e61e916493": "bild",
   "ba2e438fdf4bed98": "Verktygsanrop",
+  "63765670d612e2c0": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " aktiv agent"],
+        "other": [["count"], " aktiva agenter"]
+      }
+    ]
+  ],
   "f4863adc6ba72b82": "Konfigurationsskript",
   "573cc24c455d486e": [
     "Konfigurationen i bakgrunden körs fortfarande: ",
@@ -14391,18 +14401,6 @@
   ],
   "3979ff2f2d666a00": "Kontrollera att grenen fortfarande finns och inte är utcheckad någon annanstans och försök sedan igen.",
   "3b15f9504d621ef8": "Granskningen kunde inte skickas",
-  "30f9faf608c0b074": [
-    [
-      "term",
-      "select",
-      {
-        "cr": "Ändringsbegäran",
-        "mr": "Merge request",
-        "other": "Pull request"
-      }
-    ],
-    " godkänd"
-  ],
   "ea920c951eb5d3d8": "Lös konflikter",
   "d5c847f276c0b2f0": [["label"], ": värden mergar den här på egen hand när kraven är uppfyllda"],
   "4e4c2216dece760d": "Aktiverar...",
@@ -15149,6 +15147,18 @@
   "8fa405d27bb3180a": "Väntande. Skickas när du skickar granskningen",
   "2bc15e77eb0c700f": "Inaktuell",
   "9dde74668b73ad29": "Svara",
+  "0bfeccb3889fefd7": "Kommentar",
+  "c92c71007261fb79": "Granskningen skickades",
+  "f398801cdffd7c63": "Du godkände",
+  "7a05b13179a956f4": "Utan skrivbehörighet syns ditt godkännande, men det räknas inte till de obligatoriska granskningarna.",
+  "0521b5748d7f17ca": "Begär ändringar",
+  "796008d45d7ae861": "Värden nekade granskningen. Ditt utkast finns kvar så att du kan försöka igen.",
+  "58b486c702e22919": "Sammanfatta din granskning (valfritt)",
+  "6cbed79da5c82edb": "Sammanfatta din granskning (krävs för att begära ändringar)",
+  "177da5784383d339": "Sammanfatta din granskning eller lägg till radkommentarer",
+  "fa14a558fc13996b": "Granskningssammanfattning",
+  "f0ca7f4a753eb8c2": "Granskningsbeslut",
+  "befbccd4c77e201f": "Skicka granskning",
   "520831ba9e62761f": "Fler personer har åtkomst till det här repot än som listas här. Be om resten på värden.",
   "49c58ff64bf64d07": "Fler personer har åtkomst till det här repot än som listas här. Sök för att hitta dem.",
   "15273266fbadf6cb": [
@@ -15166,16 +15176,6 @@
   "4b06ecc433d44388": "Ingen med åtkomst matchar det.",
   "5b111d965d62ac52": "Personerna med åtkomst kunde inte läsas.",
   "6f3a7b3922cc79e5": "Redan tillfrågad",
-  "0bfeccb3889fefd7": "Kommentar",
-  "c92c71007261fb79": "Granskningen skickades",
-  "0521b5748d7f17ca": "Begär ändringar",
-  "796008d45d7ae861": "Värden nekade granskningen. Ditt utkast finns kvar så att du kan försöka igen.",
-  "58b486c702e22919": "Sammanfatta din granskning (valfritt)",
-  "6cbed79da5c82edb": "Sammanfatta din granskning (krävs för att begära ändringar)",
-  "177da5784383d339": "Sammanfatta din granskning eller lägg till radkommentarer",
-  "fa14a558fc13996b": "Granskningssammanfattning",
-  "f0ca7f4a753eb8c2": "Granskningsbeslut",
-  "befbccd4c77e201f": "Skicka granskning",
   "3625557b4fc8ba68": "Matchad i beskrivningen",
   "ad822604a0059e71": "matchad i beskrivningen",
   "536afa69113b3cdc": "PR:er som väntar på min granskning",
@@ -21515,9 +21515,22 @@
   "e63d54d19bfab6c5": [["server"], " togs bort"],
   "3945df5ce3096fc9": ["Logga ut från ", ["server"]],
   "ca1bdac0c5379462": ["Kontrollera ", ["server"], " igen"],
-  "4f9386d0bebc066a": ["Mer för ", ["server"]],
   "68175de4e6df4d1d": ["Ta bort ", ["server"], "?"],
   "2354a8fa6832f30f": ["Slå på ", ["server"], " igen för agenter i T3 Code"],
+  "88159ef0732ea254": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " MCP-server kräver åtgärd"],
+        "other": [["count"], " MCP-servrar kräver åtgärd"]
+      }
+    ]
+  ],
+  "7acaee18e3a7470e": ["Inloggning krävs för ", ["provider"]],
+  "30a9a76e5bc07697": ["Kunde inte starta i ", ["provider"]],
+  "961326a902d7b9df": ["Ta bort ", ["server"], " från T3 Code"],
+  "84f36e855a325b37": "Agenter i T3 Code slutar läsa in den här servern. Den ursprungliga konfigurationen finns kvar. Du kan aktivera servern igen under Hittade i dina agenter.",
   "ed16b7112186fcee": "Hittade i dina agenter",
   "ac0e43322ffe0fa7": "Visa servrar från",
   "79a8700babd53540": "Redan i T3 Code.",
@@ -21552,7 +21565,7 @@
   "09699211838572a5": "Kräver inloggning",
   "4cfc9c05b5b568d7": "Andra servrar",
   "ce3e67b64d87bb9c": "Loggar ut …",
-  "b8754f7527d78d38": "Agenterna slutar få den från T3 Code, och T3 Code loggar ut från den.",
+  "1982fcdabf3508e7": "T3 Code loggar ut dig om ingen annan konfiguration använder inloggningen.",
   "e1c877654d08f0ac": "Agenterna slutar få den från T3 Code.",
   "6e033e6754f40bdd": "Slå på",
   "871c4d2ef9412bb1": "Servrar från dina agenters egna konfigurationer. När du lägger till en kopieras den till T3 Code utan att ändra deras filer.",
@@ -23362,6 +23375,10 @@
   "8d5cae422ef84b98": "Återgå till huvudfönstret för att visa webbläsaren",
   "33f48a29f21532b7": "Tråd: öppna i eget fönster",
   "4d8fc9313e363b2d": "Öppna en tråd i ett eget fönster från titelmenyn eller högerklicksmenyn.",
+  "291741e84bb0c0fd": "Ändra storlek på bifogade bilder",
+  "0385e3e3daecde0e": "Skala bifogade bilder till högst 2000px på den längsta sidan. Stäng av för att behålla originalmåtten upp till 10 MB; vissa leverantörer avvisar för stora bilder i långa trådar. Sparas på den här enheten.",
+  "1665f300c7036112": "Återställ storleksändring av bifogade bilder till standard",
+  "299583213d216715": "skala förminska 2000px original full upplösning foto skärmdump uppladdning redigerare",
   "41c31c6ea26aba37": "Organisera",
   "cdba86ce40c29852": "Lämna över",
   "1957ad8996a70911": [
@@ -23386,5 +23403,6 @@
   "020d18c320e5dd3f": "Flytta ned",
   "f706aecb14cff5d5": ["Indata: ", ["tokens"], ", ", ["cached"], " cachade"],
   "4dfea773d58f15a8": ["Indata: ", ["tokens"]],
-  "a9de1f058a7e1f55": ["Utdata: ", ["tokens"]]
+  "a9de1f058a7e1f55": ["Utdata: ", ["tokens"]],
+  "eaf3beb8101eccd9": "Inget valt"
 }

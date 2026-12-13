@@ -11300,6 +11300,16 @@
   "3a02a2fef4bc8115": "Activity",
   "2e3883e61e916493": "image",
   "ba2e438fdf4bed98": "Tool calls",
+  "63765670d612e2c0": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " active agent"],
+        "other": [["count"], " active agents"]
+      }
+    ]
+  ],
   "f4863adc6ba72b82": "Setup script",
   "573cc24c455d486e": [
     "Background setup is still running: ",
@@ -14260,18 +14270,6 @@
   ],
   "3979ff2f2d666a00": "Check that the branch still exists and is not checked out elsewhere, then try again.",
   "3b15f9504d621ef8": "The review could not be submitted",
-  "30f9faf608c0b074": [
-    [
-      "term",
-      "select",
-      {
-        "cr": "Change request",
-        "mr": "Merge request",
-        "other": "Pull request"
-      }
-    ],
-    " approved"
-  ],
   "ea920c951eb5d3d8": "Resolve conflicts",
   "d5c847f276c0b2f0": [
     ["label"],
@@ -15026,6 +15024,18 @@
   "8fa405d27bb3180a": "Pending. Sent when you submit the review",
   "2bc15e77eb0c700f": "Outdated",
   "9dde74668b73ad29": "Reply",
+  "0bfeccb3889fefd7": "Comment",
+  "c92c71007261fb79": "Review submitted",
+  "f398801cdffd7c63": "You approved",
+  "7a05b13179a956f4": "Without write access, your approval is visible but doesn't count toward required reviews.",
+  "0521b5748d7f17ca": "Request changes",
+  "796008d45d7ae861": "The host refused the review. Your draft is still here to try again.",
+  "58b486c702e22919": "Summarize your review (optional)",
+  "6cbed79da5c82edb": "Summarize your review (required to request changes)",
+  "177da5784383d339": "Summarize your review or add line comments",
+  "fa14a558fc13996b": "Review summary",
+  "f0ca7f4a753eb8c2": "Review verdict",
+  "befbccd4c77e201f": "Submit review",
   "520831ba9e62761f": "This repository has more people with access than are listed here. Ask for the rest on the host.",
   "49c58ff64bf64d07": "This repository has more people with access than are listed here. Search to find them.",
   "15273266fbadf6cb": [
@@ -15043,16 +15053,6 @@
   "4b06ecc433d44388": "Nobody with access matches that.",
   "5b111d965d62ac52": "The people with access could not be read.",
   "6f3a7b3922cc79e5": "Already asked",
-  "0bfeccb3889fefd7": "Comment",
-  "c92c71007261fb79": "Review submitted",
-  "0521b5748d7f17ca": "Request changes",
-  "796008d45d7ae861": "The host refused the review. Your draft is still here to try again.",
-  "58b486c702e22919": "Summarize your review (optional)",
-  "6cbed79da5c82edb": "Summarize your review (required to request changes)",
-  "177da5784383d339": "Summarize your review or add line comments",
-  "fa14a558fc13996b": "Review summary",
-  "f0ca7f4a753eb8c2": "Review verdict",
-  "befbccd4c77e201f": "Submit review",
   "3625557b4fc8ba68": "Matched in the description",
   "ad822604a0059e71": "matched in the description",
   "536afa69113b3cdc": "PRs Requesting My Review",
@@ -21371,9 +21371,22 @@
   "e63d54d19bfab6c5": ["Removed ", ["server"]],
   "3945df5ce3096fc9": ["Sign out of ", ["server"]],
   "ca1bdac0c5379462": ["Check ", ["server"], " again"],
-  "4f9386d0bebc066a": ["More for ", ["server"]],
   "68175de4e6df4d1d": ["Remove ", ["server"], "?"],
   "2354a8fa6832f30f": ["Turn ", ["server"], " back on for agents in T3 Code"],
+  "88159ef0732ea254": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " MCP server needs attention"],
+        "other": [["count"], " MCP servers need attention"]
+      }
+    ]
+  ],
+  "7acaee18e3a7470e": [["provider"], " needs a sign-in"],
+  "30a9a76e5bc07697": ["Failed to start in ", ["provider"]],
+  "961326a902d7b9df": ["Remove ", ["server"], " from T3 Code"],
+  "84f36e855a325b37": "Agents in T3 Code will stop loading this server. The original config stays in place. You can turn it back on under Found in your agents.",
   "ed16b7112186fcee": "Found in your agents",
   "ac0e43322ffe0fa7": "Show servers from",
   "79a8700babd53540": "Already in T3 Code.",
@@ -21408,7 +21421,7 @@
   "09699211838572a5": "Needs sign-in",
   "4cfc9c05b5b568d7": "Other servers",
   "ce3e67b64d87bb9c": "Signing out…",
-  "b8754f7527d78d38": "Agents stop getting it from T3 Code, and T3 Code signs out of it.",
+  "1982fcdabf3508e7": "T3 Code signs out unless another configuration uses this sign-in.",
   "e1c877654d08f0ac": "Agents stop getting it from T3 Code.",
   "6e033e6754f40bdd": "Turn on",
   "871c4d2ef9412bb1": "Servers from your agents' own configs. Adding one copies it to T3 Code without changing their files.",
@@ -23214,6 +23227,10 @@
   "8d5cae422ef84b98": "Return to main window to view browser",
   "33f48a29f21532b7": "Thread: Pop Out into Window",
   "4d8fc9313e363b2d": "Open a thread in its own window, from its title or right-click menu.",
+  "291741e84bb0c0fd": "Resize image attachments",
+  "0385e3e3daecde0e": "Scale attached images to at most 2000px on the longest edge. Turn off to keep original dimensions up to 10 MB; some providers reject oversized images in long threads. Saved on this device.",
+  "1665f300c7036112": "Reset image attachment resizing to default",
+  "299583213d216715": "downscale scale 2000px original full resolution photo screenshot upload composer",
   "41c31c6ea26aba37": "Organize",
   "cdba86ce40c29852": "Hand off",
   "1957ad8996a70911": [
@@ -23238,5 +23255,6 @@
   "020d18c320e5dd3f": "Move down",
   "f706aecb14cff5d5": ["Input: ", ["tokens"], ", ", ["cached"], " cached"],
   "4dfea773d58f15a8": ["Input: ", ["tokens"]],
-  "a9de1f058a7e1f55": ["Output: ", ["tokens"]]
+  "a9de1f058a7e1f55": ["Output: ", ["tokens"]],
+  "eaf3beb8101eccd9": "None selected"
 }
