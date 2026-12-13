@@ -3,8 +3,10 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it } from "@effect/vitest";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
+import * as Fiber from "effect/Fiber";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
+import * as TestClock from "effect/testing/TestClock";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import { HttpClient, HttpClientResponse } from "effect/http";
 import { autoUpdater } from "electron-updater";
@@ -131,6 +133,55 @@ it.effect.each([
       assert.equal(yield* compare(candidate, current), 1);
     }
   }).pipe(Effect.scoped),
+);
+
+it.effect("detects a descendant without downloading the comparison's file patches", () =>
+  Effect.gen(function* () {
+    const current = "0.1.15-g6968118b";
+    const candidate = "0.1.16-g8540d8ef";
+    const running = "6968118b43ce169ccf3822018c2442e1b17b744d";
+    const target = "8540d8ef43790383255067cf3068198ce2ee49a9";
+    const comparisonStarted = yield* Deferred.make<void>();
+    const http = HttpClient.make((request) => {
+      if (request.url.includes("release.json")) {
+        return Effect.succeed(
+          HttpClientResponse.fromWeb(
+            request,
+            Response.json({
+              version: candidate,
+              releaseVersion: "0.1.16.8540d8ef",
+              commit: target,
+              databaseMigration: 137,
+            }),
+          ),
+        );
+      }
+      const response =
+        new URL(request.url).searchParams.get("page") === "2"
+          ? Response.json({
+              status: "ahead",
+              ahead_by: 205,
+              behind_by: 0,
+              merge_base_commit: { sha: running },
+              commits: [],
+            })
+          : new Response(
+              new ReadableStream({
+                start(controller) {
+                  controller.enqueue(new TextEncoder().encode('{"files":['));
+                },
+              }),
+            );
+      return Deferred.succeed(comparisonStarted, undefined).pipe(
+        Effect.as(HttpClientResponse.fromWeb(request, response)),
+      );
+    });
+    const compare = makeVersionComparison(http, { version: current, commit: running });
+    const checking = yield* compare(candidate, current, target).pipe(Effect.forkChild);
+    yield* Deferred.await(comparisonStarted);
+    yield* TestClock.adjust("15 seconds");
+    assert.equal(yield* Fiber.join(checking), 1);
+  }),
 );
 
 it.effect("uses release metadata to complete ancestry checks for legacy short identities", () =>

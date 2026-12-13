@@ -64,8 +64,12 @@ prove are descendants of the installed commit; hashes never determine version
 order. Identity document requests follow bounded HTTP redirects to GitHub's release
 asset storage before checking the final status and validating metadata; a redirect
 loop or an invalid final document still fails the check. Download replacement,
-recovery and remote update targets use that same
-ordering. Legacy builds with independent
+recovery and remote update targets use that same ordering. Ancestry checks request
+a later comparison page: GitHub repeats the commit relationship summary there
+without the first page's file patches, so a large source change does not force the
+updater to download diffs within its identity-check timeout. Request traces
+distinguish release metadata from commit comparison failures.
+Legacy builds with independent
 three-part versions can transition by their embedded full commit rather than by
 their unrelated version number. Older installed updater code needs a manual
 upgrade to adopt this comparison. Existing three-part release metadata remains

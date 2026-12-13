@@ -45,6 +45,9 @@ export const makeVersionComparison = (
   const orders = new Map<string, number>();
   const running = parseForkReleaseVersion(current.version);
   const readDocument = Effect.fn("desktop.updates.readIdentityDocument")(function* (url: string) {
+    yield* Effect.annotateCurrentSpan({
+      document: url.includes("/compare/") ? "commit-comparison" : "release-metadata",
+    });
     const response = yield* identityHttp.get(url, {
       headers: { Accept: "application/vnd.github+json", "User-Agent": "oh-my-t3code-updater" },
     });
@@ -152,8 +155,9 @@ export const makeVersionComparison = (
     const cachedOrder = orders.get(key);
     if (cachedOrder !== undefined) return cachedOrder;
     if (orders.size >= 64) orders.clear();
+    // GitHub includes file patches only on page 1; later pages retain the ancestry summary.
     const comparison = yield* readDocument(
-      `https://api.github.com/repos/${CLI_RELEASE_REPOSITORY}/compare/${source}...${target}?per_page=1`,
+      `https://api.github.com/repos/${CLI_RELEASE_REPOSITORY}/compare/${source}...${target}?per_page=1&page=2`,
     ).pipe(Effect.flatMap(decodeComparison));
     if (
       comparison.status === "ahead" &&
