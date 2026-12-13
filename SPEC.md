@@ -147,12 +147,20 @@ rather than ordering commit hashes. Recreated worktrees retain pending setup on
 disk across failed hooks, stopped turns and restarts, including project-local
 worktrees.
 
-Composer undo history survives switching chats. Web, desktop and both mobile
+Composer undo history survives switching chats. Web and desktop let Tab and
+Shift+Tab indent every selected list line, keep queued follow-ups in order between
+turns, and retain the followed chat position as panels resize. Find in thread
+remains responsive for long literal search patterns and supports stepping through
+matches with the platform's forward and backward find shortcuts.
+Web, desktop and both mobile
 clients let users disable image attachment resizing, preserving original images
 when selected. Terminal composition previews input-method text at the cursor
 before committing it to the shell.
 
 Automatic project pulls operate on tracked default branches without local commits.
+Their background status fetches catch up after another Git operation releases a
+busy remote. Onboarding preserves an existing origin URL rather than replacing
+the repository's identity.
 Repeated Git status failures back off separately for each checkout; slow scans
 also delay their next attempt, keeping unavailable or large workspaces from
 continually consuming background Git capacity.
@@ -192,6 +200,10 @@ not reopen the popup until the user asks.
 The chat status groups watched pull requests into one activity indicator across
 clients. Relay activity updates are bounded per environment, and hosts back off
 when the relay reports that the environment has reached its limit.
+
+Linked GitLab issues refresh their summaries in bounded batches without loading
+each issue's discussion. Opening an issue still loads its full details on demand;
+self-hosted HTTP protocol and port resolution continue to apply to both paths.
 
 GitLab merge request watches fingerprint individual job identities, statuses and
 failure allowances alongside pipeline totals and downstream pipeline states. A
