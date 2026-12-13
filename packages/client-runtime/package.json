@@ -4,6 +4,7 @@
   "type": "module",
   "exports": {
     "./local-review-activity": "./src/localReviewActivity.ts",
+    "./mobile-terminal-input": "./src/mobileTerminalInput.ts",
     "./read-aloud": "./src/readAloud.ts",
     "./welcome-motion": "./src/welcomeMotion.ts",
     "./navigation-entries": {

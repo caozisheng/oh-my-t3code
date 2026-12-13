@@ -11541,6 +11541,16 @@
   "3a02a2fef4bc8115": "Activité",
   "2e3883e61e916493": "image",
   "ba2e438fdf4bed98": "Appels d’outils",
+  "63765670d612e2c0": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " agent actif"],
+        "other": [["count"], " agents actifs"]
+      }
+    ]
+  ],
   "f4863adc6ba72b82": "Script de configuration",
   "573cc24c455d486e": [
     "La configuration en arrière-plan est toujours en cours : ",
@@ -14529,17 +14539,6 @@
   ],
   "3979ff2f2d666a00": "Vérifiez que la branche existe toujours et qu’elle n’est pas utilisée ailleurs, puis réessayez.",
   "3b15f9504d621ef8": "Impossible de soumettre la revue",
-  "30f9faf608c0b074": [
-    [
-      "term",
-      "select",
-      {
-        "cr": "Demande de modification approuvée",
-        "mr": "Merge request approuvée",
-        "other": "Pull request approuvée"
-      }
-    ]
-  ],
   "ea920c951eb5d3d8": "Résoudre les conflits",
   "d5c847f276c0b2f0": [
     ["label"],
@@ -15288,6 +15287,18 @@
   "8fa405d27bb3180a": "En attente. Envoyé quand vous soumettez la revue",
   "2bc15e77eb0c700f": "Obsolète",
   "9dde74668b73ad29": "Répondre",
+  "0bfeccb3889fefd7": "Commenter",
+  "c92c71007261fb79": "Revue soumise",
+  "f398801cdffd7c63": "Vous avez approuvé",
+  "7a05b13179a956f4": "Sans accès en écriture, votre approbation est visible mais ne compte pas pour les revues requises.",
+  "0521b5748d7f17ca": "Demander des modifications",
+  "796008d45d7ae861": "L’hôte a refusé la revue. Votre brouillon est toujours là pour réessayer.",
+  "58b486c702e22919": "Résumez votre revue (facultatif)",
+  "6cbed79da5c82edb": "Résumez votre revue (obligatoire pour demander des modifications)",
+  "177da5784383d339": "Résumez votre revue ou ajoutez des commentaires de ligne",
+  "fa14a558fc13996b": "Résumé de la revue",
+  "f0ca7f4a753eb8c2": "Verdict de la revue",
+  "befbccd4c77e201f": "Soumettre la revue",
   "520831ba9e62761f": "Ce dépôt a plus de personnes ayant accès que celles listées ici. Demandez les autres sur l’hôte.",
   "49c58ff64bf64d07": "Ce dépôt a plus de personnes ayant accès que celles listées ici. Lancez une recherche pour les trouver.",
   "15273266fbadf6cb": [
@@ -15305,16 +15316,6 @@
   "4b06ecc433d44388": "Aucune personne ayant accès ne correspond.",
   "5b111d965d62ac52": "Impossible de lire la liste des personnes ayant accès.",
   "6f3a7b3922cc79e5": "Déjà sollicité",
-  "0bfeccb3889fefd7": "Commenter",
-  "c92c71007261fb79": "Revue soumise",
-  "0521b5748d7f17ca": "Demander des modifications",
-  "796008d45d7ae861": "L’hôte a refusé la revue. Votre brouillon est toujours là pour réessayer.",
-  "58b486c702e22919": "Résumez votre revue (facultatif)",
-  "6cbed79da5c82edb": "Résumez votre revue (obligatoire pour demander des modifications)",
-  "177da5784383d339": "Résumez votre revue ou ajoutez des commentaires de ligne",
-  "fa14a558fc13996b": "Résumé de la revue",
-  "f0ca7f4a753eb8c2": "Verdict de la revue",
-  "befbccd4c77e201f": "Soumettre la revue",
   "3625557b4fc8ba68": "Trouvé dans la description",
   "ad822604a0059e71": "trouvé dans la description",
   "536afa69113b3cdc": "PR qui demandent ma revue",
@@ -21735,9 +21736,22 @@
   "e63d54d19bfab6c5": [["server"], " retiré"],
   "3945df5ce3096fc9": ["Se déconnecter de ", ["server"]],
   "ca1bdac0c5379462": ["Revérifier ", ["server"]],
-  "4f9386d0bebc066a": ["Plus d’options pour ", ["server"]],
   "68175de4e6df4d1d": ["Retirer ", ["server"], " ?"],
   "2354a8fa6832f30f": ["Réactiver ", ["server"], " pour les agents dans T3 Code"],
+  "88159ef0732ea254": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " serveur MCP requiert votre attention"],
+        "other": [["count"], " serveurs MCP requièrent votre attention"]
+      }
+    ]
+  ],
+  "7acaee18e3a7470e": ["Connexion requise pour ", ["provider"]],
+  "30a9a76e5bc07697": ["Échec du démarrage dans ", ["provider"]],
+  "961326a902d7b9df": ["Retirer ", ["server"], " de T3 Code"],
+  "84f36e855a325b37": "Les agents de T3 Code ne chargeront plus ce serveur. La configuration d’origine est conservée. Vous pouvez le réactiver dans « Trouvés dans vos agents ».",
   "ed16b7112186fcee": "Trouvés dans vos agents",
   "ac0e43322ffe0fa7": "Afficher les serveurs de",
   "79a8700babd53540": "Déjà dans T3 Code.",
@@ -21772,7 +21786,7 @@
   "09699211838572a5": "Connexion requise",
   "4cfc9c05b5b568d7": "Autres serveurs",
   "ce3e67b64d87bb9c": "Déconnexion…",
-  "b8754f7527d78d38": "Les agents ne le reçoivent plus de T3 Code, et T3 Code s’y déconnecte.",
+  "1982fcdabf3508e7": "T3 Code vous déconnecte sauf si une autre configuration utilise cette connexion.",
   "e1c877654d08f0ac": "Les agents ne le reçoivent plus de T3 Code.",
   "6e033e6754f40bdd": "Activer",
   "871c4d2ef9412bb1": "Serveurs issus des propres configurations de vos agents. En ajouter un le copie dans T3 Code sans modifier leurs fichiers.",
@@ -23628,6 +23642,10 @@
   "8d5cae422ef84b98": "Revenir à la fenêtre principale pour voir le navigateur",
   "33f48a29f21532b7": "Fil : détacher dans une fenêtre",
   "4d8fc9313e363b2d": "Ouvrez un fil dans sa propre fenêtre, depuis le menu de son titre ou par un clic droit.",
+  "291741e84bb0c0fd": "Redimensionner les images jointes",
+  "0385e3e3daecde0e": "Redimensionne les images jointes à 2000px maximum sur le côté le plus long. Désactivez pour conserver les dimensions d’origine jusqu’à 10 Mo ; certains fournisseurs refusent les images trop grandes dans les longs fils. Enregistré sur cet appareil.",
+  "1665f300c7036112": "Réinitialiser le redimensionnement des images jointes par défaut",
+  "299583213d216715": "redimensionner réduire 2000px original pleine résolution photo capture envoi éditeur",
   "41c31c6ea26aba37": "Organiser",
   "cdba86ce40c29852": "Transférer",
   "1957ad8996a70911": [
@@ -23652,5 +23670,6 @@
   "020d18c320e5dd3f": "Descendre",
   "f706aecb14cff5d5": ["Entrée : ", ["tokens"], ", ", ["cached"], " en cache"],
   "4dfea773d58f15a8": ["Entrée : ", ["tokens"]],
-  "a9de1f058a7e1f55": ["Sortie : ", ["tokens"]]
+  "a9de1f058a7e1f55": ["Sortie : ", ["tokens"]],
+  "eaf3beb8101eccd9": "Aucune sélection"
 }
