@@ -117,6 +117,14 @@ describe("V2 preview upgrade", () => {
         [136, "RefreshLinkLabelSearchText"],
         [137, "ScheduledTaskGateScript"],
         [138, "DropUnusedNodeAndTurnItemIndexes"],
+        [139, "EffectClaimIndex"],
+        [140, "ActiveShellIndexDelegatedFrom"],
+        [141, "TurnItemFoldPlanningIndexes"],
+        [142, "LimitRecoveryWakeIndex"],
+        [143, "PendingHandoffIndex"],
+        [144, "ThreadWorktreeLookupIndex"],
+        [145, "IssueThreadIndex"],
+        [146, "ScheduledTaskSendMode"],
       ]);
       assert.deepStrictEqual(yield* runMigrations(), []);
       yield* sql`INSERT INTO local_review_policies (thread_id, policy_json) VALUES ('preview-thread', '{}')`;

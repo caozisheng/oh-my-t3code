@@ -97,7 +97,8 @@ metadata before uploading packages, then the Linux updater feed. Retries replace
 Linux assets while preserving Windows assets, compatibility metadata and latest
 release selection. Linux and Windows workflows serialize publication to shared
 stable releases through one concurrency group. Linux ARM64 is outside this
-workflow's scope. The Linux release invokes the dedicated packaging command,
+workflow's scope. User-owned extracted AppImage installations offer a manual
+update from the fork's releases page instead of invoking the installer. The Linux release invokes the dedicated packaging command,
 which selects x64; the workflow supplies version and output settings without
 repeating the command's architecture option.
 
@@ -128,9 +129,10 @@ cancellation to its caller. Deleting a thread preserves a worktree still used by
 another thread, including a thread nested inside that worktree.
 
 Experimental thread groups organize related threads across projects and linked
-machines when enabled on each host. Web and desktop manage group membership;
-mobile displays it. Disabling the setting hides groups without discarding them.
-Direct pairing of a route discovered through T3 Connect creates a renewable host
+machines when enabled on each host. Web, desktop and Nitro mobile manage group membership;
+the React Native client displays it. Disabling the setting hides groups without discarding them.
+The Nitro client also manages collapsible thread groups and provides its thread's
+activity view and title actions. Direct pairing of a route discovered through T3 Connect creates a renewable host
 pairing bound to the device's session key, so the route can survive relay outages.
 Signing out or switching Connect accounts removes these routes from the client.
 
@@ -160,6 +162,9 @@ recovery offers retain the fork's verified release identity and commit ancestry
 rather than ordering commit hashes. Recreated worktrees retain pending setup on
 disk across failed hooks, stopped turns and restarts, including project-local
 worktrees.
+
+Task lists retain nested steps and stop showing a completed reporter run as active;
+a resumed reporter run restores its recorded task statuses.
 
 Composer undo history survives switching chats. Web and desktop let Tab and
 Shift+Tab indent every selected list line, keep queued follow-ups in order between
@@ -330,7 +335,9 @@ runners and bounded mirror failover for build dependencies. Published database
 migration identities remain stable; incoming upstream migrations with colliding
 identifiers are appended after existing fork migrations.
 The unused projection indexes are dropped by migration 138, preserving the
-published local-review and scheduled-task migration identities.
+published local-review and scheduled-task migration identities. Incoming query
+indexes and scheduled delivery mode are appended as migrations 139–146. Startup
+progress identifies the large fold-index migration before it runs.
 The upstream ban on mocks in new tests also applies to this fork. Its existing
 mock-based regression suites remain in the explicit legacy baseline, preserving
 their coverage while new suites use real layers, Story tests or scenarios.

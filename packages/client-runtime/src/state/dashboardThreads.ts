@@ -19,6 +19,9 @@ export const DASHBOARD_STATUS_LABELS = {
   offline: msg({ context: "connection status" })`Offline`,
   approval: msg({ context: "thread status, waiting for approval" })`Approval`,
   input: msg({ context: "thread status, waiting for user input" })`Input`,
+  action: msg({
+    context: "thread status, the agent waits until the user does something outside the thread",
+  })`Needs you`,
   request: msg({ context: "thread status, a guest request is waiting" })`Request`,
   preparing: msg({ context: "thread status, its workspace is being set up" })`Setting up`,
   working: msg({ context: "thread status" })`Working`,

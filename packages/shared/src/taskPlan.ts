@@ -1,6 +1,7 @@
 import type {
   OrchestrationV2PlanArtifact,
   OrchestrationV2PlanStep,
+  OrchestrationV2RunStatus,
   RunId,
 } from "@t3tools/contracts";
 
@@ -42,10 +43,23 @@ export function currentPlanTask(steps: ReadonlyArray<OrchestrationV2PlanStep>) {
   );
 }
 
+const TASK_LIST_LIVE_RUN_STATUSES = new Set<OrchestrationV2RunStatus>([
+  "preparing",
+  "queued",
+  "starting",
+  "running",
+  "waiting",
+]);
+
 // Snapshots do not load plans in run order, so the run ordinal decides which list is newest.
+// A later run can report an earlier list; older servers omit that reporter identity.
 export function findLatestTaskList(
   projection: {
-    readonly runs: ReadonlyArray<{ readonly id: RunId; readonly ordinal: number }>;
+    readonly runs: ReadonlyArray<{
+      readonly id: RunId;
+      readonly ordinal: number;
+      readonly status: OrchestrationV2RunStatus;
+    }>;
     readonly plans: ReadonlyArray<OrchestrationV2PlanArtifact>;
   } | null,
 ): TaskListPlan | null {
@@ -63,5 +77,25 @@ export function findLatestTaskList(
       latest = plan;
     }
   }
-  return latest === null || latest.steps.length === 0 ? null : latest;
+  if (latest === null || latest.steps.length === 0) return null;
+  const isLive = (run: { readonly status: OrchestrationV2RunStatus }) =>
+    TASK_LIST_LIVE_RUN_STATUSES.has(run.status);
+  const reporterId = latest.reportedByRunId ?? latest.runId;
+  const reporter = projection.runs.find((run) => run.id === reporterId);
+  if (reporter === undefined || isLive(reporter)) return latest;
+  if (latest.reportedByRunId === undefined && projection.runs.some(isLive)) return latest;
+  return {
+    ...latest,
+    steps: latest.steps.map((task) => ({
+      ...task,
+      status: task.status === "running" ? "pending" : task.status,
+      ...(task.substeps
+        ? {
+            substeps: task.substeps.map((step) =>
+              step.status === "running" ? { ...step, status: "pending" } : step,
+            ),
+          }
+        : {}),
+    })),
+  };
 }
