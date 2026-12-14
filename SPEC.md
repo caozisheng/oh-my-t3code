@@ -57,7 +57,21 @@ and exactly eight source commit characters with a dot, such as `0.1.15.01234567`
 Desktop tags use `v<identity>`; Android and macOS keep their platform prefixes.
 Desktop installation versions use the same identity as legal SemVer
 `X.Y.Z-g<sha8>`. Release metadata and updater manifests bind that version to the
-full source commit. Packaged desktop identity embeds that same full commit so the
+full source commit. Packaged stable Windows x64 fork builds discover candidates
+through a five-second unauthenticated GitHub `releases/latest` request shortly
+after startup readiness and then on a jittered six-hour cadence. Only a
+published stable `vX.Y.Z.<sha8>` tag with the exact existing Windows installer and
+`latest.yml` is accepted. Numeric `X.Y.Z` determines ordering, and a different SHA
+at the same triplet is an update. Lower triplets are never offered. The validated
+tag pins electron-updater's generic feed to that release; the manifest's internal
+version and full commit must match its tag. Electron continues to own installer
+checksum verification, downloads and coordinated installation. This Windows path
+does not request release identity documents or GitHub commit comparisons, and
+failed discovery is reported as a failed check rather than as up-to-date. Mock
+updates, managed mirrors, other platforms and other channels keep their existing
+feed and comparison paths.
+
+On those existing paths, packaged desktop identity embeds the full commit so the
 updater can verify ancestry against the installed build. The updater rejects
 mismatched identities, upstream version regressions and commits that GitHub cannot
 prove are descendants of the installed commit; hashes never determine version

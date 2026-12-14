@@ -117,6 +117,12 @@ describe("desktop update UI helpers", () => {
       );
     },
   );
+
+  it("maps the installed fork version to its strict GitHub release tag", () => {
+    expect(
+      getDesktopUpdateReleaseUrl("0.1.16-g8540d8ef", "https://github.com/caozisheng/oh-my-t3code"),
+    ).toBe("https://github.com/caozisheng/oh-my-t3code/releases/tag/v0.1.16.8540d8ef");
+  });
 });
 
 describe("canCheckForUpdate", () => {

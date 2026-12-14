@@ -35,6 +35,67 @@ const nextPublishedState = (emit: () => void) =>
   });
 
 describe("DesktopUpdates", () => {
+  it.effect(
+    "discovers Windows releases through latest and keeps Electron download and install",
+    () => {
+      const version = "0.1.16-g8540d8ef";
+      const harness = makeHarness({
+        platform: "win32",
+        appVersion: "0.1.15-g6968118b",
+        env: { T3CODE_DESKTOP_MOCK_UPDATES: "false" },
+        latestRelease: {
+          tag_name: "v0.1.16.8540d8ef",
+          draft: false,
+          prerelease: false,
+          assets: [
+            { name: "oh-my-t3code-0.1.16-g8540d8ef-8540d8ef.exe", size: 1024 },
+            { name: "latest.yml", size: 128 },
+          ],
+        },
+        checkForUpdates: Effect.sync(() => harness.emit("update-available", { version })),
+        downloadUpdate: Effect.sync(() => harness.emit("update-downloaded", { version })),
+      });
+      return Effect.scoped(
+        Effect.gen(function* () {
+          const updates = yield* DesktopUpdates.DesktopUpdates;
+          yield* updates.configure;
+          yield* updates.check("menu");
+          yield* flushCallbacks;
+          assert.equal((yield* updates.getState).availableVersion, version);
+          assert.deepEqual(harness.httpRequests, [
+            "https://api.github.com/repos/caozisheng/oh-my-t3code/releases/latest",
+          ]);
+          assert.deepEqual(harness.feedUrls().at(-1), {
+            provider: "generic",
+            url: "https://github.com/caozisheng/oh-my-t3code/releases/download/v0.1.16.8540d8ef",
+          });
+          assert.equal(yield* updates.compareVersions(version, "0.1.15-g6968118b"), 1);
+          assert.equal(
+            yield* harness.validateOffer(version, "0.1.15-g6968118b", "8540d8ef" + "a".repeat(32)),
+            1,
+          );
+          for (const offer of [
+            { version: "0.1.16-g12345678", commit: "8540d8ef" + "a".repeat(32) },
+            { version, commit: "12345678" + "a".repeat(32) },
+            { version, commit: null },
+          ]) {
+            const error = yield* harness
+              .validateOffer(offer.version, "0.1.15-g6968118b", offer.commit)
+              .pipe(Effect.flip);
+            assert.match(error.message, /does not match/);
+          }
+          yield* updates.download;
+          yield* flushCallbacks;
+          assert.equal((yield* updates.getState).downloadedVersion, version);
+          assert.equal(harness.downloadCount(), 1);
+          yield* updates.install;
+          assert.equal(harness.quitAndInstalls(), 1);
+          assert.isTrue(harness.httpRequests.every((url) => url.endsWith("/releases/latest")));
+        }),
+      ).pipe(Effect.provide(harness.layer));
+    },
+  );
+
   it.effect("uses fork Releases and refuses nightly under the shipping policy", () => {
     const harness = makeHarness({
       env: { T3CODE_DESKTOP_MOCK_UPDATES: "false" },
@@ -190,6 +251,68 @@ describe("DesktopUpdates", () => {
         assert.equal(harness.checkCount(), 3);
       }),
     ).pipe(Effect.provide(Layer.merge(TestClock.layer(), harness.layer)));
+  });
+
+  it.effect("checks the stable Windows fork release after a jittered six-hour interval", () => {
+    const harness = makeHarness({
+      platform: "win32",
+      appVersion: "0.1.15-g6968118b",
+      env: { T3CODE_DESKTOP_MOCK_UPDATES: "false" },
+      latestRelease: {
+        tag_name: "v0.1.16.8540d8ef",
+        draft: false,
+        prerelease: false,
+        assets: [
+          { name: "oh-my-t3code-0.1.16-g8540d8ef-8540d8ef.exe", size: 1024 },
+          { name: "latest.yml", size: 128 },
+        ],
+      },
+    });
+
+    return Effect.scoped(
+      Effect.gen(function* () {
+        const updates = yield* DesktopUpdates.DesktopUpdates;
+        yield* updates.configure;
+        yield* TestClock.adjust("15 seconds");
+        assert.equal(harness.httpRequests.length, 1);
+
+        yield* TestClock.adjust("5 hours");
+        assert.equal(harness.httpRequests.length, 1);
+
+        yield* TestClock.adjust("2 hours");
+        assert.equal(harness.httpRequests.length, 2);
+        assert.deepEqual(harness.httpRequests, [
+          "https://api.github.com/repos/caozisheng/oh-my-t3code/releases/latest",
+          "https://api.github.com/repos/caozisheng/oh-my-t3code/releases/latest",
+        ]);
+        assert.equal(harness.checkCount(), 2);
+      }),
+    ).pipe(Effect.provide(Layer.merge(TestClock.layer(), harness.layer)));
+  });
+
+  it.effect("does not report up-to-date when latest release metadata is unusable", () => {
+    const harness = makeHarness({
+      platform: "win32",
+      appVersion: "0.1.15-g6968118b",
+      env: { T3CODE_DESKTOP_MOCK_UPDATES: "false" },
+      latestRelease: {
+        tag_name: "v0.1.16.8540d8ef",
+        draft: true,
+        prerelease: false,
+        assets: [],
+      },
+    });
+    return Effect.scoped(
+      Effect.gen(function* () {
+        const updates = yield* DesktopUpdates.DesktopUpdates;
+        yield* updates.configure;
+        const result = yield* updates.check("menu");
+        assert.isTrue(result.checked);
+        assert.equal(result.state.status, "error");
+        assert.isNotNull(result.state.message);
+        assert.equal(harness.checkCount(), 0);
+      }),
+    ).pipe(Effect.provide(harness.layer));
   });
 
   it.effect("keeps an offered update and retries once when a poll fails", () => {
