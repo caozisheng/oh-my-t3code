@@ -22,6 +22,7 @@ import * as Option from "effect/Option";
 import * as PubSub from "effect/PubSub";
 import * as Queue from "effect/Queue";
 import * as Ref from "effect/Ref";
+import * as Random from "effect/Random";
 import * as Schedule from "effect/Schedule";
 import * as Schema from "effect/Schema";
 import * as Scope from "effect/Scope";
@@ -46,8 +47,23 @@ import {
   normalizeDesktopUpdateReleaseNotes,
   releaseNotesOfOfferedVersion,
 } from "./releaseNotes.ts";
-import { CLI_RELEASE_REPOSITORY, desktopUpdateChannelOf } from "@t3tools/shared/cliRelease";
-import { decodePackageIdentity, makeVersionComparison } from "./forkUpdates.ts";
+import {
+  CLI_RELEASE_REPOSITORY,
+  desktopUpdateChannelOf,
+  parseForkReleaseVersion,
+} from "@t3tools/shared/cliRelease";
+import {
+  decodePackageIdentity,
+  ForkUpdateIdentityError,
+  makeVersionComparison,
+} from "./forkUpdates.ts";
+import { forkUpdatesEnabled } from "./forkUpdate/enablement.ts";
+import { fetchLatestForkRelease } from "./forkUpdate/releaseFetch.ts";
+import {
+  compareForkVersionStrings,
+  forkReleaseFeedUrl,
+  type ForkRelease,
+} from "./forkUpdate/release.ts";
 import {
   createInitialDesktopUpdateState,
   reduceDesktopUpdateStateOnCheckFailure,
@@ -413,6 +429,19 @@ export const make = Effect.gen(function* () {
   const desktopSettings = yield* DesktopAppSettings.DesktopAppSettings;
   const policy = yield* DesktopUpdatePolicy.DesktopUpdatePolicy;
   const http = yield* HttpClient.HttpClient;
+  // Managed mirrors and local update fixtures retain their existing discovery rules.
+  const usesForkReleaseDiscovery =
+    forkUpdatesEnabled({
+      isPackaged: environment.isPackaged && !environment.isDevelopment,
+      version: environment.appVersion,
+      platform: environment.platform,
+      arch: environment.runtimeInfo.appArch,
+      artifactTestSeam: config.disableAutoUpdate,
+      channel: desktopUpdateChannelOf(environment.appVersion),
+    }) &&
+    policy.feedUrl === undefined &&
+    !(config.mockUpdates && policy.message === null);
+  const latestForkReleaseRef = yield* Ref.make<Option.Option<ForkRelease>>(Option.none());
   const commit = yield* fileSystem
     .readFileString(environment.path.join(environment.appRoot, "package.json"))
     .pipe(
@@ -425,7 +454,12 @@ export const make = Effect.gen(function* () {
     commit,
   });
   const compareVersions = (candidate: string, reference: string) =>
-    compareVersionsStrict(candidate, reference).pipe(
+    (usesForkReleaseDiscovery &&
+    parseForkReleaseVersion(candidate) !== undefined &&
+    parseForkReleaseVersion(reference) !== undefined
+      ? Effect.succeed(compareForkVersionStrings(candidate, reference))
+      : compareVersionsStrict(candidate, reference)
+    ).pipe(
       Effect.catchCause((cause) =>
         logUpdaterWarning("could not prove update version order", {
           cause: describeUpdateErrorCause(cause),
@@ -518,7 +552,10 @@ export const make = Effect.gen(function* () {
   const hasUpdateFeedConfig = Ref.get(appUpdateYmlConfigRef).pipe(
     Effect.map(
       (appUpdateYmlConfig) =>
-        Option.isSome(appUpdateYmlConfig) || mockUpdates || policy.feedUrl !== undefined,
+        usesForkReleaseDiscovery ||
+        Option.isSome(appUpdateYmlConfig) ||
+        mockUpdates ||
+        policy.feedUrl !== undefined,
     ),
   );
 
@@ -614,6 +651,10 @@ export const make = Effect.gen(function* () {
     channel: DesktopUpdateChannel,
   ) {
     yield* Effect.annotateCurrentSpan({ channel });
+    if (usesForkReleaseDiscovery && channel !== "latest") {
+      const [owner, repo] = CLI_RELEASE_REPOSITORY.split("/") as [string, string];
+      yield* electronUpdater.setFeedURL({ provider: "github", owner, repo });
+    }
     const allowsPrerelease = channel === "nightly";
     yield* electronUpdater.setChannel(channel);
     yield* electronUpdater.setAllowPrerelease(allowsPrerelease);
@@ -632,6 +673,18 @@ export const make = Effect.gen(function* () {
   const runUpdaterCheck = Effect.fn("desktop.updates.runUpdaterCheck")(function* (
     allowDowngrade: boolean,
   ) {
+    const state = yield* Ref.get(updateStateRef);
+    if (usesForkReleaseDiscovery && state.channel === "latest") {
+      const release = yield* fetchLatestForkRelease(http).pipe(
+        Effect.mapError(
+          (cause) =>
+            new ElectronUpdater.ElectronUpdaterCheckForUpdatesError({ channel: "latest", cause }),
+        ),
+      );
+      yield* Ref.set(latestForkReleaseRef, Option.some(release));
+      yield* electronUpdater.setFeedURL({ provider: "generic", url: forkReleaseFeedUrl(release) });
+      yield* logUpdaterInfo("using latest stable Windows release", { version: release.version });
+    }
     const restoreDowngrade = yield* electronUpdater.allowDowngrade;
     if (allowDowngrade) yield* electronUpdater.setAllowDowngrade(true);
     return yield* electronUpdater.checkForUpdates.pipe(
@@ -758,8 +811,12 @@ export const make = Effect.gen(function* () {
           }),
         );
         // That earlier result can be older than the version a recovery must restore.
-        if (!checked && minimumVersion !== undefined) {
-          yield* failDownload(`Could not check for ${minimumVersion} again.`);
+        if (!checked && (minimumVersion !== undefined || usesForkReleaseDiscovery)) {
+          yield* failDownload(
+            minimumVersion === undefined
+              ? "Could not verify the latest Windows release again."
+              : `Could not check for ${minimumVersion} again.`,
+          );
           return { accepted: true, completed: false };
         }
       }
@@ -1214,7 +1271,24 @@ export const make = Effect.gen(function* () {
       Effect.sleep(AUTO_UPDATE_STARTUP_DELAY).pipe(Effect.andThen(poll)),
     );
     yield* forkPoller("poll", (poll) =>
-      Effect.sleep(AUTO_UPDATE_POLL_INTERVAL).pipe(Effect.andThen(poll), Effect.forever),
+      Effect.suspend(() =>
+        Ref.get(updateStateRef).pipe(
+          Effect.flatMap((state) =>
+            Effect.gen(function* () {
+              const jitter =
+                usesForkReleaseDiscovery && state.channel === "latest"
+                  ? 0.9 + (yield* Random.next) * 0.2
+                  : undefined;
+              yield* Effect.sleep(
+                jitter === undefined
+                  ? AUTO_UPDATE_POLL_INTERVAL
+                  : Duration.millis(Math.round(6 * 60 * 60 * 1_000 * jitter)),
+              );
+            }),
+          ),
+          Effect.andThen(poll),
+        ),
+      ).pipe(Effect.forever),
     );
     // A machine that slept through releases checks when it wakes, not at the next interval.
     const resumes = yield* Queue.sliding<void>(1);
@@ -1432,6 +1506,23 @@ export const make = Effect.gen(function* () {
       const context = yield* Effect.context<never>();
       yield* electronUpdater.setVersionComparison(
         Effect.fn("desktop.updates.validateOffer")(function* (candidate, reference, offeredCommit) {
+          if (usesForkReleaseDiscovery && (yield* Ref.get(updateStateRef)).channel === "latest") {
+            const release = yield* Ref.get(latestForkReleaseRef);
+            if (
+              Option.isNone(release) ||
+              candidate !== release.value.version ||
+              offeredCommit === null ||
+              !/^[0-9a-f]{40}$/.test(offeredCommit) ||
+              !offeredCommit.startsWith(release.value.sha)
+            ) {
+              return yield* new ForkUpdateIdentityError({
+                reason: "The updater manifest does not match the checked release.",
+              });
+            }
+            const floor = yield* Ref.get(releaseFloorRef);
+            if (Option.isSome(floor) && candidate !== floor.value) return -1;
+            return compareForkVersionStrings(candidate, reference);
+          }
           const order = yield* compareVersionsStrict(candidate, reference, offeredCommit);
           if (order <= 0) return order;
           // Resolve the floor before electron-updater emits its synchronous result event.

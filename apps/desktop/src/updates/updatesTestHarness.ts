@@ -8,7 +8,7 @@ import * as FileSystem from "effect/FileSystem";
 import * as PlatformError from "effect/PlatformError";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
-import { HttpClient } from "effect/http";
+import { HttpClient, HttpClientResponse } from "effect/http";
 
 import * as DesktopBackendPool from "../backend/DesktopBackendPool.ts";
 import * as DesktopConfig from "../app/DesktopConfig.ts";
@@ -49,6 +49,8 @@ export interface UpdatesHarnessOptions {
   readonly savedChannel?: DesktopAppSettings.DesktopSettings["updateChannel"];
   /** Adds a WSL backend beside the primary, as on a Windows host with WSL enabled. */
   readonly wslBackend?: boolean;
+  /** Public latest-release response for the stable Windows discovery path. */
+  readonly latestRelease?: unknown;
 }
 
 export function makeHarness(options: UpdatesHarnessOptions = {}) {
@@ -62,6 +64,10 @@ export function makeHarness(options: UpdatesHarnessOptions = {}) {
   const listeners = new Map<string, Set<(...args: readonly unknown[]) => void>>();
   const sentStates: DesktopUpdateState[] = [];
   const installSteps: string[] = [];
+  const httpRequests: string[] = [];
+  let versionComparison:
+    | Parameters<ElectronUpdater.ElectronUpdater["Service"]["setVersionComparison"]>[0]
+    | undefined;
 
   const addListener = (eventName: string, listener: (...args: readonly unknown[]) => void) => {
     const eventListeners = listeners.get(eventName) ?? new Set();
@@ -98,7 +104,10 @@ export function makeHarness(options: UpdatesHarnessOptions = {}) {
       Effect.sync(() => {
         fullChangelog = value;
       }),
-    setVersionComparison: () => Effect.void,
+    setVersionComparison: (compare) =>
+      Effect.sync(() => {
+        versionComparison = compare;
+      }),
     setDisableDifferentialDownload: () => options.setDisableDifferentialDownload ?? Effect.void,
     checkForUpdates: Effect.sync(() => {
       checkCount += 1;
@@ -319,7 +328,14 @@ export function makeHarness(options: UpdatesHarnessOptions = {}) {
     Layer.provide(
       Layer.succeed(
         HttpClient.HttpClient,
-        HttpClient.make(() => Effect.die("Unexpected update identity request")),
+        HttpClient.make((request) => {
+          httpRequests.push(request.url);
+          return options.latestRelease === undefined
+            ? Effect.die("Unexpected update identity request")
+            : Effect.succeed(
+                HttpClientResponse.fromWeb(request, Response.json(options.latestRelease)),
+              );
+        }),
       ),
     ),
     Layer.provide(layerFileSystem),
@@ -362,6 +378,13 @@ export function makeHarness(options: UpdatesHarnessOptions = {}) {
     previousInstallRecord: () => previousInstallRecord,
     downloadCount: () => downloadCount,
     feedUrls: (): ElectronUpdater.ElectronUpdaterFeedUrl[] => feedUrls,
+    httpRequests,
+    validateOffer: (candidate: string, reference: string, commit: string | null) =>
+      Effect.suspend(() =>
+        versionComparison
+          ? versionComparison(candidate, reference, commit)
+          : Effect.die("Updater version comparison has not been configured"),
+      ),
     fullChangelog: () => fullChangelog,
     /** Whether each feed check could offer an older release, and the flag now. */
     checkAllowedDowngrade,
