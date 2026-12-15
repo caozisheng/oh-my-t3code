@@ -336,8 +336,13 @@ migration identities remain stable; incoming upstream migrations with colliding
 identifiers are appended after existing fork migrations.
 The unused projection indexes are dropped by migration 138, preserving the
 published local-review and scheduled-task migration identities. Incoming query
-indexes and scheduled delivery mode are appended as migrations 139–146. Startup
-progress identifies the large fold-index migration before it runs.
+indexes and scheduled delivery mode are appended as migrations 139–146. Subagent
+result transfer, completed effect pruning and workflow thread lookup indexes follow
+as migrations 147–149; they extend the published fork sequence without reusing IDs.
+Startup progress identifies the large fold-index migration before it runs. Transport
+RPC groups share the same guarded domain services across clients, including the
+fork's specification and local review operations, while provider turns keep both
+scheduled response context and session delivery automation instructions.
 The upstream ban on mocks in new tests also applies to this fork. Its existing
 mock-based regression suites remain in the explicit legacy baseline, preserving
 their coverage while new suites use real layers, Story tests or scenarios.

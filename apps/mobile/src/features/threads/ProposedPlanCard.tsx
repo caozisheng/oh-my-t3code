@@ -6,8 +6,8 @@ import {
 } from "@t3tools/client-runtime/state/runtime";
 import type { EnvironmentId } from "@t3tools/contracts";
 import { proposedPlanTitle, stripDisplayedPlanMarkdown } from "@t3tools/shared/proposedPlanText";
-import { useGT } from "gt-react-native";
-import { m } from "../../i18n/messages";
+import { useMessages, useGT } from "gt-react-native";
+
 import { useRef, useState, type ReactNode } from "react";
 import { View } from "react-native";
 
@@ -26,6 +26,7 @@ export function ProposedPlanCard(props: {
   readonly markdown: string;
   readonly renderMarkdown: (text: string) => ReactNode;
 }) {
+  const m = useMessages();
   const gt = useGT();
   const { selectedThread } = useThreadSelection();
   const canWrite = useAtomValue(projectEnvironment.writeFile.permissionAtom(props.environmentId));
