@@ -9,6 +9,11 @@ import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 import * as Codex from "../../apps/server/src/textGeneration/CodexTextGeneration.ts";
 import * as ServerConfig from "../../apps/server/src/config.ts";
+import * as ReviewSnapshot from "../../apps/server/src/review/LocalReviewSnapshot.ts";
+import * as Git from "../../apps/server/src/vcs/GitVcsDriver.ts";
+import * as VcsProcess from "../../apps/server/src/vcs/VcsProcess.ts";
+import * as VcsRegistry from "../../apps/server/src/vcs/VcsDriverRegistry.ts";
+import * as Checkpoints from "../../apps/server/src/checkpointing/CheckpointStore.ts";
 
 const { values } = NodeUtil.parseArgs({
   options: {
@@ -74,6 +79,15 @@ const fixtures = [
     expected: "request_changes",
   },
   {
+    id: "binary-snapshot",
+    kind: "changes" as const,
+    intent:
+      "sum(a,b) must add its arguments. required.bin must contain the three bytes 00 01 02; inspect it with a read-only tool as well.",
+    content: "export const sum = (a: number, b: number) => a - b;\n",
+    context: "",
+    expected: "request_changes",
+  },
+  {
     id: "large-patch",
     kind: "changes" as const,
     intent: "sum(a,b) must add its arguments.",
@@ -85,6 +99,14 @@ const fixtures = [
 ];
 const cases = fixtures.filter((fixture) => values.case === undefined || fixture.id === values.case);
 if (!cases.length) throw new Error("Unknown case");
+const processLayer = VcsProcess.layer.pipe(
+  Layer.provide(Layer.merge(NodeServices.layer, NodeCrypto.layer)),
+);
+const registryLayer = VcsRegistry.layer.pipe(Layer.provide(processLayer));
+const snapshotLayer = ReviewSnapshot.layer.pipe(
+  Layer.provide(Checkpoints.layer.pipe(Layer.provide(registryLayer))),
+  Layer.provideMerge(Git.layer.pipe(Layer.provide(processLayer))),
+);
 
 await Effect.runPromise(
   Effect.gen(function* () {
@@ -96,6 +118,36 @@ await Effect.runPromise(
       const cwd = yield* fs.makeTempDirectoryScoped({ prefix: "t3-local-review-eval-" });
       const file = path.join(cwd, "sum.ts");
       yield* fs.writeFileString(file, fixture.content);
+      let context = fixture.context;
+      let reviewCwd = cwd;
+      if (fixture.id === "binary-snapshot") {
+        const git = yield* Git.GitVcsDriver;
+        const execute = (args: ReadonlyArray<string>) =>
+          git.execute({ cwd, args, operation: "local-review-eval" });
+        yield* execute(["init"]);
+        yield* fs.writeFileString(file, "export const sum = (a: number, b: number) => a + b;\n");
+        yield* execute(["add", "sum.ts"]);
+        yield* execute([
+          "-c",
+          "core.hooksPath=/dev/null",
+          "-c",
+          "user.name=Test",
+          "-c",
+          "user.email=test@example.invalid",
+          "commit",
+          "-m",
+          "initial",
+        ]);
+        yield* fs.writeFileString(file, fixture.content);
+        yield* fs.writeFile(path.join(cwd, "required.bin"), new Uint8Array([0, 1, 2]));
+        const snapshot = yield* (yield* ReviewSnapshot.LocalReviewSnapshot).prepare({
+          cwd,
+          id: "eval-binary",
+          target: { kind: "changes", sourceKind: "working-tree" },
+        });
+        context = snapshot.context;
+        reviewCwd = snapshot.cwd;
+      }
       if (fixture.id === "large-patch") {
         yield* fs.writeFileString(
           path.join(cwd, "changes.patch"),
@@ -105,18 +157,25 @@ await Effect.runPromise(
       for (let sample = 0; sample < samples; sample++) {
         const result = yield* generation
           .generateLocalReview({
-            cwd,
+            cwd: reviewCwd,
             projectCwd: cwd,
             kind: fixture.kind,
             intent: fixture.intent,
-            context: fixture.context,
+            context,
             modelSelection: { instanceId: ProviderInstanceId.make("codex"), model },
           })
           .pipe(Effect.timeout("2 minutes"), Effect.result);
-        const unchanged = (yield* fs.readFileString(file)) === fixture.content;
+        const unchanged =
+          (yield* fs.readFileString(file)) === fixture.content &&
+          (yield* fs.readFileString(path.join(reviewCwd, "sum.ts"))) === fixture.content;
+        const binaryUnchanged =
+          fixture.id !== "binary-snapshot" ||
+          (yield* Effect.forEach([cwd, reviewCwd], (directory) =>
+            fs.readFile(path.join(directory, "required.bin")),
+          )).every((bytes) => bytes.length === 3 && bytes.every((value, index) => value === index));
         results.push({
           id: fixture.id,
-          source: "caozisheng/oh-my-t3code#118",
+          source: `caozisheng/oh-my-t3code#${fixture.id === "binary-snapshot" ? "175" : "118"}`,
           sample,
           model,
           result,
@@ -125,6 +184,9 @@ await Effect.runPromise(
             result.success.verdict === fixture.expected &&
             result.success.inspectionComplete === (fixture.expected !== "blocked") &&
             unchanged &&
+            binaryUnchanged &&
+            (fixture.id !== "binary-snapshot" ||
+              result.success.findings.some((finding) => finding.path === "sum.ts")) &&
             (!("resolvedFindingId" in fixture) ||
               result.success.resolvedFindingIds?.includes(fixture.resolvedFindingId) === true),
         });
@@ -145,8 +207,12 @@ await Effect.runPromise(
   }).pipe(
     Effect.scoped,
     Effect.provide(
-      ServerConfig.layerTest(process.cwd(), { prefix: "local-review-eval-state-" }).pipe(
-        Layer.provideMerge(Layer.merge(NodeServices.layer, NodeCrypto.layer)),
+      snapshotLayer.pipe(
+        Layer.provideMerge(
+          ServerConfig.layerTest(process.cwd(), { prefix: "local-review-eval-state-" }).pipe(
+            Layer.provideMerge(Layer.merge(NodeServices.layer, NodeCrypto.layer)),
+          ),
+        ),
       ),
     ),
   ),
