@@ -25,6 +25,7 @@ interface Snapshot {
 }
 
 const encodePaths = Schema.encodeEffect(Schema.fromJsonString(Schema.Array(Schema.String)));
+const MAX_INVENTORY_BYTES = 4_000_000;
 
 export interface ReviewRepositoryTarget {
   readonly key: string;
@@ -58,6 +59,15 @@ const make = Effect.gen(function* () {
   const path = yield* Path.Path;
   const config = yield* Config.ServerConfig;
   const digest = yield* Digest.Digest;
+  const boundContext = Effect.fn("LocalReviewSnapshot.boundContext")(function* (context: string) {
+    if (new TextEncoder().encode(context).byteLength <= 256_000) return context;
+    const contextPath = yield* fs.makeTempFileScoped({
+      directory: config.worktreesDir,
+      prefix: "local-review-context-",
+    });
+    yield* fs.writeFileString(contextPath, context);
+    return `Full review context: ${contextPath}\nThe combined review context is too large to inline. Read this complete file in chunks to obtain every repository's pinned checkout, range and patch before reaching a verdict. No repository or changed path is excluded from this review.`;
+  });
   const prepareOne = Effect.fn("LocalReviewSnapshot.prepareOne")(function* ({
     cwd,
     id,
@@ -127,25 +137,51 @@ const make = Effect.gen(function* () {
         base = (yield* execute(["merge-base", resolvedBase, baseHead])).stdout.trim();
       }
     }
-    const files =
-      target.kind === "design"
-        ? { stdout: "", stdoutTruncated: false }
-        : yield* execute(["diff", "--name-only", "-z", base, head, "--"]);
-    const stats =
-      target.kind === "design"
-        ? { stdout: "", stdoutTruncated: false }
-        : yield* execute(["diff", "--numstat", base, head, "--"]);
-    if (files.stdoutTruncated || stats.stdoutTruncated || /^-\t-\t/m.test(stats.stdout))
-      return yield* new LocalReviewError({ reason: "incomplete" });
-    const paths = files.stdout.split("\0").filter(Boolean);
-    if (target.kind === "changes" && paths.length === 0 && !includeUnchanged)
-      return yield* new LocalReviewError({ reason: "empty" });
     yield* fs
       .makeDirectory(config.worktreesDir, { recursive: true })
       .pipe(Effect.mapError((cause) => new LocalReviewError({ reason: "snapshot", cause })));
     const directory = yield* fs
       .makeTempDirectoryScoped({ directory: config.worktreesDir, prefix: "local-review-" })
       .pipe(Effect.mapError((cause) => new LocalReviewError({ reason: "snapshot", cause })));
+    const inventoryPath = path.join(directory, "paths.list");
+    const statsPath = path.join(directory, "stats.list");
+    if (target.kind === "changes") {
+      yield* execute(["diff", "--name-only", "-z", `--output=${inventoryPath}`, base, head, "--"]);
+      yield* execute([
+        "diff",
+        "--no-ext-diff",
+        "--no-textconv",
+        "--no-renames",
+        "--numstat",
+        "-z",
+        `--output=${statsPath}`,
+        base,
+        head,
+        "--",
+      ]);
+    }
+    const readInventory = (filePath: string) =>
+      fs.stat(filePath).pipe(
+        Effect.mapError((cause) => new LocalReviewError({ reason: "snapshot", cause })),
+        Effect.flatMap((info) =>
+          info.size > BigInt(MAX_INVENTORY_BYTES)
+            ? Effect.fail(new LocalReviewError({ reason: "incomplete" }))
+            : fs
+                .readFileString(filePath)
+                .pipe(
+                  Effect.mapError((cause) => new LocalReviewError({ reason: "snapshot", cause })),
+                ),
+        ),
+      );
+    const files = target.kind === "design" ? "" : yield* readInventory(inventoryPath);
+    const stats = target.kind === "design" ? "" : yield* readInventory(statsPath);
+    const paths = files.split("\0").filter(Boolean);
+    const binaryPaths = stats
+      .split("\0")
+      .filter((entry) => entry.startsWith("-\t-\t"))
+      .map((entry) => entry.slice(4));
+    if (target.kind === "changes" && paths.length === 0 && !includeUnchanged)
+      return yield* new LocalReviewError({ reason: "empty" });
     const checkout = path.join(directory, "checkout");
     const patchPath = path.join(directory, "changes.patch");
     let patchContext = "";
@@ -168,6 +204,9 @@ const make = Effect.gen(function* () {
               .readFileString(patchPath)
               .pipe(Effect.mapError((cause) => new LocalReviewError({ reason: "snapshot", cause })))
           : `Full patch: ${patchPath}\nThe patch is too large to inline. Read the complete patch in chunks and inspect the pinned checkout before reaching a verdict. You can also use git diff --no-ext-diff --no-textconv ${base} ${head} -- <path> in the pinned checkout to inspect individual files.\nChanged paths: ${yield* encodePaths(paths).pipe(Effect.mapError((cause) => new LocalReviewError({ reason: "snapshot", cause })))}`;
+      if (binaryPaths.length > 0) {
+        patchContext += `\n\nBinary changes: ${yield* encodePaths(binaryPaths).pipe(Effect.mapError((cause) => new LocalReviewError({ reason: "snapshot", cause })))}\nThe text patch does not include binary contents. Inspect these paths with appropriate read-only tools and the pinned Git versions; do not silently skip them. If required binary evidence cannot be inspected, report blocked with inspectionComplete=false.`;
+      }
     }
     yield* Effect.addFinalizer(() =>
       git.removeWorktree({ cwd, path: checkout, force: true }).pipe(Effect.ignore),
@@ -230,8 +269,15 @@ const make = Effect.gen(function* () {
         paths: [],
       };
     }
-    if (!input.repositories)
-      return yield* prepareOne({ ...input, includeUnchanged: input.allowEmpty === true });
+    if (!input.repositories) {
+      const snapshot = yield* prepareOne({ ...input, includeUnchanged: input.allowEmpty === true });
+      return {
+        ...snapshot,
+        context: yield* boundContext(snapshot.context).pipe(
+          Effect.mapError((cause) => new LocalReviewError({ reason: "snapshot", cause })),
+        ),
+      };
+    }
     if (input.repositories.length > 32)
       return yield* new LocalReviewError({ reason: "incomplete" });
     const captured = yield* Effect.forEach(input.repositories, (repository, index) =>
@@ -263,10 +309,11 @@ const make = Effect.gen(function* () {
                 `Repository key: ${repository.key}\nPinned checkout: ${snapshot.cwd}\n${snapshot.context}`,
             )
             .join("\n\n");
-    if (context.length > 256_000) return yield* new LocalReviewError({ reason: "incomplete" });
     return {
       ...first.snapshot,
-      context,
+      context: yield* boundContext(context).pipe(
+        Effect.mapError((cause) => new LocalReviewError({ reason: "snapshot", cause })),
+      ),
       repositories: all.map(({ repository, snapshot }) => ({
         key: repository.key,
         cwd: repository.cwd,

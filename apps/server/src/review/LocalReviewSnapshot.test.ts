@@ -133,7 +133,79 @@ it.live("reviews a frozen working tree without changing HEAD, index or user file
     assert.strictEqual(yield* run(["rev-parse", "HEAD"]), head);
     assert.strictEqual(yield* run(["diff", "--cached"]), index);
     yield* fs.writeFile(`${cwd}/binary.bin`, new Uint8Array([0, 1, 2]));
-    const unsupported = yield* snapshots.prepare({ cwd, id: "binary", target }).pipe(Effect.flip);
-    assert.strictEqual(unsupported.reason, "incomplete");
+    const binary = yield* snapshots.prepare({ cwd, id: "binary", target });
+    assert.include(binary.context, '"binary.bin"');
+    assert.include(binary.context, "Binary changes");
+    assert.deepStrictEqual(
+      yield* fs.readFile(`${binary.cwd}/binary.bin`),
+      new Uint8Array([0, 1, 2]),
+    );
+    assert.include(binary.paths, "a.txt");
+    assert.include(binary.paths, "binary.bin");
+    yield* fs.remove(`${cwd}/binary.bin`);
+    const combinedRepositories = [];
+    for (let i = 0; i < 5; i++) {
+      const repository = yield* fs.makeTempDirectoryScoped({ prefix: "local-review-context-" });
+      const execute = (args: ReadonlyArray<string>) =>
+        git.execute({ cwd: repository, args, operation: "LocalReviewSnapshot.test" });
+      yield* execute(["init"]);
+      yield* fs.writeFileString(`${repository}/a.txt`, "base\n");
+      yield* execute(["add", "a.txt"]);
+      yield* execute([
+        "-c",
+        "user.name=Test",
+        "-c",
+        "user.email=test@example.invalid",
+        "commit",
+        "-m",
+        "initial",
+      ]);
+      yield* fs.writeFileString(`${repository}/a.txt`, "changed\n".repeat(6_000));
+      combinedRepositories.push({ key: `repo-${i}`, cwd: repository, target });
+    }
+    const combined = yield* snapshots.prepare({
+      cwd,
+      id: "combined",
+      target,
+      repositories: combinedRepositories,
+    });
+    assert.isBelow(new TextEncoder().encode(combined.context).byteLength, 256_000);
+    const contextPath = combined.context.match(/Full review context: (.+)/)?.[1];
+    assert.isDefined(contextPath);
+    const fullContext = yield* fs.readFileString(contextPath!);
+    assert.isAbove(new TextEncoder().encode(fullContext).byteLength, 256_000);
+    for (const repository of combinedRepositories) {
+      assert.include(fullContext, `Repository key: ${repository.key}`);
+    }
+    assert.lengthOf(combined.repositories!, 5);
+
+    const inventoryCwd = yield* fs.makeTempDirectoryScoped({ prefix: "local-review-inventory-" });
+    const inventoryGit = (args: ReadonlyArray<string>) =>
+      git.execute({ cwd: inventoryCwd, args, operation: "LocalReviewSnapshot.test" });
+    yield* inventoryGit(["init"]);
+    yield* inventoryGit([
+      "-c",
+      "user.name=Test",
+      "-c",
+      "user.email=test@example.invalid",
+      "commit",
+      "--allow-empty",
+      "-m",
+      "initial",
+    ]);
+    const inventoryFiles = Array.from(
+      { length: 2_500 },
+      (_, index) => `${inventoryCwd}/file-${index}-${"x".repeat(100)}.txt`,
+    );
+    yield* Effect.forEach(inventoryFiles, (file) => fs.writeFileString(file, "changed\n"), {
+      concurrency: 32,
+    });
+    const inventory = yield* snapshots.prepare({
+      cwd: inventoryCwd,
+      id: "inventory",
+      target,
+    });
+    assert.lengthOf(inventory.paths, inventoryFiles.length);
+    assert.include(inventory.paths, `file-2499-${"x".repeat(100)}.txt`);
   }).pipe(Effect.scoped, Effect.provide(layer)),
 );
