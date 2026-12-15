@@ -1,4 +1,4 @@
-import { mFallback, msg } from "gt-i18n";
+import { mSource, msg } from "gt-i18n";
 import type { M } from "gt-i18n";
 
 import { resolveT3McpToolDefinition, type T3McpToolPresentation } from "./t3McpToolPresentation.ts";
@@ -14,6 +14,11 @@ const DISPLAY_NAMES: ReadonlyMap<string, string> = new Map([
   ["Stop watching a pull request", msg("Stop watching a pull request")],
   ["Write review guides", msg("Write review guides")],
   ["Read a review guide", msg("Read a review guide")],
+  ["Request a local review", msg("Request a local review")],
+  ["Read a local review", msg("Read a local review")],
+  ["Cancel a local review", msg("Cancel a local review")],
+  ["Request local review fixes", msg("Request local review fixes")],
+  ["Update a local review finding", msg("Update a local review finding")],
   ["Read a pull request", msg("Read a pull request")],
   ["List pull requests", msg("List pull requests")],
   ["Search pull requests", msg("Search pull requests")],
@@ -129,7 +134,7 @@ const DISPLAY_NAMES: ReadonlyMap<string, string> = new Map([
 export function resolveT3McpToolPresentation(
   toolName: string | null | undefined,
   input?: unknown,
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ): T3McpToolPresentation | null {
   const definition = resolveT3McpToolDefinition(toolName, input);
   if (definition === null) return null;
