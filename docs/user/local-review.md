@@ -17,6 +17,8 @@ The review panel shows its status and conclusion first, with outstanding bug, ri
 
 The result applies to the version shown in the review. **Check version** checks whether local changes have made it outdated. Open findings remain visible until they are independently verified or dismissed with a reason. **Fix findings** queues them for the original agent; **Review again** checks the next version. Approval does not commit your work or accept a design on your behalf.
 
+Reviews can include large changes and binary files alongside code. The reviewer reads large inputs in parts and uses suitable read-only tools for binary files. If it cannot inspect required evidence, the review is blocked and grants no approval; the result explains what could not be checked.
+
 Choose a reviewer and set automation in **Settings → Source control & issues → Local review**. Project defaults override environment defaults; older session overrides no longer apply. Reset the reviewer to use the inherited model. A manual model override in Changes applies to that review; choose **Use settings** to restore the configured reviewer. Changing the configured reviewer replaces an older temporary override, including its model options. Currently Codex and Claude Code support independent read-only investigation; other providers can still write the code being reviewed.
 
 | Option                     | Behavior                                                                                                                                                                                                                             |
