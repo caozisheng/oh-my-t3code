@@ -128,6 +128,8 @@ describe("V2 preview upgrade", () => {
         [147, "SubagentResultTransferIndex"],
         [148, "EffectOutboxPruneIndex"],
         [149, "WorkflowStepThreadIndex"],
+        [150, "HomeWidgets"],
+        [151, "HomeWidgetInlineWorkOutput"],
       ]);
       assert.deepStrictEqual(yield* runMigrations(), []);
       yield* sql`INSERT INTO local_review_policies (thread_id, policy_json) VALUES ('preview-thread', '{}')`;
