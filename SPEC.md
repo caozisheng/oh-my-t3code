@@ -102,6 +102,14 @@ update from the fork's releases page instead of invoking the installer. The Linu
 which selects x64; the workflow supplies version and output settings without
 repeating the command's architecture option.
 
+Desktop updates prepare downloads before asking to restart. Installation consumes
+the prepared version without refreshing it to a newer release during confirmation;
+if its cached file is missing, recovery downloads a compatible version again.
+Remote update preparation applies the fork's version comparison within one release
+track and compares core versions across tracks, so a cached build below the
+requested target cannot be reported ready to install. Linux URL handlers preserve
+the launching installation's T3CODE_HOME alongside the fork's display name.
+
 Android APK releases identify builds by mobile application version and source commit.
 Different commits publish to distinct tags even when the app version is unchanged.
 Retries reuse the matching release and replace its APK asset; new releases remain
