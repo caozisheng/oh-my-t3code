@@ -1,9 +1,15 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
+import * as Cause from "effect/Cause";
+import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
+import * as Exit from "effect/Exit";
+import * as Fiber from "effect/Fiber";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
+import { ChildProcess, ChildProcessSpawner } from "effect/process";
+import * as TestClock from "effect/testing/TestClock";
 import * as Git from "../vcs/GitVcsDriver.ts";
 import * as VcsProcess from "../vcs/VcsProcess.ts";
 import * as VcsRegistry from "../vcs/VcsDriverRegistry.ts";
@@ -20,6 +26,86 @@ const layer = Snapshot.layer.pipe(
   Layer.provideMerge(Git.layer.pipe(Layer.provide(processLayer))),
   Layer.provide(Config.ServerConfig.layerTest(process.cwd(), { prefix: "review-snapshots-" })),
   Layer.provideMerge(Layer.merge(NodeServices.layer, NodeCrypto.layer)),
+);
+
+it.effect.each(["complete", "cancel"] as const)("handles a slow snapshot checkout: %s", (mode) =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const git = yield* Git.GitVcsDriver;
+    const delegate = yield* ChildProcessSpawner.ChildProcessSpawner;
+    const checkoutStarted = yield* Deferred.make<void>();
+    const finishCheckout = yield* Deferred.make<void>();
+    const spawner = ChildProcessSpawner.make((command) =>
+      delegate.spawn(command).pipe(
+        Effect.map((child) =>
+          ChildProcess.isStandardCommand(command) &&
+          command.args.includes("worktree") &&
+          command.args.includes("add")
+            ? ChildProcessSpawner.makeHandle({
+                ...child,
+                exitCode: Deferred.succeed(checkoutStarted, undefined).pipe(
+                  Effect.andThen(Deferred.await(finishCheckout)),
+                  Effect.andThen(child.exitCode),
+                ),
+              })
+            : child,
+        ),
+      ),
+    );
+    const slowSnapshotLayer = Snapshot.layer.pipe(
+      Layer.provide(Checkpoints.layer.pipe(Layer.provide(registryLayer))),
+      Layer.provide(
+        Git.layer.pipe(
+          Layer.provide(processLayer),
+          Layer.provide(Layer.succeed(ChildProcessSpawner.ChildProcessSpawner, spawner)),
+        ),
+      ),
+      Layer.provide(Config.ServerConfig.layerTest(process.cwd(), { prefix: "review-slow-" })),
+    );
+    const cwd = yield* fs.makeTempDirectoryScoped({ prefix: "review-slow-source-" });
+    yield* git.execute({ cwd, args: ["init"], operation: "LocalReviewSnapshot.test" });
+    yield* fs.writeFileString(`${cwd}/a.txt`, "original\n");
+    yield* git.execute({ cwd, args: ["add", "a.txt"], operation: "LocalReviewSnapshot.test" });
+    yield* git.execute({
+      cwd,
+      args: [
+        "-c",
+        "user.name=Test",
+        "-c",
+        "user.email=test@example.invalid",
+        "commit",
+        "-m",
+        "base",
+      ],
+      operation: "LocalReviewSnapshot.test",
+    });
+    yield* fs.writeFileString(`${cwd}/a.txt`, "changed\n");
+    yield* Effect.gen(function* () {
+      const snapshots = yield* Snapshot.LocalReviewSnapshot;
+      const prepared = yield* snapshots
+        .prepare({
+          cwd,
+          id: "slow-checkout",
+          target: { kind: "changes", sourceKind: "working-tree" },
+        })
+        .pipe(Effect.forkScoped);
+      yield* Deferred.await(checkoutStarted);
+      yield* TestClock.adjust("31 seconds");
+      if (mode === "cancel") {
+        yield* Fiber.interrupt(prepared);
+        const cancelled = yield* Fiber.await(prepared);
+        assert.isTrue(Exit.isFailure(cancelled) && Cause.hasInterruptsOnly(cancelled.cause));
+        assert.strictEqual(yield* fs.readFileString(`${cwd}/a.txt`), "changed\n");
+        return;
+      }
+      yield* Deferred.succeed(finishCheckout, undefined);
+      const snapshot = yield* Fiber.join(prepared);
+      assert.strictEqual(yield* fs.readFileString(`${snapshot.cwd}/a.txt`), "changed\n");
+    }).pipe(Effect.provide(slowSnapshotLayer));
+  }).pipe(
+    Effect.scoped,
+    Effect.provide(Layer.effectContext(Layer.build(layer).pipe(TestClock.withLive))),
+  ),
 );
 
 it.live("reviews a frozen working tree without changing HEAD, index or user files", () =>
@@ -49,6 +135,42 @@ it.live("reviews a frozen working tree without changing HEAD, index or user file
       id: "test-review",
       target: { kind: "changes", sourceKind: "working-tree" },
     });
+    const commitReviewCwd = yield* fs.makeTempDirectoryScoped({
+      prefix: "local-review-commit-target-",
+    });
+    const commitGit = (args: ReadonlyArray<string>) =>
+      git.execute({ cwd: commitReviewCwd, args, operation: "LocalReviewSnapshot.test" });
+    yield* commitGit(["init"]);
+    yield* commitGit(["config", "user.email", "test@example.invalid"]);
+    yield* commitGit(["config", "user.name", "Test"]);
+    yield* fs.writeFileString(`${commitReviewCwd}/a.txt`, "base\n");
+    yield* commitGit(["add", "a.txt"]);
+    yield* commitGit(["commit", "-m", "base"]);
+    const baseCommit = (yield* commitGit(["rev-parse", "HEAD"])).stdout.trim();
+    yield* fs.writeFileString(`${commitReviewCwd}/a.txt`, "first change\n");
+    yield* commitGit(["add", "a.txt"]);
+    yield* commitGit(["commit", "-m", "first change"]);
+    yield* fs.writeFileString(`${commitReviewCwd}/b.txt`, "second change\n");
+    yield* commitGit(["add", "b.txt"]);
+    yield* commitGit(["commit", "-m", "second change"]);
+    const secondCommit = (yield* commitGit(["rev-parse", "HEAD"])).stdout.trim();
+    const selectedCommit = yield* snapshots.prepare({
+      cwd: commitReviewCwd,
+      id: "selected-commit",
+      target: { kind: "changes", sourceKind: "commit", commitSha: secondCommit },
+    });
+    assert.deepStrictEqual(selectedCommit.paths, ["b.txt"]);
+    const commitRange = yield* snapshots.prepare({
+      cwd: commitReviewCwd,
+      id: "commit-range",
+      target: {
+        kind: "changes",
+        sourceKind: "thread",
+        baseRef: baseCommit,
+        headRef: secondCommit,
+      },
+    });
+    assert.deepStrictEqual(commitRange.paths, ["a.txt", "b.txt"]);
     assert.strictEqual(yield* fs.readFileString(`${snapshot.cwd}/a.txt`), "unstaged\n");
     assert.strictEqual(yield* fs.readFileString(`${snapshot.cwd}/new.txt`), "new\n");
     assert.isTrue(
