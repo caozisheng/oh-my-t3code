@@ -270,6 +270,11 @@ Repository identity refinement only loads the driver that claimed the repository
 or tries the available drivers when no provider has claimed it. This keeps unrelated
 integrations out of server startup while preserving provider-specific behavior.
 
+Agents can create, list and delete Home Screen widgets through the owning server.
+Widget content and updates remain bound to that environment; mobile clients select
+and render the same persisted widgets, and thread history includes widget results.
+Unsupported clients report their platform limitation without discarding the widget.
+
 Mobile attachment flows support taking a photo, and the Nitro client supports
 image galleries, video previews and document attachments. Native pickers prepare
 uploads before sending; photo imports stream to files, and document selection
@@ -347,7 +352,9 @@ published local-review and scheduled-task migration identities. Incoming query
 indexes and scheduled delivery mode are appended as migrations 139–146. Subagent
 result transfer, completed effect pruning and workflow thread lookup indexes follow
 as migrations 147–149; they extend the published fork sequence without reusing IDs.
-Startup progress identifies the large fold-index migration before it runs. Transport
+Home Screen widget storage and inline widget output follow as migrations 150 and
+151, preserving all previously published fork migration identities. Startup
+progress identifies the large fold-index and widget-output migrations before they run. Transport
 RPC groups share the same guarded domain services across clients, including the
 fork's specification and local review operations, while provider turns keep both
 scheduled response context and session delivery automation instructions.
