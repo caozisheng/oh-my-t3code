@@ -12,6 +12,10 @@ import * as SqlClient from "effect/sql/SqlClient";
 import * as ServerConfig from "../config.ts";
 import * as ProcessRunner from "../processRunner.ts";
 import * as ServerOwnership from "../serverOwnership.ts";
+import { ThreadId } from "@t3tools/contracts";
+import * as LocalReviews from "./LocalReviews.ts";
+import createReviews from "./createLocalReviews.ts";
+import createPolicies from "./createLocalReviewPolicies.ts";
 import { BUILD_MIGRATION_HEAD, migrationManifest, runMigrations } from "./Migrations.ts";
 import * as SqlitePersistence from "./Sqlite.ts";
 
@@ -112,6 +116,68 @@ const latestRecordedMigrationId = Effect.gen(function* () {
 const layerT3Home = ServerConfig.layerTest(process.cwd(), { prefix: "t3-sqlite-cli-" });
 
 it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("layerCliConfig", (it) => {
+  it.effect.each([134, 149])(
+    "aligns OMT3 history through upstream migration %i once and preserves review policy changes",
+    (through) =>
+      Effect.gen(function* () {
+        const { dbPath } = yield* ServerConfig.ServerConfig;
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const id = ThreadId.make("legacy-review-thread");
+        yield* migrateTo(through);
+        yield* Effect.gen(function* () {
+          const sql = yield* SqlClient.SqlClient;
+          yield* createReviews;
+          yield* createPolicies;
+          for (let migration = through; migration >= 134; migration--) {
+            yield* sql`UPDATE effect_sql_migrations SET migration_id = ${migration + 2} WHERE migration_id = ${migration}`;
+          }
+          yield* sql`INSERT INTO effect_sql_migrations (migration_id, name)
+          VALUES (134, 'LocalReviews'), (135, 'LocalReviewPolicies')`;
+          yield* sql`INSERT INTO local_review_policies (thread_id, policy_json)
+          VALUES (${id}, '{"automatic":false,"autoFix":false,"maxFixRounds":1,"modelSelection":null}')`;
+        }).pipe(Effect.provide(NodeSqliteClient.layer({ filename: dbPath })));
+        const layer = LocalReviews.layerConfig.pipe(
+          Layer.provideMerge(SqlitePersistence.layerConfig),
+        );
+        yield* Effect.gen(function* () {
+          const sql = yield* SqlClient.SqlClient;
+          const rows = yield* sql<{ id: number; name: string }>`
+          SELECT migration_id AS id, name FROM effect_sql_migrations ORDER BY migration_id
+        `;
+          assert.deepEqual(
+            rows.map(({ id, name }) => [id, name] as const),
+            migrationManifest,
+          );
+          const reviews = yield* LocalReviews.LocalReviews;
+          assert.equal((yield* reviews.policy(id))?.maxFixRounds, 1);
+          yield* reviews.configure(id, null);
+        }).pipe(Effect.provide(layer));
+        const policy = yield* LocalReviews.LocalReviews.pipe(
+          Effect.flatMap((reviews) => reviews.policy(id)),
+          Effect.provide(layer),
+        );
+        assert.isNull(policy);
+        const files = yield* fs.readDirectory(path.dirname(dbPath));
+        const snapshots = files.filter((file) =>
+          file.startsWith(`${path.basename(dbPath)}.before-omt3-`),
+        );
+        assert.lengthOf(snapshots, 1);
+        const before = yield* Effect.gen(function* () {
+          const sql = yield* SqlClient.SqlClient;
+          return yield* sql`SELECT name FROM effect_sql_migrations WHERE migration_id = 134`;
+        }).pipe(
+          Effect.provide(
+            NodeSqliteClient.layer({
+              filename: path.join(path.dirname(dbPath), snapshots[0]!),
+              readonly: true,
+            }),
+          ),
+        );
+        assert.deepEqual(before, [{ name: "LocalReviews" }]);
+      }).pipe(Effect.scoped, Effect.provide(layerT3Home)),
+  );
+
   it.effect("does not migrate a T3 home a running server owns", () =>
     Effect.gen(function* () {
       const recorded = BUILD_MIGRATION_HEAD - 1;

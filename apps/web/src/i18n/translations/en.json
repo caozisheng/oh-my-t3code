@@ -17785,9 +17785,16 @@
   "bf3283f05a785a2d": "Folder",
   "e9e59cea46148bff": "Missing",
   "880416cf8c4578ec": "Failed to add folder",
+  "ee55b8dfc1028bae": "The scan reached the directory limit. Reduce the depth or exclude folders in t3.json.",
+  "2669a583ebfa88c5": [
+    "This project can track up to ",
+    ["count"],
+    " folders. Exclude unused repositories in t3.json."
+  ],
   "4e75e24839ff0af8": ["Remove ", ["name"], " from the project"],
   "a2aa9ead8070e476": "Failed to remove folder",
   "ef0e6fc93fbefb08": ["Add ", ["name"], " to the project"],
+  "eadfc57f78c59bdf": "Rescan",
   "6d08f0285e2bbf34": "Add folder",
   "b7820a37d8ff1918": "Repositories inside this folder are part of the project as soon as they are there. Add a folder to bring in one from somewhere else.",
   "111a44209dc6e701": "Remove",
@@ -18234,6 +18241,21 @@
   "b628f596e7e9e45d": "Update T3 Code on this environment to rename it.",
   "d9b307729a2ddeaf": "Machine name",
   "7a5b4572ef7aeae7": "Rename environment",
+  "a642e9120f9e3f1a": "Repository discovery",
+  "3b047c5b46355dc5": "This server scans two levels. Add deeper repositories in project settings or list them in a .code-workspace file at the project root.",
+  "a6029697e0b82a58": [
+    "Changes apply only to ",
+    ["targets"],
+    ". Scan depth is fixed at 2 on ",
+    ["fixed"],
+    "."
+  ],
+  "2bb922c06b13163c": ["Changes apply only to ", ["targets"], "."],
+  "a9c972af9a92aa98": "Count folders from the project root. A depth of 1 includes direct children. To skip paths, list them in ignoreRepositories in t3.json.",
+  "781e28ec44671170": "Reset repository scan depth",
+  "73609cd7dee82a55": "Git repository scan depth",
+  "d147c10a675d9dea": "Keep looking inside repositories until the depth limit. Linked worktrees and submodules stay with their parent.",
+  "2a2640434e8869e5": "Scan nested repositories",
   "5316e9d9a5da0eb9": [["value"], "s"],
   "0c53d0b57b217d4b": [["value"], "m"],
   "23fe7d8dce85d3f8": [["value"], "h"],
@@ -23522,7 +23544,22 @@
   "a0a40e4f3b7652dd": [["label"], " entries"],
   "6bfbb7478e35f0f6": "dictionary",
   "08af79b31299d04c": [
-    { "i": 1, "v": "v" },
-    { "t": "span", "i": 2, "c": [" ", "via", " ", { "i": 3, "v": "v" }] }
+    {
+      "i": 1,
+      "v": "v"
+    },
+    {
+      "t": "span",
+      "i": 2,
+      "c": [
+        " ",
+        "via",
+        " ",
+        {
+          "i": 3,
+          "v": "v"
+        }
+      ]
+    }
   ]
 }

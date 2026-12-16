@@ -468,10 +468,11 @@ const make = Effect.gen(function* () {
     );
   });
   const trackedFolders = (project: {
+    readonly projectId: ProjectId;
     readonly workspaceRoot: string;
     readonly trackedFolders: ReadonlyArray<ProjectTrackedFolder>;
   }) =>
-    projectFolders(project).pipe(
+    projectFolders(project, settings).pipe(
       Effect.provideService(FileSystem.FileSystem, fileSystem),
       Effect.provideService(Path.Path, path),
     );

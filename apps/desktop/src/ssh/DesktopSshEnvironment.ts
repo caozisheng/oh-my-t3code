@@ -98,6 +98,17 @@ export const resolveDesktopSshCliRunner = (
   const releaseVersion = parseForkReleaseVersion(environment.appVersion)?.identity;
   return {
     archiveVersion: environment.appVersion,
+    preferRunningServer: true,
+    ...(environment.isPackaged &&
+    environment.platform === "win32" &&
+    environment.processArch === "x64"
+      ? {
+          bundledLinuxX64Archive: environment.path.join(
+            environment.resourcesPath,
+            "wsl-runtime.tar.gz",
+          ),
+        }
+      : {}),
     ...(releaseVersion === undefined ? {} : { releaseVersion }),
     ...(releaseBaseUrl === undefined ? {} : { releaseBaseUrl }),
   };

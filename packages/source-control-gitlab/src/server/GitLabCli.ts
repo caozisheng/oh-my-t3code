@@ -509,14 +509,6 @@ const apiProtocolOf = (value: string | undefined): "http" | "https" | undefined 
   }
 };
 
-const hostPartsOf = (value: string) => {
-  const authority = hostOf(value);
-  const remote = parseGitRemoteHost(`https://${authority}`);
-  return remote === null
-    ? { hostname: authority, authority }
-    : { hostname: remote.hostname, authority: remote.host };
-};
-
 // glab prints a missing project or merge request as a bare 404, and an expired
 // OAuth login as an `invalid_grant` refresh failure without suggesting `glab auth login`.
 const classifyGlabFailure = (stderr: string): VcsProcessExitFailureKind | null => {
@@ -555,12 +547,10 @@ export const defaultHost = (environment: NodeJS.ProcessEnv) =>
 
 export const hostOf = (value: string) => {
   const trimmed = value.trim();
-  if (/^[a-z][a-z0-9+.-]*:\/\//i.test(trimmed)) {
-    try {
-      return new URL(trimmed).host.toLowerCase();
-    } catch {}
-  }
-  return trimmed.toLowerCase().replace(/\/.*$/, "");
+  const authority = trimmed.toLowerCase().replace(/\/.*$/, "");
+  // A bare host:port names the API. An ssh:// URL's port belongs to Git.
+  if (!trimmed.includes(":") || /^[^@]+:\d+$/.test(authority)) return authority;
+  return parseGitRemoteHost(trimmed)?.host ?? authority;
 };
 
 const remoteProtocolCacheKey = (cwd: string, host: string) => `${cwd}\0${host}`;
@@ -647,7 +637,6 @@ export const make = Effect.gen(function* () {
       input.host;
     const apiHost =
       inferredApiHost?.host ?? (namedHostname === undefined ? undefined : hostOf(namedHostname));
-    const apiHostParts = apiHost === undefined ? undefined : hostPartsOf(apiHost);
     const apiProtocol =
       input.apiProtocol ??
       apiProtocolOf(input.callerNamedHost) ??
@@ -660,20 +649,27 @@ export const make = Effect.gen(function* () {
       namedHosts.length > 0
         ? namedHosts.some((host) => hostOf(host) !== defaultGitLabHost)
         : hasEnvironmentToken(environment) && (yield* checkoutHasOtherHost(input.cwd));
+    const args =
+      input.args[0] === "api" && hostnameArg >= 0 && apiHost !== undefined
+        ? input.args.filter((_, index) => index !== hostnameArg && index !== hostnameArg + 1)
+        : input.args;
+    // Older glab versions need --hostname for GraphQL auth. The flag rejects ports and IPv6.
+    const graphqlHost =
+      args[0] === "api" && args[1] === "graphql" && !apiHost?.includes(":") ? apiHost : undefined;
     return yield* process
       .run({
         operation: "GitLabCli.execute",
         command: "glab",
-        // `api --hostname` rejects ports; GITLAB_HOST selects the full saved login instead.
-        args:
-          input.args[0] === "api" && hostnameArg >= 0 && apiHostParts !== undefined
-            ? input.args.filter((_, index) => index !== hostnameArg && index !== hostnameArg + 1)
-            : input.args,
+        args: graphqlHost === undefined ? args : [...args, "--hostname", graphqlHost],
         cwd: input.cwd,
         env: {
-          // glab may otherwise prefer a different checkout remote.
-          ...(apiHostParts === undefined ? {} : { GITLAB_HOST: apiHostParts.authority }),
-          ...(apiHostParts === undefined ? {} : { GITLAB_API_HOST: apiHostParts.authority }),
+          // A bare SSH host selects a login. Clear any inherited override so glab uses its saved api_host.
+          ...(apiHost === undefined
+            ? {}
+            : {
+                GITLAB_HOST: apiHost,
+                GITLAB_API_HOST: apiProtocol === undefined && !/:\d+$/.test(apiHost) ? "" : apiHost,
+              }),
           ...(apiProtocol == null ? {} : { API_PROTOCOL: apiProtocol }),
           ...(withholdToken ? WITHOUT_ENVIRONMENT_TOKEN : {}),
         },

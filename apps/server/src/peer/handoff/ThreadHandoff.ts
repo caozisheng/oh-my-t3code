@@ -40,6 +40,7 @@ import * as ProjectionStore from "../../orchestration-v2/ProjectionStore.ts";
 import * as ThreadManagement from "../../orchestration-v2/ThreadManagementService.ts";
 import * as ServerEnvironment from "../../environment/ServerEnvironment.ts";
 import * as ProjectService from "../../project/ProjectService.ts";
+import * as ServerSettings from "../../serverSettings.ts";
 import * as RepositoryIdentityResolver from "../../project/RepositoryIdentityResolver.ts";
 import { forkParked } from "../../serverActivation.ts";
 import * as TaskFolders from "../../workspace/TaskFolders.ts";
@@ -192,6 +193,9 @@ const make = Effect.gen(function* () {
   const threads = yield* ThreadManagement.ThreadManagementService;
   const projections = yield* ProjectionStore.ProjectionStoreV2;
   const projects = yield* ProjectService.ProjectService;
+  const settings = Option.getOrUndefined(
+    yield* Effect.serviceOption(ServerSettings.ServerSettingsService),
+  );
   const repositoryIdentities = yield* RepositoryIdentityResolver.RepositoryIdentityResolver;
   const forwarding = yield* PeerForwarding.PeerForwarding;
   const links = yield* PeerLinks.PeerLinks;
@@ -643,10 +647,14 @@ const make = Effect.gen(function* () {
                 name,
               }))
             : project !== undefined && cwd === project.workspaceRoot
-              ? yield* projectFolders({
-                  workspaceRoot: project.workspaceRoot,
-                  trackedFolders: project.trackedFolders ?? [],
-                }).pipe(
+              ? yield* projectFolders(
+                  {
+                    projectId: thread.projectId,
+                    workspaceRoot: project.workspaceRoot,
+                    trackedFolders: project.trackedFolders ?? [],
+                  },
+                  settings,
+                ).pipe(
                   Effect.provideService(FileSystem.FileSystem, fileSystem),
                   Effect.provideService(Path.Path, path),
                 )

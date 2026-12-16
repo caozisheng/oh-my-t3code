@@ -12,10 +12,13 @@ import {
   type ThreadEnvMode,
   type WorktreeSubmodules,
   PROJECT_SCOPED_SERVER_SETTING_KEYS,
+  REPOSITORY_SCAN_DEPTH_MAX,
   type ProjectScopedServerSettingKey,
 } from "@t3tools/contracts";
 import { useRef, useState } from "react";
 import { Pressable, View } from "react-native";
+import { NumberField } from "../../components/ui/NumberField";
+import { ListRowLayout } from "../../components/ui/ListRowLayout";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import {
@@ -71,7 +74,12 @@ const PAGE_PROJECT_KEYS: Record<SettingsPage, readonly ProjectScopedServerSettin
     "sidebarAutoSettleOnMerge",
     "sidebarAutoSettleAfterDays",
   ],
-  "source-control": ["defaultAutoPull", "removeAgentCreditsOnMerge"],
+  "source-control": [
+    "defaultAutoPull",
+    "removeAgentCreditsOnMerge",
+    "repositoryScanDepth",
+    "scanNestedRepositories",
+  ],
   worktrees: [
     "newWorktreesStartFromOrigin",
     "worktreeSubmodules",
@@ -522,6 +530,45 @@ function ServerSettingsDetail(props: { readonly page: SettingsPage }) {
                   />
                 )}
                 {projectSelected ? null : <IssueTrackerSection environments={selectedTargets} />}
+                {targets.every(
+                  (target) =>
+                    target.environment.serverConfig.environment.capabilities
+                      .repositoryScanSettings === true,
+                ) ? (
+                  <SettingsSection title={gt`Repository discovery`}>
+                    <ListRowLayout
+                      icon="folder"
+                      label={gt`Git repository scan depth`}
+                      description={managedSubtitle(
+                        "repositoryScanDepth",
+                        isMixed("repositoryScanDepth")
+                          ? gt`Mixed`
+                          : gt`A depth of 1 includes direct children.`,
+                      )}
+                      accessory={
+                        <NumberField
+                          label={gt`Git repository scan depth`}
+                          min={1}
+                          max={REPOSITORY_SCAN_DEPTH_MAX}
+                          value={reference.settings.repositoryScanDepth}
+                          disabled={disabledFor("repositoryScanDepth")}
+                          onValueChange={(repositoryScanDepth) => write({ repositoryScanDepth })}
+                        />
+                      }
+                    />
+                    <SettingsSwitchRow
+                      icon="arrow.triangle.branch"
+                      label={gt`Scan nested repositories`}
+                      subtitle={managedSubtitle(
+                        "scanNestedRepositories",
+                        gt`Keep looking inside repositories until the depth limit.`,
+                      )}
+                      value={uniform("scanNestedRepositories")}
+                      disabled={disabledFor("scanNestedRepositories")}
+                      onValueChange={(scanNestedRepositories) => write({ scanNestedRepositories })}
+                    />
+                  </SettingsSection>
+                ) : null}
                 <SettingsSection title={gt`Pull requests`}>
                   <SettingsSwitchRow
                     icon={PullRequestGlyph.merged}

@@ -14,6 +14,7 @@ import {
   MAX_SIDEBAR_AUTO_SETTLE_AFTER_DAYS,
   MIN_SIDEBAR_AUTO_SETTLE_AFTER_DAYS,
   PROJECT_SCOPED_SERVER_SETTING_KEYS,
+  REPOSITORY_SCAN_DEPTH_MAX,
   type EnvironmentId,
   type ProjectScopedServerSettingKey,
   type ResponseStreamingMode,
@@ -39,7 +40,7 @@ import { Icon } from "../../ui/Icon.tsx";
 import { NavigationBar } from "../../ui/NavigationBar.tsx";
 import { Pressable } from "../../ui/Pressable.tsx";
 import { useTheme } from "../../ui/theme.ts";
-import { prompt } from "../../ui/uikit.ts";
+import { alert, prompt } from "../../ui/uikit.ts";
 import { ChoiceRow, Note, SettingsPage, ToggleRow } from "./controls.tsx";
 import {
   type SettingsTarget,
@@ -74,7 +75,12 @@ const PAGE_PROJECT_KEYS: Record<ServerSettingsPage, readonly ProjectScopedServer
     "sidebarAutoSettleOnMerge",
     "sidebarAutoSettleAfterDays",
   ],
-  "source-control": ["defaultAutoPull", "removeAgentCreditsOnMerge"],
+  "source-control": [
+    "defaultAutoPull",
+    "removeAgentCreditsOnMerge",
+    "repositoryScanDepth",
+    "scanNestedRepositories",
+  ],
   worktrees: [
     "newWorktreesStartFromOrigin",
     "worktreeSubmodules",
@@ -663,6 +669,23 @@ export function ServerSettingsScreen() {
   };
 
   const firstTarget = selectedTargets[0] ?? null;
+  const editDepth = async () => {
+    const raw = await prompt({
+      title: m(msg("Git repository scan depth")),
+      initialValue: String(reference.settings.repositoryScanDepth),
+      confirmText: m(msg("Save")),
+    });
+    if (raw === undefined) return;
+    const depth = Number(raw);
+    if (!Number.isInteger(depth) || depth < 1 || depth > REPOSITORY_SCAN_DEPTH_MAX) {
+      alert(
+        m(msg("Git repository scan depth")),
+        m(msg`Enter a whole number from 1 to ${{ max: REPOSITORY_SCAN_DEPTH_MAX }}.`),
+      );
+      return;
+    }
+    write({ repositoryScanDepth: depth });
+  };
   const afterDays = autoSettleRef?.settings.sidebarAutoSettleAfterDays ?? null;
 
   return (
@@ -868,6 +891,32 @@ export function ServerSettingsScreen() {
           <>
             {!projectSelected && firstTarget !== null ? (
               <SourceControlSections target={firstTarget} canWrite={canWrite} />
+            ) : null}
+            {targets.every(
+              (target) =>
+                target.environment.serverConfig.environment.capabilities.repositoryScanSettings ===
+                true,
+            ) ? (
+              <GroupedSection title={m(msg("Repository discovery"))}>
+                <GroupedRow
+                  icon="folder"
+                  title={m(msg("Git repository scan depth"))}
+                  subtitle={
+                    managed("repositoryScanDepth") ??
+                    (isMixed("repositoryScanDepth")
+                      ? m(msg("Mixed"))
+                      : String(reference.settings.repositoryScanDepth))
+                  }
+                  {...(disabledFor("repositoryScanDepth")
+                    ? { tint: theme.tertiary }
+                    : { onPress: () => void editDepth() })}
+                />
+                {toggle(
+                  "scanNestedRepositories",
+                  m(msg("Scan nested repositories")),
+                  m(msg("Keep looking inside repositories until the depth limit.")),
+                )}
+              </GroupedSection>
             ) : null}
             <GroupedSection title={m(msg("Pull requests"))}>
               {toggle(

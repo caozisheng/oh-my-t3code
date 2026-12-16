@@ -10,7 +10,11 @@ The project folder itself does not need to be a Git repository.
 
 ## Discovery and configuration
 
-T3 Code automatically discovers every Git repository inside the project folder—one level down, plus one level deeper inside non-repo folders (such as `src/` or `packages/`). Cloned or deleted repos update automatically; worktrees of other repos are ignored. View covered repos in **Settings → Projects → Repositories**.
+The default scan reaches two levels below the project folder. For example, it finds `shop/api` and `shop/packages/web` when `shop` is the project and `packages` is a plain directory. Repositories you clone or delete appear or disappear automatically. To refresh immediately, open **Settings → Projects → Repositories** and choose **Rescan**.
+
+On an OMT3 server, set **Git repository scan depth** from 1 to 20 in **Settings → Source control & issues → Repository discovery**. A project can override the environment in **Settings → Projects**. Clear that override to follow the environment again. Enable **Scan nested repositories** to keep looking inside a repository. Submodules and linked worktrees stay with their parent.
+
+The scan skips `node_modules` and symbolic links. A hidden directory directly under the project can be a repository, but the scan never descends into it. The scan visits at most 10,000 directories and tracks up to 128 folders per project. If it reaches a limit, reduce the depth or exclude subtrees using `ignoreRepositories`. Manually added folders keep their names when the depth changes. On servers without custom scans, add deeper folders explicitly or list them in a `.code-workspace` file in the project folder.
 
 - **Add external folders**: Use **Add folder** in **Settings → Projects → Repositories** (web/desktop), import entries from a `.code-workspace` file (web/desktop/mobile), or run `t3 project add <path> --track <folder>`. Added folders are per machine (up to 128 folders per project); removing one never deletes files.
 - **Ignore a repository**: Add relative paths to `t3.json` in the project folder (applies on every machine):

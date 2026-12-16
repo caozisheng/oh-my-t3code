@@ -40,6 +40,7 @@ describe("resolveDesktopSshCliRunner", () => {
 
       assert.deepStrictEqual(runner, {
         archiveVersion: "0.0.22",
+        preferRunningServer: true,
         releaseBaseUrl: "https://mirror.example.com/t3code",
       });
     }),
@@ -68,6 +69,7 @@ describe("resolveDesktopSshCliRunner", () => {
 
       assert.deepStrictEqual(resolveDesktopSshCliRunner(environment, {}), {
         archiveVersion: "0.1.15-gf2e50f56",
+        preferRunningServer: true,
         releaseVersion: "0.1.15.f2e50f56",
       });
     }),

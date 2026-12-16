@@ -122,7 +122,7 @@ const layerDesktopSshEnvironment = Layer.unwrap(
       ),
       resolveLauncherId: yield* Effect.cached(
         DesktopSshEnvironment.readOrCreateLauncherId(
-          environment.path.join(environment.stateDir, "ssh-launcher-id"),
+          environment.path.join(environment.stateDir, "omt3-ssh-launcher-id"),
         ).pipe(
           Effect.provide(
             yield* Effect.context<FileSystem.FileSystem | SecureRandom.SecureRandom>(),

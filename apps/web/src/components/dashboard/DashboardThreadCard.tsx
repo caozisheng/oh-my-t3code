@@ -37,8 +37,9 @@ export function DashboardThreadCard({
       aria-label={gt`Open session ${{ title }}`}
       aria-description={gt`Double-click or press Enter to open this session.`}
       className={cn(
-        "h-[32rem] cursor-default outline-hidden ring-1 ring-inset ring-border/65 hover:ring-ring/50 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
-        status?.pulse && "dashboard-session-running",
+        "group/session relative h-[32rem] cursor-default outline-hidden ring-1 ring-inset ring-border/65 hover:ring-ring/50",
+        "after:pointer-events-none after:absolute after:inset-0 after:z-20 after:hidden after:rounded-[inherit] after:border-2 after:border-white focus-within:after:block not-dark:after:ring-1 not-dark:after:ring-inset not-dark:after:ring-foreground/35",
+        status?.pulse && "dashboard-session-running focus-within:before:hidden",
       )}
       onDoubleClick={(event) => {
         const target = event.target;
@@ -52,25 +53,34 @@ export function DashboardThreadCard({
         onOpen();
       }}
       onKeyDown={(event) => {
+        if (
+          event.key === "Escape" &&
+          !event.defaultPrevented &&
+          event.target instanceof HTMLElement &&
+          event.currentTarget.contains(event.target)
+        ) {
+          event.target.blur();
+          return;
+        }
         if (event.target !== event.currentTarget || (event.key !== "Enter" && event.key !== " "))
           return;
         event.preventDefault();
         onOpen();
       }}
     >
-      <div className="flex shrink-0 flex-col gap-1 border-b border-border/65 px-4 py-3">
-        <h2 className="truncate text-sm font-medium">{title}</h2>
-        <div className="flex min-w-0 items-center gap-2 text-2xs text-muted-foreground">
-          <span className="min-w-0 flex-1 truncate">{subtitle}</span>
-          {status ? (
-            <span className={cn("flex shrink-0 items-center gap-1.5", status.colorClass)}>
-              <span className={cn("size-1.5 rounded-full", status.dotClass)} aria-hidden />
-              {messages(status.label)}
-            </span>
-          ) : null}
+      <div className="isolate min-h-0 flex-1 overflow-hidden group-focus-within/session:overflow-y-auto group-focus-within/session:overscroll-y-contain">
+        <div className="sticky top-0 z-10 flex flex-col gap-1 border-b border-border/65 bg-(--dropdown-glass-surface) px-4 py-3">
+          <h2 className="truncate text-sm font-medium">{title}</h2>
+          <div className="flex min-w-0 items-center gap-2 text-2xs text-muted-foreground">
+            <span className="min-w-0 flex-1 truncate">{subtitle}</span>
+            {status ? (
+              <span className={cn("flex shrink-0 items-center gap-1.5", status.colorClass)}>
+                <span className={cn("size-1.5 rounded-full", status.dotClass)} aria-hidden />
+                {messages(status.label)}
+              </span>
+            ) : null}
+          </div>
         </div>
-      </div>
-      <div className="min-h-0 flex-1">
         {nearViewport ? children : <div className="h-32" aria-hidden />}
       </div>
     </ThreadPanelCard>

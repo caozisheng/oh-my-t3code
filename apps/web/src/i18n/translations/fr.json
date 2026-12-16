@@ -18087,9 +18087,16 @@
   "bf3283f05a785a2d": "Dossier",
   "e9e59cea46148bff": "Introuvable",
   "880416cf8c4578ec": "Échec de l’ajout du dossier",
+  "ee55b8dfc1028bae": "La limite de dossiers a été atteinte. Réduisez la profondeur ou excluez des dossiers dans t3.json.",
+  "2669a583ebfa88c5": [
+    "Ce projet peut suivre jusqu’à ",
+    ["count"],
+    " dossiers. Excluez les dépôts inutilisés dans t3.json."
+  ],
   "4e75e24839ff0af8": ["Retirer ", ["name"], " du projet"],
   "a2aa9ead8070e476": "Échec du retrait du dossier",
   "ef0e6fc93fbefb08": ["Ajouter ", ["name"], " au projet"],
+  "eadfc57f78c59bdf": "Relancer l’analyse",
   "6d08f0285e2bbf34": "Ajouter un dossier",
   "b7820a37d8ff1918": "Les dépôts situés dans ce dossier font partie du projet dès qu’ils s’y trouvent. Ajoutez un dossier pour en intégrer un situé ailleurs.",
   "111a44209dc6e701": "Supprimer",
@@ -18550,6 +18557,21 @@
   "b628f596e7e9e45d": "Mettez à jour T3 Code dans cet environnement pour le renommer.",
   "d9b307729a2ddeaf": "Nom de la machine",
   "7a5b4572ef7aeae7": "Renommer l’environnement",
+  "a642e9120f9e3f1a": "Détection des dépôts",
+  "3b047c5b46355dc5": "Ce serveur analyse deux niveaux. Ajoutez les dépôts plus profonds dans les paramètres du projet ou indiquez-les dans un fichier .code-workspace à la racine du projet.",
+  "a6029697e0b82a58": [
+    "Les modifications s’appliquent uniquement à ",
+    ["targets"],
+    ". La profondeur d’analyse est fixée à 2 sur ",
+    ["fixed"],
+    "."
+  ],
+  "2bb922c06b13163c": ["Les modifications s’appliquent uniquement à ", ["targets"], "."],
+  "a9c972af9a92aa98": "Les niveaux sont comptés depuis la racine du projet. Le niveau 1 inclut les sous-dossiers directs. Indiquez les chemins à ignorer dans ignoreRepositories dans t3.json.",
+  "781e28ec44671170": "Réinitialiser la profondeur de recherche",
+  "73609cd7dee82a55": "Profondeur de recherche des dépôts Git",
+  "d147c10a675d9dea": "Poursuivre la recherche dans les dépôts jusqu’à la profondeur indiquée. Les arbres de travail liés et les sous-modules restent rattachés au dépôt parent.",
+  "2a2640434e8869e5": "Rechercher les dépôts imbriqués",
   "5316e9d9a5da0eb9": [["value"], " s"],
   "0c53d0b57b217d4b": [["value"], " min"],
   "23fe7d8dce85d3f8": [["value"], " h"],
@@ -23941,7 +23963,20 @@
   "a0a40e4f3b7652dd": ["Entrées du ", ["label"]],
   "6bfbb7478e35f0f6": "dictionnaire",
   "08af79b31299d04c": [
-    { "i": 1, "v": "v" },
-    { "t": "span", "i": 2, "c": [" via ", { "i": 3, "v": "v" }] }
+    {
+      "i": 1,
+      "v": "v"
+    },
+    {
+      "t": "span",
+      "i": 2,
+      "c": [
+        " via ",
+        {
+          "i": 3,
+          "v": "v"
+        }
+      ]
+    }
   ]
 }

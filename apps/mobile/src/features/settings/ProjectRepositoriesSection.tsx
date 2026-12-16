@@ -62,7 +62,7 @@ export function ProjectRepositoriesSection(props: {
     canReadFiles
       ? filesystemEnvironment.scanFolders({
           environmentId: member.environmentId,
-          input: { workspaceRoot: member.workspaceRoot },
+          input: { workspaceRoot: member.workspaceRoot, projectId: member.id },
         })
       : null,
   );
@@ -123,19 +123,41 @@ export function ProjectRepositoriesSection(props: {
     void save({ track: folder });
   };
 
+  const rescan = canReadFiles ? (
+    <ListActionRow
+      icon="arrow.clockwise"
+      label={gt`Rescan`}
+      disabled={isBusy || scanQuery.isPending}
+      onPress={() => {
+        listQuery.refresh();
+        scanQuery.refresh();
+      }}
+    />
+  ) : null;
+  const limit = scanQuery.data?.limitReached;
+  const notice =
+    limit === "directories"
+      ? gt`The scan reached the directory limit. Reduce the depth or exclude folders in t3.json.`
+      : limit === "repositories"
+        ? gt`A project can cover up to ${{ max: PROJECT_TRACKED_FOLDERS_MAX }} folders.`
+        : undefined;
   if (folders.length === 0 && suggested.length === 0) {
     return (
       <SettingsSection
         title={props.title}
-        footer={gt`Repositories inside this project's folder are part of it as soon as they are there.`}
+        footer={
+          notice ??
+          gt`Repositories inside this project's folder are part of it as soon as they are there.`
+        }
       >
-        {null}
+        {rescan}
       </SettingsSection>
     );
   }
 
   return (
-    <SettingsSection title={props.title}>
+    <SettingsSection title={props.title} footer={notice}>
+      {rescan}
       {folders.map((folder) => (
         <ListRowLayout
           key={folder.path}

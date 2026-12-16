@@ -37,6 +37,14 @@ it("opens a session on double-click or keyboard activation, while a single click
   const detailsButton = screen.getByRole("button", { name: "Details action" });
   await userEvent.click(card);
   expect(open).not.toHaveBeenCalled();
+  const selection = getComputedStyle(card.element(), "::after");
+  expect(selection.display).toBe("block");
+  expect(selection.borderColor).toBe("rgb(255, 255, 255)");
+  expect(selection.pointerEvents).toBe("none");
+  expect(getComputedStyle(card.element(), "::before").display).toBe("none");
+  await userEvent.keyboard("{Escape}");
+  expect(selection.display).toBe("none");
+  expect(getComputedStyle(card.element(), "::before").display).not.toBe("none");
   await userEvent.dblClick(card);
   expect(open).toHaveBeenCalledTimes(1);
   await userEvent.click(detailsButton);

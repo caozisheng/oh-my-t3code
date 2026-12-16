@@ -1,5 +1,6 @@
 import {
   PROJECT_TRACKED_FOLDERS_MAX,
+  REPOSITORY_SCAN_DEPTH_DEFAULT,
   type ProjectId,
   type ProjectTrackedFolder,
   type TaskFolder,
@@ -13,11 +14,11 @@ import {
 import { expandHomePath } from "@t3tools/provider-core/server/pathExpansion";
 import { splitsSurrogatePair } from "@t3tools/shared/assistantCitations";
 import * as HostProcess from "@t3tools/shared/HostProcess";
+import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
 import { fromLenientJson } from "@t3tools/shared/schemaJson";
 import { T3_PROJECT_FILE_NAME } from "@t3tools/contracts";
 import { parseT3ProjectFile } from "@t3tools/shared/t3ProjectFile";
 import * as Context from "effect/Context";
-import { directoryCandidateNames } from "@t3tools/shared/directoryEntries";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
@@ -26,6 +27,7 @@ import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 
 import * as ProjectStore from "../orchestration-v2/ProjectStore.ts";
+import * as ServerSettings from "../serverSettings.ts";
 import * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
 import { isWithinRoot } from "./KnownWorkspaces.ts";
 import * as TaskFolderStore from "./TaskFolderStore.ts";
@@ -80,6 +82,7 @@ export class WorkspaceFolders extends Context.Service<
 >()("t3/workspace/WorkspaceFolders") {}
 
 const DETECTION_CONCURRENCY = 8;
+const MAX_SCAN_DIRECTORIES = 10_000;
 const nameGraphemes = new Intl.Segmenter(undefined, { granularity: "grapheme" });
 // What `ProjectTrackedFolder.name` allows.
 const FOLDER_NAME_MAX = 128;
@@ -177,18 +180,19 @@ const readRegularFile = Effect.fnUntraced(function* (filePath: string) {
   );
 });
 
-// Dot-folders (`.venv`, `.cache`) are never looked inside. `includeHidden` keeps them as candidates
-// so the caller can offer one that owns its own `.git` (`.github`, `.docs`).
-const folderNames = (
-  entries: ReadonlyArray<FileSystem.DirectoryEntry>,
-  includeHidden: boolean = false,
-) =>
-  directoryCandidateNames(entries)
-    .filter(
-      (name) =>
-        name !== ".git" && name !== "node_modules" && (includeHidden || !name.startsWith(".")),
-    )
-    .toSorted();
+type SettingsService = ServerSettings.ServerSettingsService["Service"];
+const scanSettings = Effect.fn("WorkspaceFolders.scanSettings")(function* (
+  projectId: ProjectId | undefined,
+  settings?: SettingsService,
+) {
+  const service =
+    settings ??
+    Option.getOrUndefined(yield* Effect.serviceOption(ServerSettings.ServerSettingsService));
+  const current = service && (yield* service.getSettings.pipe(Effect.option));
+  return current && Option.isSome(current)
+    ? resolveProjectSettings(current.value, projectId ?? null).settings
+    : { repositoryScanDepth: REPOSITORY_SCAN_DEPTH_DEFAULT, scanNestedRepositories: false };
+});
 
 // Built once per operation: the probes share the caller's file system and path services.
 const folderProbes = Effect.gen(function* () {
@@ -232,13 +236,7 @@ const folderProbes = Effect.gen(function* () {
         ),
       );
 
-  const childFolders = (folder: string) =>
-    readEntries(folder).pipe(
-      Effect.map((entries) => folderNames(entries).map((name) => path.join(folder, name))),
-      Effect.orElseSucceed(() => []),
-    );
-
-  return { exists, realPath, classify, gitEntryType, ownsHistory, readEntries, childFolders };
+  return { exists, realPath, classify, gitEntryType, ownsHistory, readEntries };
 });
 
 const readCodeWorkspaceFolders = Effect.fn("WorkspaceFolders.readCodeWorkspaceFolders")(function* (
@@ -271,6 +269,7 @@ const readCodeWorkspaceFolders = Effect.fn("WorkspaceFolders.readCodeWorkspaceFo
  */
 const scanFolders = Effect.fn("WorkspaceFolders.scan")(function* (
   input: WorkspaceScanFoldersInput,
+  settings?: SettingsService,
   limit: number = PROJECT_TRACKED_FOLDERS_MAX,
 ): Effect.fn.Return<
   WorkspaceScanFoldersResult,
@@ -278,11 +277,23 @@ const scanFolders = Effect.fn("WorkspaceFolders.scan")(function* (
   FileSystem.FileSystem | Path.Path
 > {
   const path = yield* Path.Path;
-  const { exists, realPath, classify, gitEntryType, ownsHistory, readEntries, childFolders } =
-    yield* folderProbes;
+  const { exists, realPath, classify, gitEntryType, readEntries } = yield* folderProbes;
+  const fs = yield* FileSystem.FileSystem;
+  const { repositoryScanDepth, scanNestedRepositories } = yield* scanSettings(
+    input.projectId,
+    settings,
+  );
   const root = path.resolve(
     expandHomePath(input.workspaceRoot.trim(), yield* HostProcess.HomeDirectory),
   );
+  const ignored = (
+    parseT3ProjectFile(
+      yield* readRegularFile(path.join(root, T3_PROJECT_FILE_NAME)).pipe(
+        Effect.orElseSucceed(() => ""),
+      ),
+    )?.ignoreRepositories ?? []
+  ).map((entry) => path.resolve(root, entry));
+  const excluded = (folder: string) => ignored.some((entry) => isWithinRoot(path, folder, entry));
   const entries = yield* readEntries(root).pipe(
     Effect.mapError(
       // oxlint-disable-next-line t3code/require-error-cause -- RPC wire error with no cause field; clients show only this detail
@@ -303,39 +314,87 @@ const scanFolders = Effect.fn("WorkspaceFolders.scan")(function* (
       break;
     }
   }
-  // A worktree of another repository is that repository's, so only folders with their own
-  // history are offered. A plain child is looked into once: wrappers keep repositories under
-  // folders such as `src` or `packages`. Mix clones git dependencies into `deps`.
-  const isMixProject = entries.some(({ name }) => name === "mix.exs");
-  const children = yield* Effect.forEach(
-    folderNames(entries, true).filter((name) => !isMixProject || name !== "deps"),
-    (name) => {
-      const folderPath = path.join(root, name);
-      return Effect.gen(function* () {
-        const gitType = yield* gitEntryType(folderPath);
-        if (gitType === "Directory") return [{ path: folderPath, name: boundedName(name) }];
-        if (gitType !== undefined || name.startsWith(".")) return [];
-        const nested = yield* Effect.filter(yield* childFolders(folderPath), ownsHistory, {
-          concurrency: DETECTION_CONCURRENCY,
-        });
-        return nested.map((nestedPath) => ({
-          path: nestedPath,
-          name: boundedName(path.basename(nestedPath)),
-        }));
-      });
-    },
-    { concurrency: DETECTION_CONCURRENCY },
-  );
   const submodules = new Set(
     parseGitmodulesPaths(
       yield* readRegularFile(path.join(root, ".gitmodules")).pipe(Effect.orElseSucceed(() => "")),
     ),
   );
+  const children: Array<{ path: string; name: string }> = [];
+  type Candidate = { path: string; unknown: boolean; depth: number };
+  const pending: Candidate[] = [];
+  let directoryLimitReached = false;
+  const enqueue = (
+    parent: string,
+    entries: ReadonlyArray<FileSystem.DirectoryEntry>,
+    depth: number,
+  ) => {
+    const mix = entries.some(({ name }) => name === "mix.exs");
+    for (const { name, type } of entries
+      .filter(
+        ({ name, type }) =>
+          (type === "Directory" || type === "Unknown") &&
+          name !== ".git" &&
+          (depth === 1 || !name.startsWith(".")) &&
+          name !== "node_modules" &&
+          !(mix && name === "deps"),
+      )
+      .sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0))) {
+      const folder = path.join(parent, name);
+      if (excluded(folder) || submodules.has(path.relative(root, folder).split(path.sep).join("/")))
+        continue;
+      if (pending.length >= MAX_SCAN_DIRECTORIES) {
+        directoryLimitReached = true;
+        return;
+      }
+      pending.push({ path: folder, unknown: type === "Unknown", depth });
+    }
+  };
+  // A single queue bounds concurrent I/O at every depth, including wide trees on network mounts.
+  if (!excluded(root)) enqueue(root, entries, 1);
+  for (let offset = 0; offset < pending.length;) {
+    const batch = pending.slice(offset, offset + DETECTION_CONCURRENCY);
+    offset += batch.length;
+    const inspected = yield* Effect.forEach(
+      batch,
+      Effect.fnUntraced(function* (folder) {
+        if (
+          folder.unknown &&
+          !(yield* fs.lstat(folder.path).pipe(
+            Effect.map((info) => info.type === "Directory"),
+            Effect.orElseSucceed(() => false),
+          ))
+        )
+          return null;
+        const git = yield* gitEntryType(folder.path);
+        if (git !== undefined && git !== "Directory") return null;
+        const descend =
+          !directoryLimitReached &&
+          folder.depth < repositoryScanDepth &&
+          !path.basename(folder.path).startsWith(".") &&
+          (git === undefined || scanNestedRepositories);
+        const nested = descend
+          ? yield* readEntries(folder.path).pipe(Effect.orElseSucceed(() => []))
+          : [];
+        return { folder, repository: git === "Directory", nested };
+      }),
+      { concurrency: DETECTION_CONCURRENCY },
+    );
+    for (const item of inspected) {
+      if (!item) continue;
+      const { folder, repository, nested } = item;
+      if (repository)
+        children.push({ path: folder.path, name: boundedName(path.basename(folder.path)) });
+      if (nested.length) enqueue(folder.path, nested, folder.depth + 1);
+    }
+  }
+  children.sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
   const realRoot = yield* realPath(root);
   const resolved = yield* Effect.forEach(
     [
-      ...(listed ?? []).map((folder) => ({ ...folder, source: "code-workspace" as const })),
-      ...children.flat().map((folder) => ({ ...folder, source: "child" as const })),
+      ...(listed ?? [])
+        .filter((folder) => !isWithinRoot(path, folder.path, root) || !excluded(folder.path))
+        .map((folder) => ({ ...folder, source: "code-workspace" as const })),
+      ...children.map((folder) => ({ ...folder, source: "child" as const })),
     ],
     (folder) => realPath(folder.path).pipe(Effect.map((real) => ({ folder, real }))),
     { concurrency: DETECTION_CONCURRENCY },
@@ -363,11 +422,17 @@ const scanFolders = Effect.fn("WorkspaceFolders.scan")(function* (
       ),
     { concurrency: DETECTION_CONCURRENCY },
   );
+  const found = folders.flat();
   return {
     workspaceRoot: root,
     isGitRepository: yield* exists(path.join(root, ".git")),
     codeWorkspaceFile: codeWorkspaceFile === null ? null : path.join(root, codeWorkspaceFile),
-    folders: folders.flat().slice(0, limit),
+    folders: found.slice(0, limit),
+    ...(directoryLimitReached
+      ? { limitReached: "directories" as const }
+      : found.length > limit
+        ? { limitReached: "repositories" as const }
+        : {}),
   };
 });
 
@@ -378,29 +443,22 @@ const scanFolders = Effect.fn("WorkspaceFolders.scan")(function* (
  */
 export const discoverFolders = Effect.fn("WorkspaceFolders.discover")(function* (
   workspaceRoot: string,
+  projectId?: ProjectId,
+  settings?: SettingsService,
 ): Effect.fn.Return<ReadonlyArray<ProjectTrackedFolder>, never, FileSystem.FileSystem | Path.Path> {
   const path = yield* Path.Path;
   const { realPath, ownsHistory } = yield* folderProbes;
   const root = path.resolve(expandHomePath(workspaceRoot.trim(), yield* HostProcess.HomeDirectory));
-  const ignored = (
-    parseT3ProjectFile(
-      yield* readRegularFile(path.join(root, T3_PROJECT_FILE_NAME)).pipe(
-        Effect.orElseSucceed(() => ""),
-      ),
-    )?.ignoreRepositories ?? []
-  ).map((entry) => path.resolve(root, entry));
-  // Everything the scan could find would be dropped, so skip the walk.
-  if (ignored.some((entry) => isWithinRoot(path, root, entry))) return [];
   // Uncapped: the folders outside the project are dropped below, and must not use up the room.
-  const scan = yield* scanFolders({ workspaceRoot }, Number.POSITIVE_INFINITY).pipe(Effect.option);
+  const scan = yield* scanFolders(
+    { workspaceRoot, ...(projectId ? { projectId } : {}) },
+    settings,
+    Number.POSITIVE_INFINITY,
+  ).pipe(Effect.option);
   if (Option.isNone(scan)) return [];
   const realRoot = yield* realPath(root);
   const inside = yield* Effect.filter(
-    scan.value.folders.filter(
-      (folder) =>
-        folder.isGitRepository &&
-        !ignored.some((entry) => folder.path === entry || isWithinRoot(path, folder.path, entry)),
-    ),
+    scan.value.folders.filter((folder) => folder.isGitRepository),
     // A link to a repository elsewhere is not inside the project, whatever its name says, and a
     // worktree a workspace file lists follows another repository.
     (folder) =>
@@ -422,26 +480,32 @@ export const mergeProjectFolders = (
   discovered: ReadonlyArray<ProjectTrackedFolder>,
   trackedFolders: ReadonlyArray<ProjectTrackedFolder>,
 ): ReadonlyArray<ProjectTrackedFolder> => {
-  const found = new Set(discovered.map((folder) => folder.path));
+  // A deeper scan can reach a manually added folder. Keep its name and membership
+  // so reducing the depth later does not silently remove it.
   const added = trackedFolders
-    .filter((folder) => folder.discovered !== true && !found.has(folder.path))
+    .filter((folder) => folder.discovered !== true)
     .slice(0, PROJECT_TRACKED_FOLDERS_MAX);
-  return [...discovered.slice(0, PROJECT_TRACKED_FOLDERS_MAX - added.length), ...added];
+  const manualPaths = new Set(added.map((folder) => folder.path));
+  const found = discovered.filter((folder) => !manualPaths.has(folder.path));
+  return [...found.slice(0, PROJECT_TRACKED_FOLDERS_MAX - added.length), ...added];
 };
 
 /**
  * Every folder a project works in besides its own: the repositories found inside it now, then
  * the folders someone added. Read from disk each time, so a clone or a removal shows at once.
  */
-export const projectFolders = Effect.fn("WorkspaceFolders.projectFolders")(function* (project: {
-  readonly workspaceRoot: string;
-  readonly trackedFolders: ReadonlyArray<ProjectTrackedFolder>;
-}): Effect.fn.Return<
-  ReadonlyArray<ProjectTrackedFolder>,
-  never,
-  FileSystem.FileSystem | Path.Path
-> {
-  return mergeProjectFolders(yield* discoverFolders(project.workspaceRoot), project.trackedFolders);
+export const projectFolders = Effect.fn("WorkspaceFolders.projectFolders")(function* (
+  project: {
+    readonly projectId?: ProjectId;
+    readonly workspaceRoot: string;
+    readonly trackedFolders: ReadonlyArray<ProjectTrackedFolder>;
+  },
+  settings?: SettingsService,
+): Effect.fn.Return<ReadonlyArray<ProjectTrackedFolder>, never, FileSystem.FileSystem | Path.Path> {
+  return mergeProjectFolders(
+    yield* discoverFolders(project.workspaceRoot, project.projectId, settings),
+    project.trackedFolders,
+  );
 });
 
 /** Whether two tracked lists name the same folders in the same order. */
@@ -463,6 +527,9 @@ const make = Effect.gen(function* () {
   const fileSystem = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const projects = yield* ProjectStore.ProjectStoreV2;
+  const settings = Option.getOrUndefined(
+    yield* Effect.serviceOption(ServerSettings.ServerSettingsService),
+  );
   const taskFolders = yield* TaskFolderStore.TaskFolderStore;
   const git = yield* GitVcsDriver.GitVcsDriver;
 
@@ -487,10 +554,11 @@ const make = Effect.gen(function* () {
   const classifyAll = (folders: ReadonlyArray<ProjectTrackedFolder>) =>
     Effect.forEach(folders, classify, { concurrency: DETECTION_CONCURRENCY });
   const foldersOf = (project: {
+    readonly projectId: ProjectId;
     readonly workspaceRoot: string;
     readonly trackedFolders: ReadonlyArray<ProjectTrackedFolder>;
   }) =>
-    projectFolders(project).pipe(
+    projectFolders(project, settings).pipe(
       Effect.provideService(FileSystem.FileSystem, fileSystem),
       Effect.provideService(Path.Path, path),
     );
@@ -694,7 +762,7 @@ const make = Effect.gen(function* () {
   );
 
   const scan: WorkspaceFolders["Service"]["scan"] = (input) =>
-    scanFolders(input).pipe(
+    scanFolders(input, settings).pipe(
       Effect.provideService(FileSystem.FileSystem, fileSystem),
       Effect.provideService(Path.Path, path),
     );

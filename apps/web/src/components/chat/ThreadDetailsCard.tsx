@@ -37,15 +37,13 @@ interface ThreadDetailsCardProps {
 export function ThreadDetailsCard(props: ThreadDetailsCardProps) {
   if (props.readOnly) {
     return (
-      <div className="flex h-full min-h-0 flex-col" data-thread-details-panel="dashboard">
-        <ScrollArea className="min-h-0 flex-1" viewportTabIndex={-1} chainVerticalScroll>
-          <div inert className="pointer-events-none" data-thread-details-card data-density="full">
-            {props.children("full")}
-          </div>
-          {props.footer ? (
-            <div className="pointer-events-auto border-t border-border/65">{props.footer}</div>
-          ) : null}
-        </ScrollArea>
+      <div data-thread-details-panel="dashboard">
+        <div inert className="pointer-events-none" data-thread-details-card data-density="full">
+          {props.children("full")}
+        </div>
+        {props.footer ? (
+          <div className="pointer-events-auto border-t border-border/65">{props.footer}</div>
+        ) : null}
       </div>
     );
   }

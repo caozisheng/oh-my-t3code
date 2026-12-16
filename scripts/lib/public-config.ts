@@ -30,12 +30,27 @@ export function loadRepoEnv({
 } = {}): Record<string, string | undefined> {
   const rootEnv = readEnvFile(NodePath.join(repoRoot, ".env"));
   const localEnv = readEnvFile(NodePath.join(repoRoot, ".env.local"));
-  const config = resolvePublicConfig(baseEnv, localEnv, rootEnv);
+  let config = resolvePublicConfig(baseEnv, localEnv, rootEnv);
+  const merged = { ...rootEnv, ...localEnv, ...baseEnv };
+  // Keep custom Clerk tenants and relays together, even when only one setting was supplied.
+  if (
+    merged.OMT3_CONNECT_DEFAULTS !== "0" &&
+    !Object.keys(merged).some((key) =>
+      /^(?:T3CODE_CLERK_|VITE_CLERK_|EXPO_PUBLIC_CLERK_|(?:VITE_)?T3CODE_RELAY_URL$)/.test(key),
+    )
+  ) {
+    const defaults = readEnvFile(NodePath.join(repoRoot, ".env.example"));
+    config = {
+      ...config,
+      clerkPublishableKey: defaults.T3CODE_CLERK_PUBLISHABLE_KEY,
+      clerkJwtTemplate: defaults.T3CODE_CLERK_JWT_TEMPLATE,
+      clerkCliOAuthClientId: defaults.T3CODE_CLERK_CLI_OAUTH_CLIENT_ID,
+      relayUrl: defaults.T3CODE_RELAY_URL,
+    };
+  }
 
   return {
-    ...rootEnv,
-    ...localEnv,
-    ...baseEnv,
+    ...merged,
     ...(config.clerkPublishableKey
       ? {
           T3CODE_CLERK_PUBLISHABLE_KEY: config.clerkPublishableKey,

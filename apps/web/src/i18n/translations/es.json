@@ -17996,9 +17996,16 @@
   "bf3283f05a785a2d": "Carpeta",
   "e9e59cea46148bff": "No encontrada",
   "880416cf8c4578ec": "No se pudo añadir la carpeta",
+  "ee55b8dfc1028bae": "Se alcanzó el límite de directorios. Reduce la profundidad o excluye carpetas en t3.json.",
+  "2669a583ebfa88c5": [
+    "Este proyecto puede incluir hasta ",
+    ["count"],
+    " carpetas. Excluye los repositorios que no uses en t3.json."
+  ],
   "4e75e24839ff0af8": ["Quitar ", ["name"], " del proyecto"],
   "a2aa9ead8070e476": "No se pudo quitar la carpeta",
   "ef0e6fc93fbefb08": ["Añadir ", ["name"], " al proyecto"],
+  "eadfc57f78c59bdf": "Volver a explorar",
   "6d08f0285e2bbf34": "Añadir carpeta",
   "b7820a37d8ff1918": "Los repositorios dentro de esta carpeta forman parte del proyecto en cuanto están ahí. Añade una carpeta para incorporar uno de otro lugar.",
   "111a44209dc6e701": "Quitar",
@@ -18455,6 +18462,21 @@
   "b628f596e7e9e45d": "Actualiza T3 Code en este entorno para cambiarle el nombre.",
   "d9b307729a2ddeaf": "Nombre del equipo",
   "7a5b4572ef7aeae7": "Cambiar nombre del entorno",
+  "a642e9120f9e3f1a": "Detección de repositorios",
+  "3b047c5b46355dc5": "Este servidor explora dos niveles. Añade los repositorios más profundos en los ajustes del proyecto o inclúyelos en un archivo .code-workspace en la raíz del proyecto.",
+  "a6029697e0b82a58": [
+    "Los cambios solo se aplican a ",
+    ["targets"],
+    ". En ",
+    ["fixed"],
+    " la profundidad de búsqueda es fija de 2 niveles."
+  ],
+  "2bb922c06b13163c": ["Los cambios solo se aplican a ", ["targets"], "."],
+  "a9c972af9a92aa98": "Cuenta las carpetas desde la raíz del proyecto. Una profundidad de 1 incluye las subcarpetas directas. Para omitir rutas, añádelas a ignoreRepositories en t3.json.",
+  "781e28ec44671170": "Restablecer profundidad de exploración",
+  "73609cd7dee82a55": "Profundidad de exploración de repositorios Git",
+  "d147c10a675d9dea": "Sigue buscando dentro de los repositorios hasta la profundidad indicada. Los árboles de trabajo vinculados y los submódulos permanecen en su repositorio principal.",
+  "2a2640434e8869e5": "Explorar repositorios anidados",
   "5316e9d9a5da0eb9": [["value"], " s"],
   "0c53d0b57b217d4b": [["value"], " min"],
   "23fe7d8dce85d3f8": [["value"], " h"],
@@ -23833,7 +23855,20 @@
   "a0a40e4f3b7652dd": ["Entradas del ", ["label"]],
   "6bfbb7478e35f0f6": "diccionario",
   "08af79b31299d04c": [
-    { "i": 1, "v": "v" },
-    { "t": "span", "i": 2, "c": [" a través de ", { "i": 3, "v": "v" }] }
+    {
+      "i": 1,
+      "v": "v"
+    },
+    {
+      "t": "span",
+      "i": 2,
+      "c": [
+        " a través de ",
+        {
+          "i": 3,
+          "v": "v"
+        }
+      ]
+    }
   ]
 }

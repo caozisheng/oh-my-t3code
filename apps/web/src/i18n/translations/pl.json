@@ -19456,9 +19456,16 @@
   "bf3283f05a785a2d": "Folder",
   "e9e59cea46148bff": "Brak",
   "880416cf8c4578ec": "Nie udało się dodać folderu",
+  "ee55b8dfc1028bae": "Osiągnięto limit katalogów. Zmniejsz głębokość lub wyklucz foldery w t3.json.",
+  "2669a583ebfa88c5": [
+    "Projekt może śledzić do ",
+    ["count"],
+    " folderów. Wyklucz nieużywane repozytoria w t3.json."
+  ],
   "4e75e24839ff0af8": ["Usuń ", ["name"], " z projektu"],
   "a2aa9ead8070e476": "Nie udało się usunąć folderu",
   "ef0e6fc93fbefb08": ["Dodaj ", ["name"], " do projektu"],
+  "eadfc57f78c59bdf": "Skanuj ponownie",
   "6d08f0285e2bbf34": "Dodaj folder",
   "b7820a37d8ff1918": "Repozytoria w tym folderze są częścią projektu, gdy tylko się w nim znajdą. Dodaj folder, aby sprowadzić jeden z innego miejsca.",
   "111a44209dc6e701": "Usuń",
@@ -19909,6 +19916,21 @@
   "b628f596e7e9e45d": "Zaktualizuj T3 Code w tym środowisku, aby zmienić jego nazwę.",
   "d9b307729a2ddeaf": "Nazwa komputera",
   "7a5b4572ef7aeae7": "Zmień nazwę środowiska",
+  "a642e9120f9e3f1a": "Wykrywanie repozytoriów",
+  "3b047c5b46355dc5": "Ten serwer skanuje dwa poziomy. Dodaj głębiej położone repozytoria w ustawieniach projektu lub wymień je w pliku .code-workspace w katalogu głównym projektu.",
+  "a6029697e0b82a58": [
+    "Zmiany dotyczą tylko środowisk ",
+    ["targets"],
+    ". W środowiskach ",
+    ["fixed"],
+    " głębokość skanowania wynosi zawsze 2."
+  ],
+  "2bb922c06b13163c": ["Zmiany dotyczą tylko środowisk ", ["targets"], "."],
+  "a9c972af9a92aa98": "Poziomy są liczone od katalogu głównego projektu. Głębokość 1 obejmuje bezpośrednie podfoldery. Podaj ścieżki do pominięcia w polu ignoreRepositories w t3.json.",
+  "781e28ec44671170": "Przywróć domyślną głębokość skanowania",
+  "73609cd7dee82a55": "Głębokość skanowania repozytoriów Git",
+  "d147c10a675d9dea": "Szukaj też wewnątrz repozytoriów do wybranej głębokości. Powiązane drzewa robocze i podmoduły pozostają w repozytorium nadrzędnym.",
+  "2a2640434e8869e5": "Skanuj zagnieżdżone repozytoria",
   "5316e9d9a5da0eb9": [["value"], "s"],
   "0c53d0b57b217d4b": [["value"], "m"],
   "23fe7d8dce85d3f8": [["value"], "h"],
@@ -25523,7 +25545,20 @@
   "a0a40e4f3b7652dd": [["label"], ": wpisy"],
   "6bfbb7478e35f0f6": "słownik",
   "08af79b31299d04c": [
-    { "i": 1, "v": "v" },
-    { "t": "span", "i": 2, "c": [" przez ", { "i": 3, "v": "v" }] }
+    {
+      "i": 1,
+      "v": "v"
+    },
+    {
+      "t": "span",
+      "i": 2,
+      "c": [
+        " przez ",
+        {
+          "i": 3,
+          "v": "v"
+        }
+      ]
+    }
   ]
 }
