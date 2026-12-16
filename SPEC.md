@@ -349,7 +349,13 @@ Complete patches stream to temporary files tied to the immutable snapshot. Small
 The large-patch file inventory uses Schema encoding so filenames remain unambiguous
 and encoding failures remain part of snapshot preparation's typed error channel.
 
-Local review independently checks an explicit design version or local Git changes without requiring a push or pull request. Changes can come from a thread's checkpoint range, an uncommitted working tree, a branch range or a local commit. A review captures immutable checkouts and repository identities before invoking a read-only structured reviewer. Capturing does not commit to the user's branch or alter their index. Incomplete inputs fail rather than becoming an approval. Fresh change reviews require an actual diff; re-reviews can inspect an empty diff when repairing a finding restores the baseline.
+Preparing the pinned checkout waits for Git to finish instead of applying the
+ordinary Git command deadline: large repositories may take longer to materialize
+without making the selected review range invalid. Review cancellation still
+interrupts checkout creation and runs the snapshot's scoped cleanup. Other Git
+operations keep their existing deadlines.
+
+Local review independently checks an explicit design version or local Git changes without requiring a push or pull request. Changes can come from a thread's checkpoint range, an uncommitted working tree, a branch range or a local commit. A local commit target is one selected commit against its first parent; branch-range and thread targets cover multiple commits. A review captures immutable checkouts and repository identities before invoking a read-only structured reviewer. Capturing does not commit to the user's branch or alter their index. Incomplete inputs fail rather than becoming an approval. Fresh change reviews require an actual diff; re-reviews can inspect an empty diff when repairing a finding restores the baseline.
 
 Review state and finding identities belong to the server and survive client reconnects. Model-provided labels identify existing findings only when they match a persisted ID; new findings receive server identities. Clients subscribe to bounded summaries and request full details when inspecting a review, showing both the checked version and each finding's verification state. A conclusion belongs to the captured version; current-workspace checks mark changed content outdated, and design cards compare the checked text with the displayed plan. Re-review uses the current design text and preserves unresolved finding identities. An agent claiming to have addressed an issue does not close it; independent confirmation or a recorded user dismissal is required. Cached results cannot skip outstanding predecessor findings or reset the current chain's repair count or reuse a different design's approval.
 
