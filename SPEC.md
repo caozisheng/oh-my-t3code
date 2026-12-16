@@ -124,13 +124,21 @@ release's assets; new releases stay drafts until both uploads succeed and never
 replace the repository's latest release.
 
 The server serializes intent into durable events and runs side effects after the
-transaction commits. Provider adapters own protocol differences. Clients render
-shared contracts and persisted state rather than independently deciding when a
+transaction commits. Provider adapters own protocol differences and load their
+execution code and SDKs on first use; capability discovery does not initialize
+every provider. Lazy text generation forwards local review requests while the
+provider's existing read-only investigation declaration still gates reviewer
+selection. Clients render shared contracts and persisted state rather than independently deciding when a
 task has settled. Provider execution ending and workspace finalization are separate
 milestones; finalization must preserve Stop, cancellation and rollback behavior.
 When rollback replaces a provider's native session, recovery carries forward only
 kept runs and their history. Handoff coverage ends at the last kept run, and the
 replacement session starts the resumed turn with the current delivery policy.
+Rewinding marks all discarded checkpoints stale, including failed snapshots and
+linked project roots, so later rewinds do not warn about already restored work.
+Rewinding past a clear boundary discards its native session and restores inherited
+context. Codex turns retain their source attribution across continuations, and a
+restart continuation sends its continuation prompt to the provider.
 Queued requests that wait for a result remain attached to the selected message
 when Send now interrupts checkpoint work. Removing a queued request reports
 cancellation to its caller. Deleting a thread preserves a worktree still used by
