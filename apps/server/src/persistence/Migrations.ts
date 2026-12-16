@@ -162,6 +162,11 @@ import Migration0143 from "./Migrations/143_PendingHandoffIndex.ts";
 import Migration0144 from "./Migrations/144_ThreadWorktreeLookupIndex.ts";
 import Migration0145 from "./Migrations/145_IssueThreadIndex.ts";
 import Migration0146 from "./Migrations/146_ScheduledTaskSendMode.ts";
+import Migration0147 from "./Migrations/147_SubagentResultTransferIndex.ts";
+import Migration0148 from "./Migrations/148_EffectOutboxPruneIndex.ts";
+import Migration0149 from "./Migrations/149_WorkflowStepThreadIndex.ts";
+import Migration0150 from "./Migrations/150_HomeWidgets.ts";
+import Migration0151 from "./Migrations/151_HomeWidgetInlineWorkOutput.ts";
 
 const migrationEntries = [
   [1, "OrchestrationEvents", Migration0001],
@@ -311,6 +316,11 @@ const migrationEntries = [
   [144, "ThreadWorktreeLookupIndex", Migration0144],
   [145, "IssueThreadIndex", Migration0145],
   [146, "ScheduledTaskSendMode", Migration0146],
+  [147, "SubagentResultTransferIndex", Migration0147],
+  [148, "EffectOutboxPruneIndex", Migration0148],
+  [149, "WorkflowStepThreadIndex", Migration0149],
+  [150, "HomeWidgets", Migration0150],
+  [151, "HomeWidgetInlineWorkOutput", Migration0151],
 ] as const;
 
 export const migrationManifest = migrationEntries.map(([id, name]) => [id, name] as const);
@@ -318,7 +328,7 @@ export const migrationManifest = migrationEntries.map(([id, name]) => [id, name]
 // Each of these scans or rewrites every turn item, event, or message: 141 took 38s on a 10 GB
 // database while the rest took milliseconds. Startup screens warn before these, so tag new ones.
 const LONG_MIGRATION_IDS: ReadonlySet<number> = new Set([
-  60, 62, 64, 66, 68, 69, 72, 73, 81, 82, 85, 86, 88, 92, 94, 95, 99, 130, 133, 136, 141,
+  60, 62, 64, 66, 68, 69, 72, 73, 81, 82, 85, 86, 88, 92, 94, 95, 99, 130, 133, 136, 141, 151,
 ]);
 
 const makeMigrationLoader = (throughId?: number) =>
@@ -404,10 +414,20 @@ export const isDatabaseBusy = (cause: unknown) =>
 // Closing a writer can checkpoint a WAL left by a crashed server, even without a single write.
 export const checkDatabaseFile = Effect.fn("checkDatabaseFile")(function* (
   filename: string,
-  options?: { readonly writerWorker: boolean },
+  options?: {
+    readonly writerWorker?: boolean;
+    readonly sqliteClientLayer?: typeof NodeSqliteClient.layer;
+  },
 ) {
+  const clientLayer = options?.sqliteClientLayer ?? NodeSqliteClient.layer;
   yield* checkMigrations().pipe(
-    Effect.provide(NodeSqliteClient.layer({ ...options, filename, readonly: true })),
+    Effect.provide(
+      clientLayer({
+        ...(options?.writerWorker === undefined ? {} : { writerWorker: options.writerWorker }),
+        filename,
+        readonly: true,
+      }),
+    ),
   );
 });
 

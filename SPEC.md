@@ -102,6 +102,14 @@ update from the fork's releases page instead of invoking the installer. The Linu
 which selects x64; the workflow supplies version and output settings without
 repeating the command's architecture option.
 
+Desktop updates prepare downloads before asking to restart. Installation consumes
+the prepared version without refreshing it to a newer release during confirmation;
+if its cached file is missing, recovery downloads a compatible version again.
+Remote update preparation applies the fork's version comparison within one release
+track and compares core versions across tracks, so a cached build below the
+requested target cannot be reported ready to install. Linux URL handlers preserve
+the launching installation's T3CODE_HOME alongside the fork's display name.
+
 Android APK releases identify builds by mobile application version and source commit.
 Different commits publish to distinct tags even when the app version is unchanged.
 Retries reuse the matching release and replace its APK asset; new releases remain
@@ -262,6 +270,11 @@ Repository identity refinement only loads the driver that claimed the repository
 or tries the available drivers when no provider has claimed it. This keeps unrelated
 integrations out of server startup while preserving provider-specific behavior.
 
+Agents can create, list and delete Home Screen widgets through the owning server.
+Widget content and updates remain bound to that environment; mobile clients select
+and render the same persisted widgets, and thread history includes widget results.
+Unsupported clients report their platform limitation without discarding the widget.
+
 Mobile attachment flows support taking a photo, and the Nitro client supports
 image galleries, video previews and document attachments. Native pickers prepare
 uploads before sending; photo imports stream to files, and document selection
@@ -336,8 +349,15 @@ migration identities remain stable; incoming upstream migrations with colliding
 identifiers are appended after existing fork migrations.
 The unused projection indexes are dropped by migration 138, preserving the
 published local-review and scheduled-task migration identities. Incoming query
-indexes and scheduled delivery mode are appended as migrations 139–146. Startup
-progress identifies the large fold-index migration before it runs.
+indexes and scheduled delivery mode are appended as migrations 139–146. Subagent
+result transfer, completed effect pruning and workflow thread lookup indexes follow
+as migrations 147–149; they extend the published fork sequence without reusing IDs.
+Home Screen widget storage and inline widget output follow as migrations 150 and
+151, preserving all previously published fork migration identities. Startup
+progress identifies the large fold-index and widget-output migrations before they run. Transport
+RPC groups share the same guarded domain services across clients, including the
+fork's specification and local review operations, while provider turns keep both
+scheduled response context and session delivery automation instructions.
 The upstream ban on mocks in new tests also applies to this fork. Its existing
 mock-based regression suites remain in the explicit legacy baseline, preserving
 their coverage while new suites use real layers, Story tests or scenarios.
