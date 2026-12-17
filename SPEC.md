@@ -377,17 +377,33 @@ Complete patches stream to temporary files tied to the immutable snapshot. Small
 The large-patch file inventory uses Schema encoding so filenames remain unambiguous
 and encoding failures remain part of snapshot preparation's typed error channel.
 
-Preparing the pinned checkout waits for Git to finish instead of applying the
-ordinary Git command deadline: large repositories may take longer to materialize
-without making the selected review range invalid. Review cancellation still
-interrupts checkout creation and runs the snapshot's scoped cleanup. Other Git
-operations keep their existing deadlines.
+Preparing the pinned checkout disables the ordinary Git command deadline:
+large repositories may take longer to materialize without making the selected
+review range invalid. The no-deadline value passes through the process, VCS and
+Git driver layers explicitly. Review cancellation still interrupts checkout
+creation and runs the snapshot's scoped cleanup. Other Git operations keep their
+existing deadlines.
 
 Local review independently checks an explicit design version or local Git changes without requiring a push or pull request. Changes can come from a thread's checkpoint range, an uncommitted working tree, a branch range or a local commit. A local commit target is one selected commit against its first parent; branch-range and thread targets cover multiple commits. A review captures immutable checkouts and repository identities before invoking a read-only structured reviewer. Capturing does not commit to the user's branch or alter their index. Incomplete inputs fail rather than becoming an approval. Fresh change reviews require an actual diff; re-reviews can inspect an empty diff when repairing a finding restores the baseline.
 
 Review state and finding identities belong to the server and survive client reconnects. Model-provided labels identify existing findings only when they match a persisted ID; new findings receive server identities. Clients subscribe to bounded summaries and request full details when inspecting a review, showing both the checked version and each finding's verification state. A conclusion belongs to the captured version; current-workspace checks mark changed content outdated, and design cards compare the checked text with the displayed plan. Re-review uses the current design text and preserves unresolved finding identities. An agent claiming to have addressed an issue does not close it; independent confirmation or a recorded user dismissal is required. Cached results cannot skip outstanding predecessor findings or reset the current chain's repair count or reuse a different design's approval.
 
 The review domain persists intent before starting its supervised provider effect, following the existing independent review-guide execution boundary. Database upgrades create the review storage alongside existing state, preserving V2 preview import progress and making repeat migration runs a no-op. Database compare-and-replace guards terminal writes. Cancellation prevents late results from replacing the record; startup interrupts runs whose process was lost instead of replaying a model invocation. Failed and cancelled attempts retain predecessor findings, and retries recover the last completed predecessor so failure cannot discard unresolved issues or repair rounds.
+
+Review details retain optional diagnostics authored by the owning server, including
+the last preparation or investigation stage and the server version. Codex review
+adds the probed CLI version when available, bounded event and command counts,
+terminal failure categories, and normalized refusal hints from structured CLI
+events, including tool-policy rejection wording. Command-output hints remain
+distinguishable from CLI error events; neither
+proves the cause of a policy decision. Model summaries do not populate diagnostics.
+Oversized, malformed or interrupted event streams are explicitly incomplete. Raw
+commands, output and credentials are neither stored nor added to subscriptions.
+Diagnostics use the existing guarded record updates and detail reads, remain
+optional for older records and other providers, and cannot overwrite cancellation
+or grant approval. Collecting them does not widen the reviewer's permissions.
+Web, desktop and React Native failure cards expose these details using shared
+translated labels; the subscriptions continue carrying only the existing summary.
 
 Automatic review and automatic repair are opt-in through Local review settings. Review starts after the latest completed root run has a ready checkpoint and has no queued work, pending requests or child tasks. Completion, request resolution, terminal tool items, PR-watch updates and background-task updates re-evaluate readiness, so work finishing after checkpoint capture still triggers review. A durable request identity allows at most one automatic review per run. Failed, interrupted and delegated runs do not trigger automatic review. Both user-driven continuations and system-requested repairs carry forward the latest compatible review. Repair goes through the original thread's guarded queue with a durable command identity. Re-review inherits the delivered repair count, and the configured limit stops autonomous repair while leaving findings visible.
 

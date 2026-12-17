@@ -39,7 +39,8 @@ export interface VcsProcessInput {
   readonly onSpawn?: () => void;
   readonly env?: NodeJS.ProcessEnv;
   readonly allowNonZeroExit?: boolean;
-  readonly timeoutMs?: number;
+  /** `null` disables the process deadline while preserving cancellation. */
+  readonly timeoutMs?: number | null;
   readonly maxOutputBytes?: number;
   readonly outputMode?: ProcessRunner.ProcessRunInput["outputMode"];
   readonly appendTruncationMarker?: boolean;
@@ -312,7 +313,7 @@ export const make = Effect.gen(function* () {
             ? ceilingDirectoriesEnv({ ...process.env, ...input.env }, baseDir.value, hostPlatform)
             : {}),
         },
-        timeout: input.timeoutMs ?? DEFAULT_TIMEOUT_MS,
+        timeout: input.timeoutMs === null ? null : (input.timeoutMs ?? DEFAULT_TIMEOUT_MS),
         maxOutputBytes: input.maxOutputBytes ?? DEFAULT_MAX_OUTPUT_BYTES,
         outputMode: input.outputMode ?? "truncate",
         truncatedMarker: input.appendTruncationMarker ? OUTPUT_TRUNCATED_MARKER : "",

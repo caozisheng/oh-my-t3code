@@ -16,6 +16,7 @@ import {
   LocalReviewError,
   LocalReviewOutput,
   LocalReviewFinding,
+  LocalReviewDiagnostics,
   type LocalReview,
   type LocalReviewRef,
   type LocalReviewStartInput,
@@ -34,6 +35,8 @@ import * as Snapshot from "./LocalReviewSnapshot.ts";
 import * as ThreadManagement from "../orchestration-v2/ThreadManagementService.ts";
 import * as Settings from "../serverSettings.ts";
 import { normalizeProjectPathForComparison } from "@t3tools/shared/path";
+import packageJson from "../../package.json" with { type: "json" };
+const decodeDiagnostics = Schema.decodeEffect(LocalReviewDiagnostics);
 
 export class LocalReviewService extends Context.Service<
   LocalReviewService,
@@ -201,7 +204,19 @@ const make = Effect.gen(function* () {
       repositories: ReadonlyArray<Snapshot.ReviewRepositoryTarget>;
     },
   ) {
-    let current = { ...queued, status: "running" as const, updatedAt: yield* now };
+    let current: LocalReview = {
+      ...queued,
+      status: "running" as const,
+      diagnostics: {
+        phase: "snapshot" as const,
+        commandsCompleted: 0,
+        commandsFailed: 0,
+        eventsObserved: 0,
+        eventsTruncated: false,
+        serverVersion: packageJson.version.slice(0, 80),
+      } satisfies LocalReviewDiagnostics,
+      updatedAt: yield* now,
+    };
     if (!(yield* store.replace(queued, current))) return;
     yield* publish(queued.threadId);
     const work = Effect.gen(function* () {
@@ -282,6 +297,19 @@ const make = Effect.gen(function* () {
           return;
         }
       }
+      const invoking = {
+        ...current,
+        diagnostics: {
+          phase: "setup" as const,
+          serverVersion: packageJson.version.slice(0, 80),
+          commandsCompleted: 0,
+          commandsFailed: 0,
+          eventsObserved: 0,
+          eventsTruncated: false,
+        },
+      };
+      if (!(yield* store.replace(current, invoking))) return;
+      current = invoking;
       const raw = yield* generation
         .generateLocalReview({
           cwd: snapshot.cwd,
@@ -293,6 +321,27 @@ const make = Effect.gen(function* () {
             ? `${snapshot.context}\n\nPrevious findings to verify:\n${yield* encodeFindings((yield* store.get({ threadId: queued.threadId, reviewId: queued.previousReviewId })).findings).pipe(Effect.mapError((cause) => new LocalReviewError({ reason: "invalid_output", cause })))}`
             : snapshot.context,
           modelSelection: queued.modelSelection,
+          onDiagnostics: Effect.fn("LocalReviewService.recordDiagnostics")(
+            function* (value: LocalReviewDiagnostics) {
+              const diagnostics = yield* decodeDiagnostics(value).pipe(
+                Effect.mapError(
+                  (cause) => new LocalReviewError({ reason: "invalid_output", cause }),
+                ),
+              );
+              const next = {
+                ...current,
+                diagnostics: { ...diagnostics, serverVersion: packageJson.version.slice(0, 80) },
+              };
+              if (Equal.equals(current.diagnostics, next.diagnostics)) return;
+              if (yield* store.replace(current, next)) current = next;
+            },
+            Effect.catchTags({
+              LocalReviewError: () =>
+                Effect.logWarning("Could not persist local review diagnostics", {
+                  reviewId: queued.id,
+                }),
+            }),
+          ),
         })
         .pipe(Effect.mapError((cause) => new LocalReviewError({ reason: "provider", cause })));
       const output = yield* decodeOutput(raw).pipe(

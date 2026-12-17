@@ -12,6 +12,7 @@ import { View } from "react-native";
 import { LocalReviewModelPicker } from "./LocalReviewModelPicker";
 import { T, useGT, useMessages } from "gt-react-native";
 import { localReviewFailureMessages } from "@t3tools/shared/localReviewCopy";
+import { localReviewDiagnosticsCopy } from "@t3tools/shared/localReviewDiagnosticsCopy";
 import { AppText as Text } from "../../components/ui/AppText";
 import { Button } from "../../components/ui/Button";
 import * as Dialog from "../../components/ui/Dialog";
@@ -230,9 +231,22 @@ export function LocalReviewCard({
             <Text>{gt`No outstanding findings.`}</Text>
           ) : null}
           {details.data?.failure ? (
-            <Text accessibilityRole="alert">
-              {m(localReviewFailureMessages[details.data.failure])}
-            </Text>
+            <View accessibilityRole="alert" className="gap-1">
+              <Text>{m(localReviewFailureMessages[details.data.failure])}</Text>
+              {details.data.diagnostics ? (
+                <View className="gap-1 rounded-lg border border-border bg-card p-3">
+                  <Text className="font-semibold">{gt`Review diagnostics`}</Text>
+                  {localReviewDiagnosticsCopy(details.data.diagnostics).map((message) => (
+                    <Text
+                      key={typeof message === "string" ? message : message.$_hash}
+                      className="text-xs text-muted-foreground"
+                    >
+                      {m(message)}
+                    </Text>
+                  ))}
+                </View>
+              ) : null}
+            </View>
           ) : null}
           {details.data ? (
             <Text className="text-xs text-muted-foreground">{gt`Reviewer model: ${{ model: details.data.modelSelection.model }}`}</Text>
