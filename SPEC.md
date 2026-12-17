@@ -377,12 +377,11 @@ Complete patches stream to temporary files tied to the immutable snapshot. Small
 The large-patch file inventory uses Schema encoding so filenames remain unambiguous
 and encoding failures remain part of snapshot preparation's typed error channel.
 
-Preparing the pinned checkout disables the ordinary Git command deadline:
-large repositories may take longer to materialize without making the selected
-review range invalid. The no-deadline value passes through the process, VCS and
-Git driver layers explicitly. Review cancellation still interrupts checkout
-creation and runs the snapshot's scoped cleanup. Other Git operations keep their
-existing deadlines.
+Preparing the immutable review checkout has no command deadline because a large
+repository can take longer to materialize than an ordinary Git operation. This
+exception applies only to that checkout command; other Git commands retain their
+deadlines. The checkout remains interruptible: cancelling the review stops Git
+and runs the snapshot's scoped worktree cleanup.
 
 Local review independently checks an explicit design version or local Git changes without requiring a push or pull request. Changes can come from a thread's checkpoint range, an uncommitted working tree, a branch range or a local commit. A local commit target is one selected commit against its first parent; branch-range and thread targets cover multiple commits. A review captures immutable checkouts and repository identities before invoking a read-only structured reviewer. Capturing does not commit to the user's branch or alter their index. Incomplete inputs fail rather than becoming an approval. Fresh change reviews require an actual diff; re-reviews can inspect an empty diff when repairing a finding restores the baseline.
 
@@ -390,20 +389,23 @@ Review state and finding identities belong to the server and survive client reco
 
 The review domain persists intent before starting its supervised provider effect, following the existing independent review-guide execution boundary. Database upgrades create the review storage alongside existing state, preserving V2 preview import progress and making repeat migration runs a no-op. Database compare-and-replace guards terminal writes. Cancellation prevents late results from replacing the record; startup interrupts runs whose process was lost instead of replaying a model invocation. Failed and cancelled attempts retain predecessor findings, and retries recover the last completed predecessor so failure cannot discard unresolved issues or repair rounds.
 
-Review details retain optional diagnostics authored by the owning server, including
-the last preparation or investigation stage and the server version. Codex review
-adds the probed CLI version when available, bounded event and command counts,
-terminal failure categories, and normalized refusal hints from structured CLI
-events, including tool-policy rejection wording. Command-output hints remain
-distinguishable from CLI error events; neither
-proves the cause of a policy decision. Model summaries do not populate diagnostics.
-Oversized, malformed or interrupted event streams are explicitly incomplete. Raw
-commands, output and credentials are neither stored nor added to subscriptions.
-Diagnostics use the existing guarded record updates and detail reads, remain
-optional for older records and other providers, and cannot overwrite cancellation
-or grant approval. Collecting them does not widen the reviewer's permissions.
-Web, desktop and React Native failure cards expose these details using shared
-translated labels; the subscriptions continue carrying only the existing summary.
+Failed review details may retain server-authored diagnostics alongside the review
+summary. They identify the last preparation or invocation stage and the server
+version. The Codex runner adds its CLI version when available, capped event and
+command counts, terminal runner failures and normalized refusal hints. It reads
+Codex JSON events as a stream, bounds each event before parsing, and marks missing,
+malformed, oversized or interrupted event data as incomplete. Command-output hints
+(including tool-policy wording) remain distinct from CLI error events; either is
+observational evidence, not proof that a policy decision was correct. The model's
+summary is never parsed as diagnostic evidence.
+
+Diagnostics are optional for older records and providers without Codex event data.
+They are saved through the review's guarded record replacement, so late callbacks
+cannot replace cancellation or a terminal result. Raw commands, command output,
+paths and credentials are not persisted, and diagnostic collection does not expand
+the read-only reviewer's permissions or grant approval. Web and React Native review
+failure cards show the detail fields with translated labels; bounded summary
+subscriptions remain unchanged.
 
 Automatic review and automatic repair are opt-in through Local review settings. Review starts after the latest completed root run has a ready checkpoint and has no queued work, pending requests or child tasks. Completion, request resolution, terminal tool items, PR-watch updates and background-task updates re-evaluate readiness, so work finishing after checkpoint capture still triggers review. A durable request identity allows at most one automatic review per run. Failed, interrupted and delegated runs do not trigger automatic review. Both user-driven continuations and system-requested repairs carry forward the latest compatible review. Repair goes through the original thread's guarded queue with a durable command identity. Re-review inherits the delivered repair count, and the configured limit stops autonomous repair while leaving findings visible.
 
