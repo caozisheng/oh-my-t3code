@@ -232,6 +232,11 @@ workspace setting and the workspace choices in both mobile clients. Explicit
 per-session choices remain authoritative. Existing non-Git fallback and the first
 thread exception for newly created name-only projects continue to apply.
 
+In web and desktop drafts, selecting a previous worktree shows its branch in
+the current workspace control and menu. When the branch is unknown, the
+worktree folder identifies the selection. The full path remains available on
+hover, and the details panel can copy it without changing the selection.
+
 Generated branch names have a bounded response wait so a stalled naming request
 cannot block an agent from starting on its temporary branch. Shared text-generation
 runners enforce that wait unless the provider times its own response separately

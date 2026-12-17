@@ -218,6 +218,7 @@ interface RunContextSelectorProps {
   onEnvironmentChange: ((environmentId: EnvironmentId) => void) | undefined;
   effectiveEnvMode: EnvMode;
   activeWorktreePath: string | null;
+  currentWorkspaceLabel: string;
   onEnvModeChange: (mode: EnvMode) => void;
   previousWorktreeLabel: string | null;
   previousWorktreeBranch: string | null;
@@ -243,6 +244,7 @@ const RunContextSelector = memo(function RunContextSelector({
   onEnvironmentChange,
   effectiveEnvMode: requestedEnvMode,
   activeWorktreePath,
+  currentWorkspaceLabel,
   onEnvModeChange,
   previousWorktreeLabel,
   previousWorktreeBranch,
@@ -279,7 +281,7 @@ const RunContextSelector = memo(function RunContextSelector({
       ? resolveLockedWorkspaceLabel(activeWorktreePath, effectiveEnvMode, m)
       : effectiveEnvMode === "worktree"
         ? resolveEnvModeLabel("worktree", m)
-        : resolveCurrentWorkspaceLabel(activeWorktreePath, m);
+        : currentWorkspaceLabel;
   const isPanel = mode !== "toolbar";
   const showMachineMenu = mode !== "workspace" && (showEnvironmentPicker || addTargets.length > 0);
   const showWorkspaceMenu =
@@ -307,7 +309,7 @@ const RunContextSelector = memo(function RunContextSelector({
           ? forceNewWorktree
             ? gt`Each model starts in its own worktree.`
             : (workspacePath ?? workspaceLabel)
-          : workspaceLabel
+          : (activeWorktreePath ?? workspaceLabel)
       }
     >
       <WorkspaceIcon className={isPanel ? THREAD_DETAILS_PANEL_ICON_CLASS : "size-3 shrink-0"} />
@@ -348,6 +350,10 @@ const RunContextSelector = memo(function RunContextSelector({
       <ComposerContextLabel displayMode={isPanel ? "panel" : "toolbar"}>
         {showEnvironmentIndicator ? (
           <span dir={textDirection(machineLabel)}>{machineLabel}</span>
+        ) : activeWorktreePath && !autoEnvironmentLabel ? (
+          <SharedTooltipTrigger render={<span />} label={activeWorktreePath} variant="path">
+            {workspaceLabel}
+          </SharedTooltipTrigger>
         ) : mode === "toolbar" ? (
           (autoEnvironmentLabel ?? workspaceLabel)
         ) : (
@@ -540,7 +546,7 @@ const RunContextSelector = memo(function RunContextSelector({
                   ) : (
                     <FolderIcon className="size-3" />
                   )}
-                  <MiddleTruncate value={resolveCurrentWorkspaceLabel(activeWorktreePath, m)} />
+                  <MiddleTruncate value={currentWorkspaceLabel} />
                 </span>
               </MenuRadioItem>
               <MenuRadioItem disabled={envModeLocked} value="worktree" closeOnClick>
@@ -761,6 +767,12 @@ export const BranchToolbar = memo(function BranchToolbar({
   const activeProjectRef = scopeProjectRef(environmentId, projectId);
   const activeProject = useProject(activeProjectRef);
   const activeWorktreePath = forceNewWorktree ? null : worktreePath;
+  const draftBranch = useComposerDraftStore((store) => {
+    if (isServerThread || !activeWorktreePath) return null;
+    const draft = draftId ? store.getDraftSession(draftId) : store.getDraftThreadByRef(threadRef);
+    return draft?.worktreePath === activeWorktreePath ? draft.branch : null;
+  });
+  const currentWorkspaceLabel = resolveCurrentWorkspaceLabel(activeWorktreePath, draftBranch, m);
   const effectiveEnvMode = forceNewWorktree ? "worktree" : envMode;
   const envModeLocked = envLocked || (isServerThread && activeWorktreePath !== null);
 
@@ -846,6 +858,7 @@ export const BranchToolbar = memo(function BranchToolbar({
     onEnvironmentChange,
     effectiveEnvMode,
     activeWorktreePath,
+    currentWorkspaceLabel,
     onEnvModeChange,
     previousWorktreeLabel,
     previousWorktreeBranch: previousWorktreeSeed?.branch ?? null,
@@ -944,6 +957,7 @@ export const BranchToolbar = memo(function BranchToolbar({
               envLocked={envModeLocked}
               effectiveEnvMode={effectiveEnvMode}
               activeWorktreePath={activeWorktreePath}
+              currentWorkspaceLabel={currentWorkspaceLabel}
               onEnvModeChange={onEnvModeChange}
               previousWorktreeLabel={previousWorktreeLabel}
               previousWorktreeBranch={previousWorktreeSeed?.branch ?? null}
