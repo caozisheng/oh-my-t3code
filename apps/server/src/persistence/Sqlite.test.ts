@@ -116,7 +116,7 @@ const latestRecordedMigrationId = Effect.gen(function* () {
 const layerT3Home = ServerConfig.layerTest(process.cwd(), { prefix: "t3-sqlite-cli-" });
 
 it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("layerCliConfig", (it) => {
-  it.effect.each([134, 149])(
+  it.effect.each([134, 149, 154])(
     "aligns OMT3 history through upstream migration %i once and preserves review policy changes",
     (through) =>
       Effect.gen(function* () {

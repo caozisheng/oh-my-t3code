@@ -344,6 +344,10 @@ reduced-motion users see a steady outline. Idle and attention-required sessions
 keep their ordinary borders. The Nitro Dashboard retains its static card styling
 until its renderer exposes an accessible repeating animation primitive.
 
+Web and desktop sidebar hover cards keep their established position as the pointer
+enters them, even when row actions move the trigger. The card stays open while the
+pointer is inside it.
+
 New projects offer spec-graph enabled by default, creating and committing a minimal
 root `SPEC.md`; disabling the creation option omits it. Imported folders are never
 scaffolded. The filesystem remains authoritative: valid `id` and `type` frontmatter
@@ -405,6 +409,11 @@ remain subject to the compatibility check. OMT3 stores local reviews and policie
 in a sibling `omt3.sqlite` database and imports existing review records from the
 shared database read-only on first initialization. Startup progress identifies
 the large fold-index and widget-output migrations before they run.
+
+Migration modules load on demand and each migration commits independently.
+The shared history includes indexes for active thread groups, webhook delivery
+order, guest shares, run updates and workflow runs. Legacy OMT3 databases that
+already contain some or all of these indexes keep their progress during alignment.
 
 Transport RPC groups share the same guarded domain services across clients, including the
 fork's specification and local review operations, while provider turns keep both
@@ -478,8 +487,9 @@ recorded repair run, so ordinary thread work cannot impersonate a repair and a
 failed or cancelled repair cannot remain shown as running. The indicator consumes
 bounded review summaries and existing thread state, without fetching full findings
 or checking Git currentness in the background. Clicking it opens the existing
-change review panel. Filesystem read permission gates the item and its review
-queries. Review updates also refresh the effective thread policy, allowing a
+change review panel. Without filesystem read permission, the item renders nothing
+and issues no review queries, including when the session can write source control.
+Review updates also refresh the effective thread policy, allowing a
 policy change from another client to update an empty thread's waiting state.
 Environment disconnection and review or policy query failures replace the activity
 label with an unavailable state. Repair tracking also requires a live thread
