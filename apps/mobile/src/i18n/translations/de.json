@@ -14544,5 +14544,15 @@
     "“."
   ],
   "1d39176684bf17b3": "Die Skill-Anweisungen konnten nicht eingefügt werden. Wähle eine vollständige, lesbare lokale Skill-Datei.",
-  "184a922d82984a2b": "Diese Skill-Anweisungen würden die Nachricht zu lang zum Senden machen. Kürze den Entwurf oder wähle einen kürzeren Skill."
+  "184a922d82984a2b": "Diese Skill-Anweisungen würden die Nachricht zu lang zum Senden machen. Kürze den Entwurf oder wähle einen kürzeren Skill.",
+  "53d98331775aba23": ["Letzte Phase: ", ["_gt_1"]],
+  "0bc046765a77ff5a": ["T3 Code-Version: ", ["_gt_1"]],
+  "fd94adedb3d52ae2": ["Codex CLI-Version: ", ["_gt_1"]],
+  "081929cbf4159a44": ["Strukturierte Ereignisse: ", ["_gt_1"]],
+  "7e99c1d09b06768a": ["Abgeschlossene Befehle: ", ["_gt_1"]],
+  "820d2e70cb040cf7": ["Fehlgeschlagene Befehle: ", ["_gt_1"]],
+  "0631cf814c090341": ["Ablehnungshinweis: ", ["_gt_1"], " (", ["_gt_2"], ")"],
+  "abe96fece2ec2518": ["Ausführungsfehler: ", ["_gt_1"]],
+  "8fda33d75a30158d": "Einige Ereignisdetails waren nicht verfügbar oder überschritten das Erfassungslimit.",
+  "97b5b4427266411f": "Prüfungsdiagnose"
 }

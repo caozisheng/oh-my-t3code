@@ -4,6 +4,7 @@
   "type": "module",
   "exports": {
     "./localReviewCopy": "./src/localReviewCopy.ts",
+    "./localReviewDiagnosticsCopy": "./src/localReviewDiagnosticsCopy.ts",
     "./taskPlan": {
       "types": "./src/taskPlan.ts",
       "import": "./src/taskPlan.ts"

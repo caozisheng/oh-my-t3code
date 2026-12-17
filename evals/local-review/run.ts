@@ -1,7 +1,7 @@
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeUtil from "node:util";
-import { CodexSettings, ProviderInstanceId } from "@t3tools/contracts";
+import { CodexSettings, ProviderInstanceId, type LocalReviewDiagnostics } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
@@ -155,6 +155,7 @@ await Effect.runPromise(
         );
       }
       for (let sample = 0; sample < samples; sample++) {
+        let diagnostics: LocalReviewDiagnostics | undefined;
         const result = yield* generation
           .generateLocalReview({
             cwd: reviewCwd,
@@ -163,6 +164,10 @@ await Effect.runPromise(
             intent: fixture.intent,
             context,
             modelSelection: { instanceId: ProviderInstanceId.make("codex"), model },
+            onDiagnostics: (value) =>
+              Effect.sync(() => {
+                diagnostics = value;
+              }),
           })
           .pipe(Effect.timeout("2 minutes"), Effect.result);
         const unchanged =
@@ -179,6 +184,7 @@ await Effect.runPromise(
           sample,
           model,
           result,
+          diagnostics,
           passed:
             result._tag === "Success" &&
             result.success.verdict === fixture.expected &&
