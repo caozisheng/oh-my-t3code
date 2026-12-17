@@ -366,9 +366,11 @@ is due, then runs each migration in its own transaction so a failure or restart
 resumes after the last completed schema change. Long data rewrites report progress
 before they run. The retained fork sequence includes local-review and scheduled-task
 storage, read-path indexes, Home Screen widgets and inline work output. Later
-upstream indexes support active thread-group lookup and ordering a task's pending
-webhook deliveries by due time; both extend the published history without changing
-earlier database identities.
+upstream indexes support active thread-group lookup, ordering a task's pending
+webhook deliveries by due time, guest-share lookup, run-update history and workflow
+run ordering. These changes extend the published history without changing earlier
+database identities. Existing fork installations apply only the appended indexes
+when upgrading, preserving local-review storage and recorded preview import progress.
 
 Transport
 RPC groups share the same guarded domain services across clients, including the

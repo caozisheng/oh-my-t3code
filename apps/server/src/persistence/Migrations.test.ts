@@ -156,6 +156,9 @@ describe("runMigrations", () => {
       assert.deepStrictEqual(yield* runMigrations(), [
         [152, "ActiveThreadGroupIndex"],
         [153, "WebhookTaskDueIndex"],
+        [154, "GuestShareLookupIndex"],
+        [155, "RunUpdatedEventIndex"],
+        [156, "WorkflowRunsByWorkflowIndex"],
       ]);
       const rows = yield* sql<{ readonly detail: string }>`
         EXPLAIN QUERY PLAN
