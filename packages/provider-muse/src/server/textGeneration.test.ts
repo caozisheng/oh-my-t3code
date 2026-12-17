@@ -110,6 +110,20 @@ const finish =
   };
 
 it.layer(NodeServices.layer)("Muse text generation", (it) => {
+  it.effect("preserves the complete custom branch name", () =>
+    Effect.gen(function* () {
+      const branch = "Project-issue-185-01234567";
+      const test = fixture(finish(JSON.stringify({ branch })));
+      const service = yield* test.make;
+      expect(
+        yield* service.generateBranchName({
+          ...titleInput,
+          naming: { mode: "custom", prefix: "ignored", instructions: "Preserve case." },
+        }),
+      ).toEqual({ branch });
+    }),
+  );
+
   it.effect("validates the final item once and closes an isolated restrictive host", () =>
     Effect.gen(function* () {
       const test = fixture(finish('{"title":"Fix login form"}'));

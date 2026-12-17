@@ -34,6 +34,7 @@ import * as Cause from "effect/Cause";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
+import * as Deferred from "effect/Deferred";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
@@ -56,7 +57,7 @@ import {
 
 import * as CheckpointStore from "../checkpointing/CheckpointStore.ts";
 import * as GitWorkflow from "../git/GitWorkflowService.ts";
-import type * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
+import * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
 import { parseGitCloneProgressLine } from "../project/gitCloneProgress.ts";
 import * as ProjectService from "../project/ProjectService.ts";
 import * as ProjectSetupScriptRunner from "../project/ProjectSetupScriptRunner.ts";
@@ -347,6 +348,7 @@ const make = Effect.gen(function* () {
   const cloneTracker = yield* ProjectCloneTracker.ProjectCloneTracker;
   const terminals = yield* TerminalManager.TerminalManager;
   const git = yield* GitWorkflow.GitWorkflowService;
+  const gitCore = yield* GitVcsDriver.GitVcsDriver;
   const checkpointStore = yield* CheckpointStore.CheckpointStore;
   const setupScripts = yield* ProjectSetupScriptRunner.ProjectSetupScriptRunner;
   const providerRegistry = yield* ProviderRegistry.ProviderRegistry;
@@ -730,12 +732,26 @@ const make = Effect.gen(function* () {
     const projectCommandsNow = projectCommandsFor(input, threadId);
     yield* Effect.gen(function* () {
       const initialMessage = input.initialMessage;
+      const namingWorkspace = yield* Deferred.make<string>();
       const generateBranchNameFor = Effect.fn("ThreadLaunchService.generateBranchNameFor")(
         function* (cwd: string, message: ThreadLaunchInitialMessage) {
           const settings = resolveProjectSettings(
             yield* serverSettings.getSettings,
             input.projectId,
           ).settings;
+          // Custom names may use the SHA fetched for the worktree, which can differ from the source HEAD.
+          const namingCwd =
+            settings.branchNamingMode === "custom" ? yield* Deferred.await(namingWorkspace) : cwd;
+          const workspace =
+            settings.branchNamingMode === "custom"
+              ? {
+                  projectTitle: project.title,
+                  headSha: yield* gitCore.resolveCommit({ cwd: namingCwd, revision: "HEAD" }).pipe(
+                    Effect.map((commit) => commit.commitSha),
+                    Effect.orElseSucceed(() => undefined),
+                  ),
+                }
+              : undefined;
           const modelSelection =
             settings.sourceControlWriterModelSelection === null
               ? settings.textGenerationModelSelection
@@ -751,7 +767,8 @@ const make = Effect.gen(function* () {
                 prefix: settings.branchNamePrefix,
                 instructions: settings.branchNameInstructions,
               },
-              cwd,
+              cwd: namingCwd,
+              workspace,
               message: message.text,
               attachments: message.attachments,
               ...(message.context ? { context: message.context } : {}),
@@ -1033,6 +1050,8 @@ const make = Effect.gen(function* () {
           ? setupTracker.stageStatus(threadId, "checkout", "done")
           : setupTracker.stageStatus(threadId, "checkout", "warning", leftOutDetail);
       }
+
+      if (worktreePath !== null) yield* Deferred.succeed(namingWorkspace, worktreePath);
 
       // Do not rewrite reused worktrees; that could undo the original branch rename.
       if (reused === undefined) {

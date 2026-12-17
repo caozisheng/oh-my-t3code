@@ -52,6 +52,7 @@ export interface PrContentGenerationResult {
 
 export interface BranchNameGenerationInput {
   naming?: BranchNamingOptions | undefined;
+  workspace?: { readonly projectTitle: string; readonly headSha?: string | undefined } | undefined;
   cwd: string;
   message: string;
   attachments?: ReadonlyArray<ChatAttachment> | undefined;

@@ -9,6 +9,7 @@ Write or run an eval when a change affects what a model sees or does: agent inst
 | [local-review](local-review/)             | Whether an independent read-only reviewer finds real defects, accepts correct code, and identifies incomplete designs. |
 | [mcp-tool-use](mcp-tool-use/)             | Whether agents use T3's MCP tools correctly, including device routing and recovery, in fake threads.                   |
 | [thread-titles](thread-titles/)           | Whether generated thread titles name the right subject.                                                                |
+| [branch-names](branch-names/)             | Whether custom branch names use the supplied project and checkout identity and preserve naming instructions.           |
 | [pr-content](pr-content/)                 | Whether PR generation describes the diff when project instructions try to redirect it.                                 |
 | [voice-cleanup](voice-cleanup/)           | Whether optional dictation cleanup edits only the spoken text and preserves its meaning.                               |
 | [test-signal](test-signal/)               | Whether a cheap model running the test-signal check flags low-signal tests.                                            |
