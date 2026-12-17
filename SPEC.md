@@ -17,9 +17,12 @@ filesystem or credentials.
 Desktop, web, and both mobile clients use `Oh-My-T3code` as the application display
 name, retaining their existing channel suffixes. Launch metadata, in-app wordmarks,
 and the documentation and marketing sites use the same capitalization. The desktop
-renderer receives its runtime brand through the preload bridge. Display branding
-preserves application IDs, protocol registration, user data paths, update repositories
-and release download names.
+renderer receives its runtime brand through the preload bridge. Windows uses a
+distinct OMT3 installer identity, install directory, uninstall entry and update
+cache so it can coexist with T3 Code. The apps can open the same user data and
+local environment in turn. Windows packages follow the OMT3 release channel
+and identify the source release by its commit. A local packaging change does
+not assign a new release version. Other platforms retain their application IDs.
 
 Oh-My-T3code uses a bright blue (`#008CFF`) rail-style OMT3 icon on a square canvas.
 The foreground spans the full width and height without an outer transparent margin;
@@ -46,11 +49,16 @@ Browser tool guidance is delivered only to provider sessions with browser access
 including when access changes during a conversation. The fork's session guidance
 continues on later prompts independently of browser and device guidance.
 
-Windows desktop releases retain a bounded loose-file payload, including prepared
-server bytecode. The 160-file budget accommodates the current 141-file native
-build while rejecting unexpected unpacking growth. ASAR structure, required native
-files, optional WSL runtime archives and packaged runtime probes remain release
-checks.
+Windows desktop releases keep the unpacked payload within 160 files, including
+prepared server bytecode. Release checks cover ASAR structure, required native
+files and packaged runtime probes. The Windows workflow builds the desktop and
+Linux x64 and arm64 SSH runtimes from one commit and publishes the archives with
+their SHA-256 checksums. The Windows installer also carries the x64 archive.
+
+SSH pairing reuses a responsive host service and its matching CLI when available.
+When a host needs a runtime and the remote download fails, the desktop can transfer
+the matching bundled or downloaded archive over SSH. Both ends verify its checksum
+before use. Closing a tunnel leaves an independently running host service intact.
 
 GitHub Release identities combine the corresponding upstream application version
 and exactly eight source commit characters with a dot, such as `0.1.15.01234567`.
@@ -152,6 +160,11 @@ activity view and title actions. Direct pairing of a route discovered through T3
 pairing bound to the device's session key, so the route can survive relay outages.
 Signing out or switching Connect accounts removes these routes from the client.
 
+OMT3 builds use the public T3 Connect settings from the example configuration
+when no custom Clerk or relay settings are present. Builders can disable these
+defaults with `OMT3_CONNECT_DEFAULTS=0`. A custom deployment supplies its own
+configuration as a unit to avoid mixing tenants and relays.
+
 People connected through a direct local or Tailscale route can upload files up to
 2 GiB. Relay routes and agent attachment tools retain the 50 MiB file limit.
 Persisted attachments encode larger files with a capped legacy size and a separate
@@ -200,6 +213,17 @@ Repeated Git status failures back off separately for each checkout; slow scans
 also delay their next attempt, keeping unavailable or large workspaces from
 continually consuming background Git capacity.
 
+Repository discovery starts at depth zero for the project root and scans two
+levels by default. Environments and project overrides can set a depth from one
+to twenty and choose whether to descend into repositories. The server bounds the
+directory walk and retains tracked repositories when the depth decreases. Web
+and desktop let users change the depth directly for all connected environments
+that advertise support, with narrower scopes available for individual overrides.
+Both mobile clients show scan depth and nested repository controls when every
+target in the current selection supports repository scan settings. Narrowing a
+mixed selection to a supported environment enables editing for that scope,
+subject to the user's write permissions and managed settings.
+
 Worktree creation settings expose Start from new worktree as a switch over the
 existing default workspace mode. Enabling it selects a fresh worktree for new
 sessions; disabling it selects the local checkout. It shares environment and
@@ -207,6 +231,11 @@ project overrides, persistence and remote synchronization with the Threads
 workspace setting and the workspace choices in both mobile clients. Explicit
 per-session choices remain authoritative. Existing non-Git fallback and the first
 thread exception for newly created name-only projects continue to apply.
+
+In web and desktop drafts, selecting a previous worktree shows its branch in
+the current workspace control and menu. When the branch is unknown, the
+worktree folder identifies the selection. The full path remains available on
+hover, and the details panel can copy it without changing the selection.
 
 Generated branch names have a bounded response wait so a stalled naming request
 cannot block an agent from starting on its temporary branch. Shared text-generation
@@ -239,6 +268,10 @@ when the relay reports that the environment has reached its limit.
 Linked GitLab issues refresh their summaries in bounded batches without loading
 each issue's discussion. Opening an issue still loads its full details on demand;
 self-hosted HTTP protocol and port resolution continue to apply to both paths.
+For SSH remotes, the GitLab CLI uses the saved login's API endpoint without
+carrying the SSH port into API calls. Explicit API addresses keep their ports.
+The issue list skips inactive connections when another source is connected,
+while preserving actionable errors and offline feedback for an offline-only scope.
 
 GitLab merge request watches fingerprint individual job identities, statuses and
 failure allowances alongside pipeline totals and downstream pipeline states. A
@@ -287,6 +320,16 @@ Mobile attachment flows support taking a photo, and the Nitro client supports
 image galleries, video previews and document attachments. Native pickers prepare
 uploads before sending; photo imports stream to files, and document selection
 avoids leaving redundant temporary copies.
+
+On web and desktop, moving the pointer from a sidebar link badge into its
+preview keeps the preview in place. Hiding the row's hover actions can move
+the badge without shifting the preview under the pointer.
+
+On web and desktop, a Dashboard session card with keyboard or pointer focus
+shows a continuous white border above its header and scrollable contents. It
+replaces the running-session gold outline until focus leaves the card. Wheel
+input over the selected card scrolls only that card. Elsewhere it scrolls the
+dashboard. Escape clears the selection, and double-click or Enter opens the session.
 
 Both mobile clients expose Dashboard as a main navigation tab, immediately after
 chats in the default order. Its existing session cards open threads and Back
@@ -356,28 +399,23 @@ with bounded connection waits and failover. Both hosted Ubuntu and Blacksmith
 mirror lists receive that configuration before package downloads begin.
 CI checks formatting, lint and types together using the workspace's Effect-aware
 checker, while desktop builds run independently. The fork keeps hosted Ubuntu
-runners and bounded mirror failover for build dependencies. Database migration
-history is a compatibility boundary: once a migration identity has shipped, its
-number and meaning stay fixed because startup skips recorded identities. When
-upstream and fork histories use the same number for different schema changes,
-the fork appends the incoming change after its published head instead of
-renumbering either history. This preserves upgrades from existing fork databases
-while still applying upstream schema changes.
+runners and bounded mirror failover for build dependencies.
 
-Startup validates recorded history and reconciles only recognized V2 preview
-histories before allowing writes. It loads a migration module when that migration
-is due, then runs each migration in its own transaction so a failure or restart
-resumes after the last completed schema change. Long data rewrites report progress
-before they run. The retained fork sequence includes local-review and scheduled-task
-storage, read-path indexes, Home Screen widgets and inline work output. Later
-upstream indexes support active thread-group lookup, ordering a task's pending
-webhook deliveries by due time, guest-share lookup, run-update history and workflow
-run ordering. These changes extend the published history without changing earlier
-database identities. Existing fork installations apply only the appended indexes
-when upgrading, preserving local-review storage and recorded preview import progress.
+The shared session database uses upstream migration identities so T3 Code and
+OMT3 can read the same history. Startup recognizes the contiguous legacy OMT3
+sequence beginning with LocalReviews at 134 by both number and name. It snapshots
+the file before realigning that history in a transaction. Unknown sequences
+remain subject to the compatibility check. OMT3 stores local reviews and policies
+in a sibling `omt3.sqlite` database and imports existing review records from the
+shared database read-only on first initialization. Startup progress identifies
+the large fold-index and widget-output migrations before they run.
 
-Transport
-RPC groups share the same guarded domain services across clients, including the
+Migration modules load on demand and each migration commits independently.
+The shared history includes indexes for active thread groups, webhook delivery
+order, guest shares, run updates and workflow runs. Legacy OMT3 databases that
+already contain some or all of these indexes keep their progress during alignment.
+
+Transport RPC groups share the same guarded domain services across clients, including the
 fork's specification and local review operations, while provider turns keep both
 scheduled response context and session delivery automation instructions.
 The upstream ban on mocks in new tests also applies to this fork. Its existing

@@ -152,13 +152,13 @@ describe("runMigrations", () => {
   it.effect("seeks one webhook task's claimed deliveries in delivery order", () =>
     Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient;
-      yield* runMigrations({ toMigrationInclusive: 151 });
+      yield* runMigrations({ toMigrationInclusive: 149 });
       assert.deepStrictEqual(yield* runMigrations(), [
-        [152, "ActiveThreadGroupIndex"],
-        [153, "WebhookTaskDueIndex"],
-        [154, "GuestShareLookupIndex"],
-        [155, "RunUpdatedEventIndex"],
-        [156, "WorkflowRunsByWorkflowIndex"],
+        [150, "ActiveThreadGroupIndex"],
+        [151, "WebhookTaskDueIndex"],
+        [152, "GuestShareLookupIndex"],
+        [153, "RunUpdatedEventIndex"],
+        [154, "WorkflowRunsByWorkflowIndex"],
       ]);
       const rows = yield* sql<{ readonly detail: string }>`
         EXPLAIN QUERY PLAN

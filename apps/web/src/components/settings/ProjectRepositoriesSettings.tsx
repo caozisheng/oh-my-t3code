@@ -15,7 +15,7 @@ import {
   type ProjectTrackedFolder,
   type WorkspaceFolderState,
 } from "@t3tools/contracts";
-import { FolderIcon, PlusIcon } from "lucide-react";
+import { FolderIcon, PlusIcon, RefreshCwIcon } from "lucide-react";
 import { msg, T, useGT, useMessages, Var, type Msg } from "gt-react";
 import { useId, useState } from "react";
 
@@ -95,7 +95,7 @@ function CheckoutRepositories({ member }: { member: SidebarProjectGroupMember })
     access.canReadFiles
       ? filesystemEnvironment.scanFolders({
           environmentId,
-          input: { workspaceRoot: member.workspaceRoot },
+          input: { workspaceRoot: member.workspaceRoot, projectId: member.id },
         })
       : null,
   );
@@ -149,17 +149,40 @@ function CheckoutRepositories({ member }: { member: SidebarProjectGroupMember })
         title={member.environmentLabel ?? gt`Environment`}
         description={member.workspaceRoot}
         control={
-          <Button
-            size="xs"
-            variant="outline"
-            disabled={disabled || folders.length >= PROJECT_TRACKED_FOLDERS_MAX}
-            onClick={() => setIsAddingFolder(true)}
-          >
-            <PlusIcon className="size-3.5" />
-            <T>Add folder</T>
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            {access.canReadFiles ? (
+              <Button
+                size="xs"
+                variant="outline"
+                disabled={!isConnected || listQuery.isPending || scanQuery.isPending || isSaving}
+                onClick={() => {
+                  listQuery.refresh();
+                  scanQuery.refresh();
+                }}
+              >
+                <RefreshCwIcon className="size-3.5" />
+                <T>Rescan</T>
+              </Button>
+            ) : null}
+            <Button
+              size="xs"
+              variant="outline"
+              disabled={disabled || folders.length >= PROJECT_TRACKED_FOLDERS_MAX}
+              onClick={() => setIsAddingFolder(true)}
+            >
+              <PlusIcon className="size-3.5" />
+              <T>Add folder</T>
+            </Button>
+          </div>
         }
       />
+      {scanQuery.data?.limitReached ? (
+        <p role="status" className="px-3 py-2 text-sm text-muted-foreground sm:px-4">
+          {scanQuery.data.limitReached === "directories"
+            ? gt`The scan reached the directory limit. Reduce the depth or exclude folders in t3.json.`
+            : gt`This project can track up to ${{ count: PROJECT_TRACKED_FOLDERS_MAX }} folders. Exclude unused repositories in t3.json.`}
+        </p>
+      ) : null}
       {folders.length === 0 ? (
         <p className="px-3 py-2 text-base text-muted-foreground sm:px-4 sm:text-sm">
           <T>

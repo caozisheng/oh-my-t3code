@@ -146,3 +146,34 @@ export function useSettingsScope() {
   if (scope === null) throw new Error("Settings scope must be read inside SettingsScopeProvider.");
   return scope;
 }
+
+export function SettingsScopeSubset({
+  environments,
+  children,
+}: {
+  environments: readonly EnvironmentPresentation[];
+  children: ReactNode;
+}) {
+  const current = useSettingsScope();
+  const selected = selectScopedSettingsEnvironments(
+    current.scope,
+    environments,
+    current.environment?.environmentId ?? null,
+  );
+  const ids = new Set(selected.environments.map((environment) => environment.environmentId));
+  const scope = {
+    ...current.scope,
+    environmentIds: [...ids],
+    members: current.scope.members.filter((member) => ids.has(member.environmentId)),
+  };
+  const targets = current.targets.filter((target) => ids.has(target.environmentId));
+  const target =
+    targets.find((candidate) => candidate.environmentId === selected.environment?.environmentId) ??
+    targets[0] ??
+    null;
+  return (
+    <SettingsScopeContext value={{ ...current, scope, ...selected, targets, target }}>
+      {children}
+    </SettingsScopeContext>
+  );
+}

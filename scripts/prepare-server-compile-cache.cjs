@@ -53,6 +53,12 @@ module.exports = async ({ appOutDir, electronPlatformName, arch, packager }) => 
   }
   const state = fs.mkdtempSync(path.join(os.tmpdir(), "t3-release-cache-"));
   env.T3CODE_HOME = state;
+  // Windows can keep a launched image mapped after exit. The next packaging step
+  // must rewrite the product executable's fuses and version resources.
+  const cacheExecutable =
+    electronPlatformName === "win32"
+      ? path.join(appOutDir, `${path.basename(state)}.exe`)
+      : executable;
   let result;
   try {
     // Run a script file, not -e: -e defines a global __filename of "[eval]", which
@@ -62,7 +68,14 @@ module.exports = async ({ appOutDir, electronPlatformName, arch, packager }) => 
       runner,
       `require(${JSON.stringify(helper)}).generatePreparedServerCache(${JSON.stringify(resources)}).then(()=>process.exit(0),e=>{console.error(e);process.exit(1)})`,
     );
-    result = spawnSync(executable, [runner], { env, encoding: "utf8", timeout: 120000 });
+    if (cacheExecutable !== executable) {
+      fs.copyFileSync(executable, cacheExecutable, fs.constants.COPYFILE_EXCL);
+    }
+    try {
+      result = spawnSync(cacheExecutable, [runner], { env, encoding: "utf8", timeout: 120000 });
+    } finally {
+      if (cacheExecutable !== executable) fs.unlinkSync(cacheExecutable);
+    }
   } finally {
     fs.rmSync(state, { recursive: true, force: true });
   }

@@ -469,6 +469,7 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
           false,
           "x64",
         );
+        assert.equal(config.appId, "io.github.caozisheng.omt3");
         assert.equal(config.artifactName, "oh-my-t3code-${version}-12345678.${ext}");
         assert.equal(
           config.productName,

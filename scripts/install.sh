@@ -2,7 +2,7 @@
 # Installs the T3 Code CLI from a GitHub Release archive. Needs only sh, tar,
 # sha256sum or shasum, and curl or wget; no Node, npm, or compiler.
 #
-#   curl -fsSL https://t3.codes/install.sh | sh
+#   curl -fsSL https://github.com/caozisheng/oh-my-t3code/releases/latest/download/install.sh | sh
 #
 # Environment:
 #   T3CODE_CHANNEL           release train to follow: stable or preview
@@ -11,6 +11,7 @@
 #   T3CODE_HOME              T3 home directory (default: ~/.t3)
 #   T3CODE_INSTALL_BIN_DIR   where the `t3` command goes (default: ~/.local/bin)
 #   T3CODE_RELEASE_BASE_URL  mirror for releases/download (default: GitHub)
+#   T3CODE_ARCHIVE_DIR       local directory with the archive and SHA256SUMS (set T3CODE_VERSION)
 #
 # The archive is unpacked into $T3CODE_HOME/runtime/versions/<version>, the
 # same layout `t3 service install` uses, so the service reuses this download
@@ -184,19 +185,23 @@ fi
 
 channel="${T3CODE_CHANNEL:-stable}"
 version="${T3CODE_VERSION:-}"
+archive_dir="${T3CODE_ARCHIVE_DIR:-}"
+if [ -n "$archive_dir" ]; then
+  [ -n "$version" ] || fail "set T3CODE_VERSION when installing from T3CODE_ARCHIVE_DIR"
+  case "$archive_dir" in /*) ;; *) archive_dir="$PWD/$archive_dir" ;; esac
+fi
 case "$channel:$version" in
   nightly:*|*:*-nightly.*) fail "Nightly updates are disabled; use stable oh-my-t3code Releases" ;;
 esac
 if [ -z "$version" ]; then
   case "$channel" in
-    stable) tag_pattern='v\([0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*\)' ;;
+    stable) tag_pattern='v\([0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*\(\.[0-9a-f]\{8\}\)\{0,1\}\)' ;;
     preview) tag_pattern="v\([0-9][^\"]*-${channel}\.[0-9]*\.[0-9]*\)" ;;
     *) fail "T3CODE_CHANNEL must be stable or preview" ;;
   esac
   tmp_index="$(mktemp)"
   if [ "$channel" = stable ]; then
-    # release.yml marks only plain stable releases latest. This is a github.com
-    # page, so it is not cut off by a page of newer nightlies or the API quota.
+    # The latest page is not subject to the GitHub API quota.
     fetch "https://github.com/${repo}/releases/latest" "$tmp_index" application/json
     version="$(sed -n "s/.*\"tag_name\": *\"${tag_pattern}\".*/\1/p" "$tmp_index" | head -n 1)"
   else
@@ -224,6 +229,11 @@ case "$version" in
     ;;
 esac
 
+# Fork releases use X.Y.Z.<commit> for the tag and X.Y.Z-g<commit> for the binary.
+printf '%s\n' "$version" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+(([.]|-g)[0-9a-f]{8}|-preview\.[0-9]{8}\.[0-9]+)?$' || fail "invalid t3 version"
+case "$version" in *[!0-9a-z.-]*) fail "invalid t3 version" ;; esac
+release_version="$(printf '%s' "$version" | sed 's/-g\([0-9a-f]\{8\}\)$/.\1/')"
+version="$(printf '%s' "$version" | sed 's/^\([0-9]*\.[0-9]*\.[0-9]*\)\.\([0-9a-f]\{8\}\)$/\1-g\2/')"
 stem="t3-${version}-${platform}-${arch}"
 archive="${stem}.tar.gz"
 versions_dir="${t3_home}/runtime/versions"
@@ -241,26 +251,36 @@ else
 
   if "$interactive"; then printf '\r\033[2K' >&2; fi
   printf '  %sInstalling%s T3 Code %s%s%s\n\n' "$muted" "$reset" "$bold" "$version" "$reset" >&2
-  step "Downloading..."
-  fetch_status=0
-  fetch "${base_url}/v${version}/SHA256SUMS" "${staging}/SHA256SUMS" || fetch_status=$?
-  if [ "$fetch_status" -eq 44 ]; then
-    fail "oh-my-t3code ${version} has no release archive for ${platform}-${arch}; check https://github.com/${repo}/releases"
-  elif [ "$fetch_status" -ne 0 ]; then
-    fail "could not download the release checksums"
+  if [ -n "$archive_dir" ]; then
+    cp "$archive_dir/SHA256SUMS" "$staging/SHA256SUMS" || fail "could not read local SHA256SUMS"
+  else
+    step "Downloading..."
+    fetch_status=0
+    fetch "${base_url}/v${release_version}/SHA256SUMS" "${staging}/SHA256SUMS" || fetch_status=$?
+    if [ "$fetch_status" -eq 44 ]; then
+      fail "oh-my-t3code ${version} has no release archive for ${platform}-${arch}; check https://github.com/${repo}/releases"
+    elif [ "$fetch_status" -ne 0 ]; then
+      fail "could not download the release checksums"
+    fi
   fi
-  expected="$(grep " \*\{0,1\}${archive}\$" "${staging}/SHA256SUMS" | cut -d' ' -f1)"
+  expected="$(while read -r digest name || [ -n "$digest" ]; do
+    case "$name" in "$archive"|"*$archive") printf '%s\n' "$digest" ;; esac
+  done < "${staging}/SHA256SUMS")"
   [ -n "$expected" ] || fail "t3 ${version} has no release archive for ${platform}-${arch}"
-  download "${base_url}/v${version}/${archive}" "${staging}/${archive}" || fail "could not download ${archive}"
+  if [ -n "$archive_dir" ]; then
+    cp "$archive_dir/$archive" "$staging/$archive" || fail "could not read local $archive"
+  else
+    download "${base_url}/v${release_version}/${archive}" "${staging}/${archive}" || fail "could not download ${archive}"
+  fi
 
-  step "Verifying the download..."
+  step "Verifying the archive..."
   actual="$(checksum "${staging}/${archive}")"
   [ "$actual" = "$expected" ] || fail "checksum mismatch for ${archive}"
 
   step "Extracting T3 Code..."
   tar -xzf "${staging}/${archive}" -C "$staging" --strip-components=1
   rm -f "${staging}/${archive}" "${staging}/SHA256SUMS"
-  "${staging}/t3" --version >/dev/null || fail "the downloaded executable does not run"
+  [ "$("${staging}/t3" --version)" = "t3 v$version" ] || fail "the downloaded executable does not run or has the wrong version"
   printf '%s\n' "$version" > "${staging}/.install-complete"
 
   rm -rf "$target_dir"

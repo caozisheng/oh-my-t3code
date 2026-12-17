@@ -1,8 +1,13 @@
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 import * as SqlClient from "effect/sql/SqlClient";
+import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
+import * as ServerConfig from "../config.ts";
+import createReviews from "./createLocalReviews.ts";
+import createPolicies from "./createLocalReviewPolicies.ts";
 import {
   LocalReview,
   LocalReviewPolicy,
@@ -43,6 +48,37 @@ export class LocalReviews extends Context.Service<
     ) => Effect.Effect<LocalReview | null, LocalReviewError>;
   }
 >()("t3/persistence/LocalReviews") {}
+
+const initialize = Effect.fn("LocalReviews.initialize")(function* (legacyPath?: string) {
+  const sql = yield* SqlClient.SqlClient;
+  const existing =
+    yield* sql`SELECT 1 FROM main.sqlite_schema WHERE type = 'table' AND name = 'local_reviews'`;
+  if (existing.length > 0) return;
+  // Only the first successful creation imports legacy rows. Reopening must not
+  // resurrect a policy the user removed after switching to the extension store.
+  if (legacyPath) yield* sql`ATTACH DATABASE ${legacyPath} AS previous`;
+  yield* sql.withTransaction(
+    Effect.gen(function* () {
+      yield* createReviews;
+      yield* createPolicies;
+      if (legacyPath) {
+        const tables = yield* sql<{ name: string }>`
+        SELECT name FROM previous.sqlite_schema WHERE type = 'table'
+          AND name IN ('local_reviews', 'local_review_policies')
+      `;
+        if (tables.some((table) => table.name === "local_reviews")) {
+          yield* sql`INSERT INTO main.local_reviews (id, thread_id, request_id, status, payload_json)
+          SELECT id, thread_id, request_id, status, payload_json FROM previous.local_reviews ORDER BY rowid`;
+        }
+        if (tables.some((table) => table.name === "local_review_policies")) {
+          yield* sql`INSERT INTO main.local_review_policies (thread_id, policy_json)
+          SELECT thread_id, policy_json FROM previous.local_review_policies`;
+        }
+      }
+    }),
+  );
+  if (legacyPath) yield* sql`DETACH DATABASE previous`;
+});
 
 const make = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
@@ -124,4 +160,20 @@ const make = Effect.gen(function* () {
       ),
   });
 });
-export const layer = Layer.effect(LocalReviews, make);
+export const layer = Layer.effect(LocalReviews, initialize().pipe(Effect.andThen(make)));
+
+export const layerConfig = Layer.unwrap(
+  Effect.gen(function* () {
+    const path = yield* Path.Path;
+    const { dbPath } = yield* ServerConfig.ServerConfig;
+    const core = yield* SqlClient.SqlClient;
+    const legacy =
+      yield* core`SELECT 1 FROM sqlite_schema WHERE type = 'table' AND name = 'local_reviews'`;
+    const source =
+      legacy.length === 0 ? undefined : `${(yield* path.toFileUrl(dbPath)).href}?mode=ro`;
+    const filename = path.join(path.dirname(dbPath), "omt3.sqlite");
+    return Layer.effect(LocalReviews, initialize(source).pipe(Effect.andThen(make))).pipe(
+      Layer.provide(NodeSqliteClient.layer({ filename, writerWorker: true })),
+    );
+  }),
+);

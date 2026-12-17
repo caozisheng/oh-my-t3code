@@ -27,6 +27,7 @@ import { AsyncResult, Atom } from "effect/reactivity";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 
+import "~/index.css";
 import { act, render, type Screen } from "../../../test/render";
 import type { Project } from "../../types";
 
@@ -49,6 +50,7 @@ const state = vi.hoisted(() => ({
       }) => Promise<AsyncResult.Success<void>>
     >(),
   confirm: vi.fn<() => Promise<boolean>>(),
+  saveSettings: vi.fn(),
   releaseUploads: vi.fn(),
   clearDraft: vi.fn(),
   toast: vi.fn(),
@@ -95,9 +97,19 @@ vi.mock(import("~/state/projects"), async (original) => {
     } as unknown as typeof actual.projectEnvironment,
   };
 });
+vi.mock(import("~/state/server"), async (original) => {
+  const actual = await original();
+  return {
+    ...actual,
+    serverEnvironment: {
+      ...actual.serverEnvironment,
+      updateSettings: "saveSettings",
+    } as unknown as typeof actual.serverEnvironment,
+  };
+});
 vi.mock(import("~/state/use-atom-command"), async (original) => ({
   ...(await original()),
-  useAtomCommand: ((command: "update" | "delete") => state[command]) as never,
+  useAtomCommand: ((command: "update" | "delete" | "saveSettings") => state[command]) as never,
 }));
 vi.mock(import("~/hooks/useSettings"), async (original) => ({
   ...(await original()),
@@ -138,6 +150,7 @@ import { appAtomRegistry } from "../../rpc/atomRegistry";
 import { buildSidebarProjectSnapshots } from "../../sidebarProjectGrouping";
 import { ProjectSettingsPanel } from "./ProjectSettingsPanel";
 import { ProjectsSettings } from "./ProjectsSettings";
+import { RepositoryScanSettings } from "./RepositoryScanSettings";
 import { SettingsScopeProvider } from "./SettingsScopeContext";
 import { validateSettingsScopeSearch, type SettingsScopeSearch } from "./settingsScope";
 import { retainSettingsScope, validateSettingsRouteSearch } from "./settingsScopeNavigation";
@@ -152,7 +165,10 @@ const environments = [primaryId, remoteId].map((environmentId) => ({
   serverConfig: {
     keybindings: DEFAULT_RESOLVED_KEYBINDINGS,
     settings: DEFAULT_SERVER_SETTINGS,
-    environment: { platform: { machine: "server" }, capabilities: { projectOrganization: true } },
+    environment: {
+      platform: { machine: "server" },
+      capabilities: { projectOrganization: true, repositoryScanSettings: true },
+    },
   },
 }));
 const session = (scopes: ReadonlyArray<AuthEnvironmentScope>): AuthSessionState => ({
@@ -176,8 +192,13 @@ function deferred<T>() {
   return { promise, resolve };
 }
 
-function setup() {
+function setup({ legacyPrimary = false } = {}) {
   vi.clearAllMocks();
+  environments[0]!.serverConfig.environment.capabilities.repositoryScanSettings = !legacyPrimary;
+  environments[1]!.serverConfig.settings = {
+    ...DEFAULT_SERVER_SETTINGS,
+    repositoryScanDepth: 5,
+  };
   state.sessions.clear();
   for (const id of [primaryId, remoteId])
     state.sessions.set(id, Atom.make<SessionResult>(writable()).pipe(Atom.keepAlive));
@@ -238,11 +259,13 @@ async function mountPanel(search: Omit<SettingsScopeSearch, "project"> = {}) {
     getParentRoute: () => settingsRoute,
     path: "projects",
     component: () => (
-      <ProjectSettingsPanel
-        projectKey={key}
-        environmentId={search.machine ? EnvironmentId.make(search.machine) : null}
-        checkoutKey={search.checkout ?? null}
-      />
+      <SettingsScopeProvider search={{ project: key, ...search }} onChange={() => {}}>
+        <ProjectSettingsPanel
+          projectKey={key}
+          environmentId={search.machine ? EnvironmentId.make(search.machine) : null}
+          checkoutKey={search.checkout ?? null}
+        />
+      </SettingsScopeProvider>
     ),
   });
   const query = new URLSearchParams({ project: key });
@@ -349,6 +372,60 @@ describe("project organization", () => {
 });
 
 describe("project settings permissions", () => {
+  it("edits scan depth and nested scanning on capable servers from All environments", async () => {
+    setup({ legacyPrimary: true });
+    await grant(remoteId, AsyncResult.success(session([AuthSettingsWriteScope])));
+    state.saveSettings.mockResolvedValue(AsyncResult.success(DEFAULT_SERVER_SETTINGS));
+    await using _screen = await render(
+      <RegistryContext.Provider value={appAtomRegistry}>
+        <SettingsScopeProvider search={{}} onChange={() => {}}>
+          <RepositoryScanSettings />
+        </SettingsScopeProvider>
+      </RegistryContext.Provider>,
+    );
+    await expect
+      .element(page.getByText("Changes apply only to remote. Scan depth is fixed at 2 on primary."))
+      .toBeVisible();
+    const depth = page.getByLabelText("Git repository scan depth");
+    await expect.element(depth).toHaveTextContent("5");
+    await depth.click();
+    await page.getByRole("option", { name: "8", exact: true }).click();
+    await vi.waitFor(() =>
+      expect(state.saveSettings).toHaveBeenCalledExactlyOnceWith({
+        environmentId: remoteId,
+        input: { patch: { repositoryScanDepth: 8 } },
+      }),
+    );
+    await page.getByRole("switch", { name: "Scan nested repositories" }).click();
+    await vi.waitFor(() => expect(state.saveSettings).toHaveBeenCalledTimes(2));
+    expect(state.saveSettings).toHaveBeenLastCalledWith({
+      environmentId: remoteId,
+      input: { patch: { scanNestedRepositories: true } },
+    });
+  });
+
+  it("saves a scan depth override only for the selected checkout", async () => {
+    setup();
+    await grant(
+      primaryId,
+      AsyncResult.success(session([AuthOrchestrationOperateScope, AuthSettingsWriteScope])),
+    );
+    state.saveSettings.mockResolvedValue(AsyncResult.success(DEFAULT_SERVER_SETTINGS));
+    await using _screen = await mountPanel({ machine: primaryId });
+    const depth = page.getByLabelText("Git repository scan depth");
+    await expect.element(depth).toHaveTextContent("2");
+    await depth.click();
+    await page.getByRole("option", { name: "20", exact: true }).click();
+    await vi.waitFor(() =>
+      expect(state.saveSettings).toHaveBeenCalledExactlyOnceWith({
+        environmentId: primaryId,
+        input: {
+          patch: { projectSettingsOverrides: { "project-primary": { repositoryScanDepth: 20 } } },
+        },
+      }),
+    );
+  });
+
   it("disables shared edits when any member lacks project access", async () => {
     setup();
     await grant(remoteId, AsyncResult.success(session([AuthSettingsWriteScope])));

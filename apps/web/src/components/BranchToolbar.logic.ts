@@ -126,11 +126,13 @@ export const WORKTREE_SUBMODULES_LABELS: Record<WorktreeSubmodules, string> = {
 
 export function resolveCurrentWorkspaceLabel(
   activeWorktreePath: string | null,
+  branch: string | null,
   resolve: MessageResolver = mSource,
 ): string {
-  return activeWorktreePath
-    ? resolve(msg("Current worktree"))
-    : resolveEnvModeLabel("local", resolve);
+  if (!activeWorktreePath) return resolveEnvModeLabel("local", resolve);
+  const name = branch || activeWorktreePath.split(/[\\/]/).findLast(Boolean);
+  const label = resolve(msg("Current worktree"));
+  return name ? `${label} · ${name}` : label;
 }
 
 export function resolveLockedWorkspaceLabel(

@@ -1,3 +1,4 @@
+import type { EnvironmentConnectionPhase } from "@t3tools/client-runtime/connection";
 import { pullRequestFilterProjects } from "@t3tools/client-runtime/pull-request-project-filter";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/models";
 import {
@@ -80,28 +81,37 @@ export const issueProjectKeys = (pairs: IssuesSearch["hideProjects"]): ReadonlyS
  * Rows past the request limit are hidden on the client.
  */
 export function issueListTargets(
-  environmentIds: ReadonlyArray<EnvironmentId>,
+  environments: ReadonlyArray<{
+    readonly environmentId: EnvironmentId;
+    readonly connection: { readonly phase: EnvironmentConnectionPhase };
+  }>,
   projects: ReadonlyArray<{ readonly id: ProjectId; readonly environmentId: EnvironmentId }>,
   hidden: IssuesSearch["hideProjects"],
   input: IssueListInput,
 ): ReadonlyArray<IssueListTarget> {
-  if (!hidden?.length) return environmentIds.map((environmentId) => ({ environmentId, input }));
   const keys = issueProjectKeys(hidden);
-  return environmentIds.flatMap((environmentId) => {
+  const candidates = environments.flatMap(({ environmentId, connection }) => {
     const own = projects.filter((project) => project.environmentId === environmentId);
     if (own.length > 0 && own.every((project) => keys.has(projectKey(project)))) return [];
     const excludeProjectIds = (
       own.length > 0
         ? own.filter((project) => keys.has(projectKey(project))).map((project) => project.id)
-        : hidden
+        : (hidden ?? [])
             .filter(([environment]) => environment === environmentId)
             .map(([, projectId]) => projectId)
     ).slice(0, ISSUE_LIST_MAX_EXCLUDED_PROJECTS);
-    return [
-      {
-        environmentId,
-        input: excludeProjectIds.length ? { ...input, excludeProjectIds } : input,
-      },
-    ];
+    const target = {
+      environmentId,
+      input: excludeProjectIds.length ? { ...input, excludeProjectIds } : input,
+    };
+    return [{ phase: connection.phase, target }];
   });
+  // A sleeping machine can still advertise cached capabilities. Keep actionable failures
+  // and the offline state when the user's remaining scope has no connected source.
+  const hasConnected = candidates.some(({ phase }) => phase === "connected");
+  return candidates.flatMap(({ phase, target }) =>
+    !hasConnected || phase === "connected" || phase === "error" || phase === "unsupported"
+      ? [target]
+      : [],
+  );
 }

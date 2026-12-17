@@ -65,18 +65,16 @@ export function ProjectRepositoriesSection(props: {
   const folders: ReadonlyArray<ProjectTrackedFolder & { state?: WorkspaceFolderState }> =
     AsyncResult.getOrElse(listResult, () => null)?.folders ?? tracked;
   // Only a workspace file's folders are offered: the rest is found without asking.
-  const scanResult = useAtomValue(
-    canReadFiles
-      ? filesystemEnvironment.scanFolders({
-          environmentId: member.environmentId,
-          input: { workspaceRoot: member.workspaceRoot },
-        })
-      : NO_RESULT,
-  );
-  const suggested = suggestedTrackedFolders(
-    folders,
-    AsyncResult.getOrElse(scanResult, () => null)?.folders ?? [],
-  );
+  const scanAtom = canReadFiles
+    ? filesystemEnvironment.scanFolders({
+        environmentId: member.environmentId,
+        input: { workspaceRoot: member.workspaceRoot, projectId: member.id },
+      })
+    : NO_RESULT;
+  const scanResult = useAtomValue(scanAtom);
+  const refreshScan = useAtomRefresh(scanAtom);
+  const scan = AsyncResult.getOrElse(scanResult, () => null);
+  const suggested = suggestedTrackedFolders(folders, scan?.folders ?? []);
   const [isSaving, setIsSaving] = useState(false);
   // A save builds on the listed folders, so it waits for the list that follows the last one.
   const isBusy = isSaving || (canReadFiles && listResult.waiting);
@@ -139,9 +137,39 @@ export function ProjectRepositoriesSection(props: {
     void save({ track: folder });
   };
 
+  const rescan = canReadFiles ? (
+    <GroupedRow
+      key="rescan"
+      icon="arrow.clockwise"
+      title={m(msg("Rescan"))}
+      {...(scan?.limitReached
+        ? {
+            subtitle:
+              scan.limitReached === "directories"
+                ? m(
+                    msg(
+                      "The scan reached the directory limit. Reduce the depth or exclude folders in t3.json.",
+                    ),
+                  )
+                : m(
+                    msg`A project can cover up to ${{ max: PROJECT_TRACKED_FOLDERS_MAX }} folders.`,
+                  ),
+          }
+        : {})}
+      {...(isBusy || scanResult.waiting
+        ? { tint: theme.tertiary }
+        : {
+            onPress: () => {
+              refreshList();
+              refreshScan();
+            },
+          })}
+    />
+  ) : null;
   if (folders.length === 0 && suggested.length === 0) {
     return (
       <GroupedSection title={props.title}>
+        {rescan}
         <TextBlock
           lines={[
             m(
@@ -159,6 +187,7 @@ export function ProjectRepositoriesSection(props: {
   return (
     <GroupedSection title={props.title}>
       {[
+        ...(rescan ? [rescan] : []),
         ...folders.map((folder) => (
           <GroupedRow
             key={folder.path}

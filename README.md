@@ -48,9 +48,21 @@ Open **Actions → Windows desktop release → Run workflow** in this repository
 The workflow always builds the latest commit on `main`, even when started from another branch.
 After it succeeds, download the installer from **Releases** or from the run's **Artifacts** section.
 Each build is published as its own release named for the app version and commit.
-The executable is named `oh-my-t3code-<version>-<sha8>.exe`, where `version` is the upstream
-version recorded in `apps/desktop/package.json` and `sha8` is the first eight characters of
-the built `main` commit. These builds are unsigned.
+The unsigned installer is named `oh-my-t3code-<version>-<sha8>.exe`. For a release tagged
+`vX.Y.Z.1234abcd` the desktop and Linux runtime both report `X.Y.Z-g1234abcd`.
+Releases include Linux x64 and arm64 archives, `SHA256SUMS` and `install.sh`.
+
+The Windows installer has its own install directory, uninstaller and update feed. Quit the
+running desktop before opening the other one. Each app starts its own bundled server and CLI.
+They share the default T3 profile, including conversations and the T3 Connect identity.
+Back up the profile before the first switch, since newer servers can upgrade the database. See the
+[Windows and Ubuntu setup guide (中文)](./docs/user/omt3-windows-ubuntu.zh.md).
+
+SSH checks for a running server first. When a new runtime is needed, the host downloads
+the archive for its architecture. If the download fails, the desktop can transfer a verified
+copy over SSH. Windows x64 includes the Linux x64 archive. A running older server keeps its
+existing features until the operator upgrades it. See [repository discovery](./docs/user/multi-repo-projects.md)
+for per-environment and per-project scan settings.
 
 The installation options below refer to the upstream T3 Code project.
 

@@ -21,6 +21,7 @@ describe.skipIf(HostProcess.Platform.defaultValue() !== "linux")("installer chan
   it.each([
     // regression: #32897
     ["stable", "1.2.3", 1],
+    ["stable", "0.1.16-gf123abcd", 0],
     ["preview", "1.2.4-preview.20261019.50", 0],
   ])("finds %s %s behind nightlies and %i HTTP 504s", async (channel, version, failures) => {
     const root = await NodeFSP.mkdtemp(NodePath.join(NodeOS.tmpdir(), "t3-install-index-"));
@@ -31,7 +32,7 @@ describe.skipIf(HostProcess.Platform.defaultValue() !== "linux")("installer chan
       const body =
         url.pathname === "/caozisheng/oh-my-t3code/releases/latest" &&
         request.headers.accept === "application/json"
-          ? { tag_name: "v1.2.3" }
+          ? { tag_name: `v${version.replace("-g", ".")}` }
           : url.pathname === "/repos/caozisheng/oh-my-t3code/releases"
             ? { "1": nightlies, "2": [{ tag_name: `v${version}` }, { tag_name: "v1.2.3" }] }[
                 url.searchParams.get("page") ?? ""
@@ -318,12 +319,14 @@ describe.skipIf(HostProcess.Platform.defaultValue() !== "win32")("install.ps1 t3
 
 describe.skipIf(HostProcess.Platform.defaultValue() !== "linux")("installer checksum", () => {
   it.each(
-    ["home\\data", "home\ndata"].flatMap((homeName) =>
-      [true, false].map((validChecksum) => ({ homeName, validChecksum })),
-    ),
+    [
+      { homeName: "home\\data", offline: false },
+      { homeName: "home\ndata", offline: false },
+      { homeName: "offline home", offline: true },
+    ].flatMap((fixture) => [true, false].map((validChecksum) => ({ ...fixture, validChecksum }))),
   )(
     "verifies home $homeName with valid checksum $validChecksum",
-    async ({ homeName, validChecksum }) => {
+    async ({ homeName, validChecksum, offline }) => {
       const availableTools = ["sha256sum", "shasum"].filter(
         (tool) =>
           NodeChildProcess.spawnSync("sh", ["-c", 'command -v "$1"', "sh", tool]).status === 0,
@@ -345,7 +348,7 @@ describe.skipIf(HostProcess.Platform.defaultValue() !== "linux")("installer chec
             "tar",
             "gzip",
             "cut",
-            "curl",
+            offline ? "cp" : "curl",
             "grep",
             "mkdir",
             "mktemp",
@@ -373,12 +376,10 @@ describe.skipIf(HostProcess.Platform.defaultValue() !== "linux")("installer chec
           NodeChildProcess.execFileSync("tar", ["-czf", archivePath, "-C", root, stem]);
           const archive = await NodeFSP.readFile(archivePath);
           const digest = NodeCrypto.createHash("sha256").update(archive).digest("hex");
+          const sums = `${validChecksum ? digest : "0".repeat(64)}  ${archiveName}\n`;
+          if (offline) await NodeFSP.writeFile(NodePath.join(root, "SHA256SUMS"), sums);
           server.on("request", (request, response) => {
-            response.end(
-              request.url?.endsWith("/SHA256SUMS")
-                ? `${validChecksum ? digest : "0".repeat(64)}  ${archiveName}\n`
-                : archive,
-            );
+            response.end(request.url?.endsWith("/SHA256SUMS") ? sums : archive);
           });
           await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
           const address = server.address();
@@ -394,6 +395,7 @@ describe.skipIf(HostProcess.Platform.defaultValue() !== "linux")("installer chec
                     PATH: tools,
                     T3CODE_VERSION: version,
                     T3CODE_HOME: home,
+                    T3CODE_ARCHIVE_DIR: offline ? root : "",
                     T3CODE_INSTALL_BIN_DIR: NodePath.join(root, "bin"),
                     T3CODE_RELEASE_BASE_URL: `http://127.0.0.1:${address.port}`,
                   },

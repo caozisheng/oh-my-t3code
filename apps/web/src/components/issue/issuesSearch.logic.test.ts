@@ -7,6 +7,10 @@ describe("issueListTargets", () => {
   it("leaves hidden projects out and skips an environment with every project hidden", () => {
     const laptop = EnvironmentId.make("laptop");
     const vps = EnvironmentId.make("vps");
+    const environments = [
+      { environmentId: laptop, connection: { phase: "connected" } },
+      { environmentId: vps, connection: { phase: "connected" } },
+    ] as const;
     const projects = [
       { environmentId: laptop, id: ProjectId.make("web") },
       { environmentId: laptop, id: ProjectId.make("api") },
@@ -18,17 +22,39 @@ describe("issueListTargets", () => {
       [laptop, ProjectId.make("removed")],
       [vps, ProjectId.make("docs")],
     ] as const;
-    expect(issueListTargets([laptop, vps], projects, hidden, input)).toEqual([
+    expect(issueListTargets(environments, projects, hidden, input)).toEqual([
       { environmentId: laptop, input: { state: "open", excludeProjectIds: ["api"] } },
     ]);
     // Before the project list loads, the saved choice still leaves its projects out.
-    expect(issueListTargets([laptop, vps], [], hidden, input)).toEqual([
+    expect(issueListTargets(environments, [], hidden, input)).toEqual([
       { environmentId: laptop, input: { state: "open", excludeProjectIds: ["api", "removed"] } },
       { environmentId: vps, input: { state: "open", excludeProjectIds: ["docs"] } },
     ]);
-    expect(issueListTargets([laptop, vps], projects, undefined, input)).toEqual([
+    expect(issueListTargets(environments, projects, undefined, input)).toEqual([
       { environmentId: laptop, input },
       { environmentId: vps, input },
+    ]);
+  });
+
+  it("skips sleeping machines in a shared list and restores them on reconnect", () => {
+    const laptop = EnvironmentId.make("laptop");
+    const server = EnvironmentId.make("server");
+    const input = { state: "open", host: "gitlab.example.test" } as const;
+    const web = ProjectId.make("web");
+    const projects = [{ environmentId: server, id: web }];
+    const sleeping = { environmentId: laptop, connection: { phase: "available" } } as const;
+    const online = { environmentId: server, connection: { phase: "connected" } } as const;
+    const serverTarget = { environmentId: server, input };
+    const laptopTarget = { environmentId: laptop, input };
+    const both = [laptopTarget, serverTarget];
+    for (const phase of ["available", "offline", "reconnecting", "connected", "error"] as const) {
+      const environments = [{ environmentId: laptop, connection: { phase } }, online];
+      expect(issueListTargets(environments, projects, undefined, input)).toEqual(
+        phase === "connected" || phase === "error" ? both : [serverTarget],
+      );
+    }
+    expect(issueListTargets([sleeping, online], projects, [[server, web]], input)).toEqual([
+      laptopTarget,
     ]);
   });
 });

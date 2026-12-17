@@ -30,6 +30,7 @@ export type WorkspaceListFoldersResult = typeof WorkspaceListFoldersResult.Type;
 
 export const WorkspaceScanFoldersInput = Schema.Struct({
   workspaceRoot: TrimmedNonEmptyString,
+  projectId: Schema.optionalKey(ProjectId),
 });
 export type WorkspaceScanFoldersInput = typeof WorkspaceScanFoldersInput.Type;
 
@@ -38,7 +39,7 @@ export const WorkspaceScannedFolder = Schema.Struct({
   path: TrimmedNonEmptyString,
   name: TrimmedNonEmptyString,
   isGitRepository: Schema.Boolean,
-  /** `child` sits one level under the scanned folder; `code-workspace` came from that file. */
+  /** `child` was discovered under the scanned folder. */
   source: Schema.Literals(["child", "code-workspace"]),
 });
 export type WorkspaceScannedFolder = typeof WorkspaceScannedFolder.Type;
@@ -50,6 +51,7 @@ export const WorkspaceScanFoldersResult = Schema.Struct({
   /** The `.code-workspace` file the listed folders came from, when one was read. */
   codeWorkspaceFile: Schema.NullOr(TrimmedNonEmptyString),
   folders: Schema.Array(WorkspaceScannedFolder),
+  limitReached: Schema.optionalKey(Schema.Literals(["repositories", "directories"])),
 });
 export type WorkspaceScanFoldersResult = typeof WorkspaceScanFoldersResult.Type;
 

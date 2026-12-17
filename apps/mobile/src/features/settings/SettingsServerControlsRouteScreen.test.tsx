@@ -9,6 +9,7 @@ import type { ReactNode } from "react";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import type { NumberFieldProps } from "../../components/ui/NumberField.types";
 
 const { Children, mocks } = vi.hoisted(() => ({
   Children: ({ children }: { children?: ReactNode }) => children,
@@ -23,6 +24,8 @@ const { Children, mocks } = vi.hoisted(() => ({
 }));
 
 vi.mock("react-native", () => ({
+  Platform: { OS: process.env.T3_MOBILE_TEST_PLATFORM === "android" ? "android" : "ios" },
+  useWindowDimensions: () => ({ fontScale: 1 }),
   View: Children,
   Alert: { alert: mocks.alert },
   Pressable: ({
@@ -103,6 +106,19 @@ vi.mock("./components/SettingsEnvironmentFilterHeader", () => ({
 vi.mock("./components/DatabaseStorageNotice", () => ({ DatabaseStorageNotice: () => null }));
 vi.mock("./components/SettingsSection", () => ({ SettingsSection: Children }));
 vi.mock("../../components/ui/ListChoiceRow", () => ({ ListChoiceRow: () => null }));
+vi.mock("../../components/ui/NumberField", () => ({
+  NumberField: ({ label, min, max, value, disabled, onValueChange }: NumberFieldProps) => (
+    <input
+      type="number"
+      aria-label={label}
+      min={min}
+      max={max}
+      value={value}
+      disabled={disabled}
+      onInput={(event) => onValueChange(event.currentTarget.valueAsNumber)}
+    />
+  ),
+}));
 vi.mock("./components/SettingsSwitchRow", () => ({
   SettingsSwitchRow: ({
     label,
@@ -151,6 +167,7 @@ vi.mock("./settings-environment-filter", () => ({
 }));
 
 import {
+  SettingsEnvironmentSourceControlRouteScreen,
   SettingsThreadsRouteScreen,
   SettingsWorktreesRouteScreen,
 } from "./SettingsServerControlsRouteScreen";
@@ -167,7 +184,11 @@ function environment(environmentId: string, label: string) {
         sidebarAutoSettleOnMerge: false,
       },
       environment: {
-        capabilities: { projectSettingsOverrides: true, threadAutoSettlement: true },
+        capabilities: {
+          projectSettingsOverrides: true,
+          threadAutoSettlement: true,
+          repositoryScanSettings: true,
+        },
       },
     },
   };
@@ -193,6 +214,35 @@ afterEach(() => {
 });
 
 describe("SettingsServerControlsRouteScreen", () => {
+  it("hides repository scanning when a selected environment lacks support", () => {
+    const remote = environment("remote", "Remote");
+    remote.serverConfig.environment.capabilities.repositoryScanSettings = false;
+    mocks.targets = [environment("local", "Local"), remote];
+    act(() => root.render(<SettingsEnvironmentSourceControlRouteScreen />));
+    expect(container.textContent).toContain("Remove agent credits when merging");
+    expect(container.textContent).not.toContain("Git repository scan depth");
+    expect(container.textContent).not.toContain("Scan nested repositories");
+  });
+
+  it("writes the scan depth to the selected environment", async () => {
+    mocks.targets = [environment("remote", "Remote")];
+    act(() => root.render(<SettingsEnvironmentSourceControlRouteScreen />));
+    expect(container.textContent).toContain("Scan nested repositories");
+    const field = container.querySelector<HTMLInputElement>(
+      'input[aria-label="Git repository scan depth"]',
+    )!;
+    expect(field.valueAsNumber).toBe(DEFAULT_SERVER_SETTINGS.repositoryScanDepth);
+    expect(field.disabled).toBe(false);
+    await act(async () => {
+      field.value = "5";
+      field.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    expect(mocks.updateSettings).toHaveBeenCalledExactlyOnceWith({
+      environmentId: "remote",
+      input: { patch: { repositoryScanDepth: 5 } },
+    });
+  });
+
   it("sends a draft saved during a pending write once that write settles", async () => {
     const pending = Promise.withResolvers<AsyncResult.Success<void>>();
     mocks.updateSettings.mockReturnValueOnce(pending.promise);

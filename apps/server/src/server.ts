@@ -636,6 +636,7 @@ const layerWorkspace = Layer.mergeAll(
   layerWorkspaceFileSystem,
   WorkspaceFolders.layer.pipe(
     Layer.provide(Layer.mergeAll(ProjectStore.layer, TaskFolderStore.layer, GitVcsDriver.layer)),
+    Layer.provide(layerServerSettings),
   ),
 );
 
@@ -1070,7 +1071,7 @@ const layerMakeRoutes = Layer.mergeAll(
   ).pipe(
     Layer.provide(
       LocalReviewAutomation.layer.pipe(
-        Layer.provide(LocalReviews.layer),
+        Layer.provide(LocalReviews.layerConfig),
         Layer.provide(ProjectionStoreV2.layer),
       ),
     ),
@@ -1088,7 +1089,7 @@ const layerMakeRoutes = Layer.mergeAll(
   ),
   Layer.provide(
     LocalReviewService.layer.pipe(
-      Layer.provide(LocalReviews.layer),
+      Layer.provide(LocalReviews.layerConfig),
       Layer.provide(ProjectionStoreV2.layer),
       Layer.provide(ProjectStore.layer),
       Layer.provide(LocalReviewSnapshot.layer.pipe(Layer.provide(layerCheckpointStore))),
