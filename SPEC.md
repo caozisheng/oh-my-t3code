@@ -211,6 +211,10 @@ to twenty and choose whether to descend into repositories. The server bounds the
 directory walk and retains tracked repositories when the depth decreases. Web
 and desktop let users change the depth directly for all connected environments
 that advertise support, with narrower scopes available for individual overrides.
+Both mobile clients show scan depth and nested repository controls when every
+target in the current selection supports repository scan settings. Narrowing a
+mixed selection to a supported environment enables editing for that scope,
+subject to the user's write permissions and managed settings.
 
 Worktree creation settings expose Start from new worktree as a switch over the
 existing default workspace mode. Enabling it selects a fresh worktree for new
