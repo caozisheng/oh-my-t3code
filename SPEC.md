@@ -361,8 +361,11 @@ indexes and scheduled delivery mode are appended as migrations 139–146. Subage
 result transfer, completed effect pruning and workflow thread lookup indexes follow
 as migrations 147–149; they extend the published fork sequence without reusing IDs.
 Home Screen widget storage and inline widget output follow as migrations 150 and
-151, preserving all previously published fork migration identities. Startup
-progress identifies the large fold-index and widget-output migrations before they run. Transport
+151, preserving all previously published fork migration identities. Active thread
+group lookup and webhook delivery ordering indexes append as migrations 152 and 153. Migration
+modules load only when their migration executes, retaining the published fork
+history while reducing startup work. Startup progress identifies the large
+fold-index and widget-output migrations before they run. Transport
 RPC groups share the same guarded domain services across clients, including the
 fork's specification and local review operations, while provider turns keep both
 scheduled response context and session delivery automation instructions.
