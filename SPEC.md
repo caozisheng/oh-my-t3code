@@ -301,6 +301,10 @@ reduced-motion users see a steady outline. Idle and attention-required sessions
 keep their ordinary borders. The Nitro Dashboard retains its static card styling
 until its renderer exposes an accessible repeating animation primitive.
 
+Web and desktop sidebar hover cards keep their established position as the pointer
+enters them, even when row actions move the trigger. The card stays open while the
+pointer is inside it.
+
 New projects offer spec-graph enabled by default, creating and committing a minimal
 root `SPEC.md`; disabling the creation option omits it. Imported folders are never
 scaffolded. The filesystem remains authoritative: valid `id` and `type` frontmatter
