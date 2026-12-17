@@ -445,8 +445,9 @@ recorded repair run, so ordinary thread work cannot impersonate a repair and a
 failed or cancelled repair cannot remain shown as running. The indicator consumes
 bounded review summaries and existing thread state, without fetching full findings
 or checking Git currentness in the background. Clicking it opens the existing
-change review panel. Filesystem read permission gates the item and its review
-queries. Review updates also refresh the effective thread policy, allowing a
+change review panel. Without filesystem read permission, the item renders nothing
+and issues no review queries, including when the session can write source control.
+Review updates also refresh the effective thread policy, allowing a
 policy change from another client to update an empty thread's waiting state.
 Environment disconnection and review or policy query failures replace the activity
 label with an unavailable state. Repair tracking also requires a live thread
