@@ -2544,6 +2544,8 @@
   "8561262e3ecfbe48": "Entfernen",
   "56bd72aaa2940cfb": "Zu viele Ordner",
   "8d666f2c01cecc2c": ["Ein Projekt kann bis zu ", ["max"], " Ordner umfassen."],
+  "48c179da7ad0221e": "Erneut scannen",
+  "ee55b8dfc1028bae": "Die maximale Anzahl an Verzeichnissen wurde erreicht. Verringere die Tiefe oder schließe Ordner in t3.json aus.",
   "3993cda2f9c34815": "Repositorys im Ordner dieses Projekts gehören dazu, sobald sie dort liegen.",
   "616ec985c9a18180": [["name"], " hinzufügen"],
   "a359bc4328ef13ba": ["In der Arbeitsbereichsdatei aufgeführt · ", ["path"]],
@@ -2793,6 +2795,8 @@
   "1a4a8e845b1c3a17": "Wähle ein Projekt mit einem Checkout in einer verbundenen Umgebung.",
   "fcfd9931dae568c4": "Verbinde eine Umgebung, um ihre Einstellungen zu ändern.",
   "7baeba88b961ec4c": "Umgebungsweite Einstellung. Wähle „Alle Projekte“, um sie zu ändern.",
+  "73609cd7dee82a55": "Suchtiefe für Git-Repositorys",
+  "bd61f554da5bc21f": ["Gib eine ganze Zahl von 1 bis ", ["max"], " ein."],
   "5f4e3704eb9ccb53": [
     "Diese Verbindung kann die Einstellungen von ",
     ["environment"],
@@ -2825,7 +2829,11 @@
   "5c596848e31e0797": "Standards für automatisches Erledigen anwenden",
   "c3634a39f8c033a6": "Widerrufen",
   "fffe0c4762768026": "Alle zurücksetzen",
+  "a642e9120f9e3f1a": "Repositorys finden",
+  "2a2640434e8869e5": "Verschachtelte Repositorys durchsuchen",
+  "5879dd8869feba0e": "Auch innerhalb von Repositorys bis zur gewählten Tiefe suchen.",
   "87fb3f6be3f8e816": ["Genehmigung für ", ["tool"], " widerrufen"],
+  "f665736c5e96614f": "Tiefe 1 schließt direkte Unterordner ein.",
   "e2c145d54ad3df58": "Agenten-Credits beim Mergen entfernen",
   "a3fb8ed4e97fd182": "Erkannte Agenten-Credits aus Merge- und Squash-Nachrichten entfernen, sofern der Host das unterstützt; menschliche Co-Autoren bleiben erhalten. Gilt auch für Auto-Merge. Ausgenommen sind Merge-Queues, Stack-Merges und bestehende Commits.",
   "35aeafc51ae40ad1": "Standard-Branch",
@@ -3719,8 +3727,6 @@
   "82da957e7e4f0b27": "Workflow konnte nicht gestoppt werden",
   "00dc6c25d399e444": "Agent konnte nicht gestoppt werden",
   "c0ba1ec68e4e3faf": "Befehl",
-  "56a4f42d7088ad75": "Monitor",
-  "51501c6c2d5a471e": "Hintergrundaufgabe",
   "d5fc26bc0e251a53": "Im Hintergrund läuft nichts.",
   "52dc93a40982a2a0": "Thread konnte nicht aktualisiert werden",
   "2ac326714c36ea39": "Stoppen",
@@ -7183,7 +7189,16 @@
   "fa8574804caba656": ["Schläft bei ", ["step"]],
   "2f83677044ff3a39": ["Wartet auf ", ["pool"]],
   "9857884318f5d36c": ["Führt ", ["run"], " aus"],
-  "b587ba15d20394a8": [["count"], " Ausführungen laufen"],
+  "9be4e622660e62f6": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Ausführung läuft"],
+        "other": [["count"], " Ausführungen laufen"]
+      }
+    ]
+  ],
   "6826ad7049c1da32": "Wartet",
   "3f4c4394275ba960": ["Wartet auf ", ["step"]],
   "96e261ec462ae465": "Abgeschlossen",
@@ -8398,11 +8413,22 @@
   "e6f8df86f9a695b1": "Komprimieren des Kontexts gestoppt",
   "652d49a870f94e28": ["Kontext komprimiert: ", ["before"], " → ", ["after"], " Tokens"],
   "16c02d4e869171fd": "Kontext komprimiert",
+  "5ef0f0c490befdec": ["Abgelehnt · ", ["label"]],
+  "dd7a0e610bf902ea": ["Gestoppt · ", ["label"]],
+  "9853fc48123a72bc": ["Fehlgeschlagen · ", ["label"]],
   "72161971be7a78f6": "Befehl läuft",
   "0ab0a23e9ef2d537": "Befehl fehlgeschlagen",
   "f1a5c9265c6696b0": "Befehl abgelehnt",
   "0e2fac3a29f00795": "Befehl gestoppt",
   "88a050751d858e0e": "Befehl ausgeführt",
+  "07376fb60aafbb40": ["Abgelehnt · ", ["path"]],
+  "fab434b13ad60559": ["Gestoppt · ", ["path"]],
+  "ab679a5ba95bf9b2": [["label"], " konnte nicht erstellt werden"],
+  "ff98175d9ea0ed3b": [["label"], " konnte nicht bearbeitet werden"],
+  "2c35be7a859941f0": [["label"], " wird erstellt"],
+  "be81ceabbb653b72": [["label"], " wird bearbeitet"],
+  "0f8f5455c3cd666f": [["label"], " erstellt"],
+  "e33b2780c2056117": [["label"], " bearbeitet"],
   "c86bded629290a45": [
     [
       "count",
@@ -8485,7 +8511,6 @@
     ]
   ],
   "55be5bf2ac6ed38e": [["first"], " und ", ["second"]],
-  "b3b574a4fc90cc14": [["items"], " und ", ["last"]],
   "645318050ff9cf71": "Gedanke",
   "fa44b4c161a9e427": ["Gedanke (×", ["count"], ")"],
   "db156f54150910d9": [
@@ -14544,5 +14569,20 @@
     "“."
   ],
   "1d39176684bf17b3": "Die Skill-Anweisungen konnten nicht eingefügt werden. Wähle eine vollständige, lesbare lokale Skill-Datei.",
-  "184a922d82984a2b": "Diese Skill-Anweisungen würden die Nachricht zu lang zum Senden machen. Kürze den Entwurf oder wähle einen kürzeren Skill."
+  "184a922d82984a2b": "Diese Skill-Anweisungen würden die Nachricht zu lang zum Senden machen. Kürze den Entwurf oder wähle einen kürzeren Skill.",
+  "53d98331775aba23": ["Letzte Phase: ", ["_gt_1"]],
+  "0bc046765a77ff5a": ["T3 Code-Version: ", ["_gt_1"]],
+  "fd94adedb3d52ae2": ["Codex CLI-Version: ", ["_gt_1"]],
+  "081929cbf4159a44": ["Strukturierte Ereignisse: ", ["_gt_1"]],
+  "7e99c1d09b06768a": ["Abgeschlossene Befehle: ", ["_gt_1"]],
+  "820d2e70cb040cf7": ["Fehlgeschlagene Befehle: ", ["_gt_1"]],
+  "0631cf814c090341": ["Ablehnungshinweis: ", ["_gt_1"], " (", ["_gt_2"], ")"],
+  "abe96fece2ec2518": ["Ausführungsfehler: ", ["_gt_1"]],
+  "8fda33d75a30158d": "Einige Ereignisdetails waren nicht verfügbar oder überschritten das Erfassungslimit.",
+  "97b5b4427266411f": "Prüfungsdiagnose",
+  "0a0aefcbfebac904": [["hop"], " · Fehlgeschlagen"],
+  "1200e62a6d540c14": [["hop"], " · Nicht geprüft"],
+  "35191466396e93e0": ["+", ["percent"], " % jetzt"],
+  "eb1790e015a8b351": ["+", ["percent"], " % Wird gleich zurückgesetzt"],
+  "8e371011c030c973": ["+", ["percent"], " % in ", ["duration"]]
 }

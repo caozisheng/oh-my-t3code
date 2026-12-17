@@ -8,7 +8,7 @@ import { runMigrations } from "../Migrations.ts";
 const createdAt = "2026-12-01T00:00:00.000Z";
 
 it.layer(NodeSqliteClient.layer({ filename: ":memory:" }))(
-  "136_RefreshLinkLabelSearchText",
+  "134_RefreshLinkLabelSearchText",
   (it) => {
     it.effect("re-indexes messages stored before link labels decoded every escape", () =>
       Effect.gen(function* () {
@@ -41,7 +41,7 @@ it.layer(NodeSqliteClient.layer({ filename: ":memory:" }))(
         assert.deepEqual(yield* indexed('"v1.2 #3"'), []);
         assert.deepEqual(yield* indexed('"posts.$postId_x.tsx"'), []);
 
-        yield* runMigrations({ toMigrationInclusive: 136 });
+        yield* runMigrations({ toMigrationInclusive: 134 });
 
         assert.deepEqual(yield* indexed('"v1.2 #3"'), ["escaped"]);
         assert.deepEqual(yield* indexed('"posts.$postId_x.tsx"'), ["partly-decoded"]);
@@ -49,6 +49,37 @@ it.layer(NodeSqliteClient.layer({ filename: ":memory:" }))(
           SELECT search_text FROM orchestration_v2_projection_messages WHERE message_id = 'plain'
         `;
         assert.isNull(plain!.search_text);
+      }),
+    );
+  },
+);
+
+it.layer(NodeSqliteClient.layer({ filename: ":memory:" }))(
+  "136_RefreshLinkLabelSearchText paging",
+  (it) => {
+    it.effect("pages through every rowid, including nonpositive ones", () =>
+      Effect.gen(function* () {
+        const sql = yield* SqlClient.SqlClient;
+        yield* runMigrations({ toMigrationInclusive: 133 });
+        const payload = JSON.stringify({ text: String.raw`See [v1\.2](https://release.dev/n)` });
+        for (const rowid of [-1, 0, ...Array.from({ length: 500 }, (_, index) => index + 1)]) {
+          yield* sql`
+            INSERT INTO orchestration_v2_projection_messages (
+              rowid, message_id, thread_id, role, streaming, created_at, updated_at, payload_json
+            ) VALUES (
+              ${rowid}, ${`message:${rowid}`}, 'thread:pages', 'user', 0, ${createdAt}, ${createdAt},
+              ${payload}
+            )
+          `;
+        }
+
+        yield* runMigrations({ toMigrationInclusive: 136 });
+
+        const [stale] = yield* sql<{ readonly count: number }>`
+          SELECT COUNT(*) AS count FROM orchestration_v2_projection_messages
+          WHERE thread_id = 'thread:pages' AND search_text IS NOT 'See v1.2'
+        `;
+        assert.strictEqual(stale!.count, 0);
       }),
     );
   },

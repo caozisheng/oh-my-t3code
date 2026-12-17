@@ -1258,12 +1258,20 @@ export const WorktreeCleanup = Schema.NullOr(
 );
 export type WorktreeCleanup = typeof WorktreeCleanup.Type;
 
+export const REPOSITORY_SCAN_DEPTH_DEFAULT = 2;
+export const REPOSITORY_SCAN_DEPTH_MAX = 20;
+export const RepositoryScanDepth = Schema.Int.check(
+  Schema.isBetween({ minimum: 1, maximum: REPOSITORY_SCAN_DEPTH_MAX }),
+);
+
 export const PROJECT_SCOPED_SERVER_SETTING_KEYS = [
   "worktreeCleanup",
   "defaultModelSelection",
   "defaultRuntimeMode",
   "defaultThreadEnvMode",
   "newWorktreesStartFromOrigin",
+  "repositoryScanDepth",
+  "scanNestedRepositories",
   "worktreeSubmodules",
   "defaultAutoPull",
   "defaultProjectScripts",
@@ -1305,6 +1313,8 @@ export const ProjectSettingsOverrides = Schema.Struct({
   defaultRuntimeMode: Schema.optionalKey(RuntimeMode),
   defaultThreadEnvMode: Schema.optionalKey(ThreadEnvMode),
   newWorktreesStartFromOrigin: Schema.optionalKey(Schema.Boolean),
+  repositoryScanDepth: Schema.optionalKey(RepositoryScanDepth),
+  scanNestedRepositories: Schema.optionalKey(Schema.Boolean),
   worktreeSubmodules: ForwardCompatibleOptional(WorktreeSubmodules),
   defaultAutoPull: Schema.optionalKey(Schema.Boolean),
   defaultProjectScripts: Schema.optionalKey(Schema.Array(ProjectScript)),
@@ -1693,6 +1703,10 @@ export const ServerSettings = Schema.Struct({
   newWorktreesStartFromOrigin: Schema.Boolean.pipe(
     Schema.withDecodingDefault(Effect.succeed(true)),
   ),
+  repositoryScanDepth: RepositoryScanDepth.pipe(
+    Schema.withDecodingDefault(Effect.succeed(REPOSITORY_SCAN_DEPTH_DEFAULT)),
+  ),
+  scanNestedRepositories: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
   /** Null inherits t3.json, then recursive; unknown values decode to null for older clients. */
   worktreeSubmodules: ForwardCompatibleNullable(WorktreeSubmodules).pipe(
     Schema.withDecodingDefault(Effect.succeed(null)),
@@ -2095,6 +2109,54 @@ export const resolveProjectProviderInstanceEnabled = (
     : isUnconfiguredDefaultInstanceEnabled(instanceId);
 };
 
+/**
+ * A provider snapshot the connected server is actually running.
+ * `availability` is absent on snapshots from before that field existed.
+ */
+export interface ReportedProvider {
+  readonly instanceId: ProviderInstanceId;
+  readonly driver: string;
+  readonly enabled: boolean;
+  readonly installed: boolean;
+  readonly availability?: "available" | "unavailable" | undefined;
+  readonly auth: { readonly status: string };
+}
+
+/**
+ * This client retires the legacy Grok driver. An older server can still have it
+ * signed in and ready. That snapshot outranks the retirement.
+ */
+const reportedLegacyGrokStillRuns = (provider: ReportedProvider): boolean =>
+  provider.driver === "grok" &&
+  provider.enabled &&
+  provider.installed &&
+  provider.availability !== "unavailable" &&
+  // Older Grok drivers report "unknown" when the CLI authenticates through its own config.
+  provider.auth.status !== "unauthenticated";
+
+/** Settings enablement, except a live legacy Grok snapshot stays selectable. */
+export const resolveReportedProviderEnabled = (
+  settings: Pick<ServerSettings, "providerInstances" | "projectSettingsOverrides">,
+  projectId: ProjectId | null,
+  provider: ReportedProvider,
+): boolean => {
+  if (!reportedLegacyGrokStillRuns(provider)) {
+    return resolveProjectProviderInstanceEnabled(settings, projectId, provider.instanceId);
+  }
+  const override =
+    projectId === null
+      ? undefined
+      : settings.projectSettingsOverrides[projectId]?.providerInstances?.[provider.instanceId]
+          ?.enabled;
+  if (override !== undefined) return override;
+  const instance = Object.hasOwn(settings.providerInstances, provider.instanceId)
+    ? settings.providerInstances[provider.instanceId]
+    : undefined;
+  return (
+    instance?.enabled !== false && providerInstanceConfigEnabledFlag(instance?.config) !== false
+  );
+};
+
 /** The text generator a selection names, if any; it takes precedence over a provider instance. */
 export const textGeneratorForSelection = (
   settings: Pick<ServerSettings, "textGenerators">,
@@ -2392,6 +2454,8 @@ export const ServerSettingsPatch = Schema.Struct({
   environmentName: Schema.optionalKey(EnvironmentName),
   defaultThreadEnvMode: Schema.optionalKey(Schema.NullOr(ThreadEnvMode)),
   newWorktreesStartFromOrigin: Schema.optionalKey(Schema.Boolean),
+  repositoryScanDepth: Schema.optionalKey(RepositoryScanDepth),
+  scanNestedRepositories: Schema.optionalKey(Schema.Boolean),
   worktreeSubmodules: Schema.optionalKey(Schema.NullOr(WorktreeSubmodules)),
   addProjectBaseDirectory: Schema.optionalKey(TrimmedString),
   ghqCloneLayout: Schema.optionalKey(Schema.Boolean),

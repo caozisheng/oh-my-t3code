@@ -2723,7 +2723,16 @@
   "fa8574804caba656": ["En veille à ", ["step"]],
   "2f83677044ff3a39": ["En attente de ", ["pool"]],
   "9857884318f5d36c": ["Exécute ", ["run"]],
-  "b587ba15d20394a8": [["count"], " exécutions en cours"],
+  "9be4e622660e62f6": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " exécution en cours"],
+        "other": [["count"], " exécutions en cours"]
+      }
+    ]
+  ],
   "6826ad7049c1da32": "En attente",
   "3f4c4394275ba960": ["En attente de ", ["step"]],
   "96e261ec462ae465": "Terminée",
@@ -3965,11 +3974,19 @@
   "9993eae2878cea04": "Compactage du contexte",
   "652d49a870f94e28": ["Contexte compacté de ", ["before"], " → ", ["after"], " tokens"],
   "16c02d4e869171fd": "Contexte compacté",
+  "5ef0f0c490befdec": ["Refusé · ", ["label"]],
+  "dd7a0e610bf902ea": ["Arrêté · ", ["label"]],
+  "9853fc48123a72bc": ["Échec · ", ["label"]],
   "72161971be7a78f6": "Exécution de la commande",
   "0ab0a23e9ef2d537": "Commande en échec",
   "f1a5c9265c6696b0": "Commande refusée",
   "0e2fac3a29f00795": "Commande arrêtée",
   "88a050751d858e0e": "Commande exécutée",
+  "07376fb60aafbb40": ["Refusé · ", ["path"]],
+  "fab434b13ad60559": ["Arrêté · ", ["path"]],
+  "ab679a5ba95bf9b2": ["Échec de la création de ", ["label"]],
+  "ff98175d9ea0ed3b": ["Échec de la modification de ", ["label"]],
+  "2c35be7a859941f0": ["Création de ", ["label"]],
   "c86bded629290a45": [
     [
       "count",
@@ -4052,7 +4069,6 @@
     ]
   ],
   "55be5bf2ac6ed38e": [["first"], " et ", ["second"]],
-  "b3b574a4fc90cc14": [["items"], " et ", ["last"]],
   "645318050ff9cf71": "Réflexion",
   "fa44b4c161a9e427": ["Réflexion (×", ["count"], ")"],
   "db156f54150910d9": [
@@ -8507,6 +8523,8 @@
   "455a49ba1fb24aef": "Nouveau terminal",
   "cbbd08753f9cc234": ["Fermer le terminal (", ["shortcut"], ")"],
   "c058cbab7f260701": "Fermer le terminal",
+  "f438fadd0a448d3c": ["Masquer le terminal (", ["shortcut"], ")"],
+  "e78f574e0e98f656": "Masquer le terminal",
   "9b1326a11cfe3308": "Pas encore de session de terminal pour ce fil.",
   "f49a87f1d9610d58": "S’exécute au démarrage d’un fil dans un worktree et à la restauration de son dossier",
   "98afc858aabb8604": "S’exécute à la suppression du worktree d’un fil",
@@ -9504,7 +9522,8 @@
   "d3287679a6193a80": "En cours",
   "2188eee8f81b0f51": "Ouvrir le sous-agent",
   "b90e87f4b7125237": "Détails",
-  "16dc67f5429d8bae": "Travail en arrière-plan",
+  "d95c0ec500affcbd": "Masquer",
+  "a3a757da09429992": "Travail en arrière-plan",
   "cd4d7b3556bc9fdf": "L’image collée n’a pas fini d’être copiée. Collez-la à nouveau dans un instant.",
   "3a630343c380cc91": "La sortie du terminal ne peut pas être ajoutée à la réponse à une question.",
   "f18898795b277134": "Répondez à la question ou ignorez-la d’abord, puis ajoutez-la à la discussion.",
@@ -10238,9 +10257,6 @@
     " tokens"
   ],
   "5e304d3afa0b58f1": "Interrompu par une réorientation",
-  "4e3942af3dfcf2dc": "Synchroniser la minicarte avec le son du système",
-  "73b77a70fe8f8de2": "Quand la minicarte est visible, elle suit automatiquement tous les sons de cet appareil, y compris les appels et les alertes. L’accès à l’écran est requis au démarrage. La vidéo s’arrête immédiatement. Le son reste sur cet appareil et n’est jamais enregistré.",
-  "823d3d690f50920d": "Impossible de démarrer la synchronisation avec l’audio du système. Vérifiez les autorisations d’accès à l’écran et à l’audio du système.",
   "a060187e70ab99ff": "Nouveau modèle",
   "9c02cb24883723b8": "Nouveau",
   "6be60e9733a1cef6": "Retirer des favoris",
@@ -11452,6 +11468,8 @@
   "8adb8d5bf0dd8021": "Charge de la machine",
   "65ffeb57c792abf4": "Lignée et discussions annexes",
   "be81ceabbb653b72": ["Modification de ", ["label"]],
+  "0f8f5455c3cd666f": ["Fichier créé · ", ["label"]],
+  "e33b2780c2056117": ["Fichier modifié · ", ["label"]],
   "42f51f3ddf0d05fa": ["Recherche web de ", ["label"]],
   "d5e49858274cf431": ["Recherche de ", ["label"]],
   "d68b45e475008816": [["text"], " Plus de détails dans le fil."],
@@ -12479,6 +12497,7 @@
   "56d3f4a265db57b9": "Actualisation…",
   "17b6d4a362afabc4": "Actualiser les fichiers",
   "3e7ac644de5ef747": "Rechercher des fichiers",
+  "fa7de5b27d4622aa": "Ouvrir dans un nouvel onglet",
   "c505637f45050dc1": "Ouvrir l’aperçu",
   "9b06e8601b5b3727": "Copier la mention",
   "b0e67819483ba238": "Échec de la copie de la mention",
@@ -18089,9 +18108,16 @@
   "bf3283f05a785a2d": "Dossier",
   "e9e59cea46148bff": "Introuvable",
   "880416cf8c4578ec": "Échec de l’ajout du dossier",
+  "ee55b8dfc1028bae": "La limite de dossiers a été atteinte. Réduisez la profondeur ou excluez des dossiers dans t3.json.",
+  "2669a583ebfa88c5": [
+    "Ce projet peut suivre jusqu’à ",
+    ["count"],
+    " dossiers. Excluez les dépôts inutilisés dans t3.json."
+  ],
   "4e75e24839ff0af8": ["Retirer ", ["name"], " du projet"],
   "a2aa9ead8070e476": "Échec du retrait du dossier",
   "ef0e6fc93fbefb08": ["Ajouter ", ["name"], " au projet"],
+  "eadfc57f78c59bdf": "Relancer l’analyse",
   "6d08f0285e2bbf34": "Ajouter un dossier",
   "b7820a37d8ff1918": "Les dépôts situés dans ce dossier font partie du projet dès qu’ils s’y trouvent. Ajoutez un dossier pour en intégrer un situé ailleurs.",
   "111a44209dc6e701": "Supprimer",
@@ -18552,6 +18578,21 @@
   "b628f596e7e9e45d": "Mettez à jour T3 Code dans cet environnement pour le renommer.",
   "d9b307729a2ddeaf": "Nom de la machine",
   "7a5b4572ef7aeae7": "Renommer l’environnement",
+  "a642e9120f9e3f1a": "Détection des dépôts",
+  "3b047c5b46355dc5": "Ce serveur analyse deux niveaux. Ajoutez les dépôts plus profonds dans les paramètres du projet ou indiquez-les dans un fichier .code-workspace à la racine du projet.",
+  "a6029697e0b82a58": [
+    "Les modifications s’appliquent uniquement à ",
+    ["targets"],
+    ". La profondeur d’analyse est fixée à 2 sur ",
+    ["fixed"],
+    "."
+  ],
+  "2bb922c06b13163c": ["Les modifications s’appliquent uniquement à ", ["targets"], "."],
+  "a9c972af9a92aa98": "Les niveaux sont comptés depuis la racine du projet. Le niveau 1 inclut les sous-dossiers directs. Indiquez les chemins à ignorer dans ignoreRepositories dans t3.json.",
+  "781e28ec44671170": "Réinitialiser la profondeur de recherche",
+  "73609cd7dee82a55": "Profondeur de recherche des dépôts Git",
+  "d147c10a675d9dea": "Poursuivre la recherche dans les dépôts jusqu’à la profondeur indiquée. Les arbres de travail liés et les sous-modules restent rattachés au dépôt parent.",
+  "2a2640434e8869e5": "Rechercher les dépôts imbriqués",
   "5316e9d9a5da0eb9": [["value"], " s"],
   "0c53d0b57b217d4b": [["value"], " min"],
   "23fe7d8dce85d3f8": [["value"], " h"],
@@ -23949,5 +23990,15 @@
   ],
   "1d39176684bf17b3": "Impossible d'insérer les instructions de la compétence. Choisissez un fichier de compétence local complet et lisible.",
   "215ec8bfe5df602c": "Insertion des instructions de la compétence dans ce message en cours.",
-  "3f03e263cdc77407": "Renvoyez quand elles apparaissent dans le brouillon."
+  "3f03e263cdc77407": "Renvoyez quand elles apparaissent dans le brouillon.",
+  "53d98331775aba23": ["Dernière étape : ", ["_gt_1"]],
+  "0bc046765a77ff5a": ["Version de T3 Code : ", ["_gt_1"]],
+  "fd94adedb3d52ae2": ["Version de Codex CLI : ", ["_gt_1"]],
+  "081929cbf4159a44": ["Événements structurés : ", ["_gt_1"]],
+  "7e99c1d09b06768a": ["Commandes terminées : ", ["_gt_1"]],
+  "820d2e70cb040cf7": ["Commandes en échec : ", ["_gt_1"]],
+  "0631cf814c090341": ["Indice de refus : ", ["_gt_1"], " (", ["_gt_2"], ")"],
+  "abe96fece2ec2518": ["Échec d’exécution : ", ["_gt_1"]],
+  "8fda33d75a30158d": "Certains détails des événements étaient indisponibles ou dépassaient la limite de collecte des diagnostics.",
+  "97b5b4427266411f": "Diagnostic de la revue"
 }

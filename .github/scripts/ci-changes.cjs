@@ -68,7 +68,7 @@ const DESKTOP_LAUNCH = [
   /^apps\/desktop\/src\/((main|boot|compileCache|serverCompileCache)\.ts$|(app|backend|window)\/)/,
   /^apps\/desktop\/src\/electron\/(ElectronApp|ElectronProtocol|ElectronWindow)\.ts$/,
   /^apps\/web\/src\/((main|AppRoot|appInit)\.tsx|(bootstrap|router)\.ts)$/,
-  /^apps\/web\/src\/.*sidebar/i,
+  /^apps\/web\/src\/.*sidebar/is,
   /^apps\/server\/src\/(bin|binMain|server|serverRuntimeStartup)\.ts$/,
   /^apps\/server\/src\/persistence\/Migrations/,
   /^apps\/server\/src\/orchestration-v2\/((ThreadSettlementService|ProjectionStore)\.ts$|legacy\/)/,
@@ -202,12 +202,13 @@ function decide(files, packages, full) {
 function main() {
   const args = process.argv.slice(2);
   const pathsIndex = args.indexOf("--paths");
+  // NUL-separated (`git diff -z`): newline-separated output quotes unusual paths.
   const files =
     pathsIndex === -1
       ? null
       : fs
           .readFileSync(args[pathsIndex + 1], "utf8")
-          .split("\n")
+          .split("\0")
           .filter(Boolean);
   const { affected, outputs } = decide(files, readWorkspace(), args.includes("--full"));
 

@@ -126,11 +126,13 @@ export const WORKTREE_SUBMODULES_LABELS: Record<WorktreeSubmodules, string> = {
 
 export function resolveCurrentWorkspaceLabel(
   activeWorktreePath: string | null,
+  branch: string | null,
   resolve: MessageResolver = mSource,
 ): string {
-  return activeWorktreePath
-    ? resolve(msg("Current worktree"))
-    : resolveEnvModeLabel("local", resolve);
+  if (!activeWorktreePath) return resolveEnvModeLabel("local", resolve);
+  const name = branch || activeWorktreePath.split(/[\\/]/).findLast(Boolean);
+  const label = resolve(msg("Current worktree"));
+  return name ? `${label} · ${name}` : label;
 }
 
 export function resolveLockedWorkspaceLabel(
@@ -341,16 +343,20 @@ export function resolveLocalCheckoutBranchMismatch(input: {
 }
 
 /**
- * Keeps a picked ref's worktree claim only when a read in that worktree finds it checked out.
- * `freshRead` is `null` when the read failed.
+ * Keeps a picked ref's worktree claim only when a read in that worktree still finds it held
+ * there: checked out, or being rebased or bisected. `freshRead` is `null` when the read failed.
  */
 export function resolveConfirmedSelectedRef(
   listedRef: VcsRef,
   freshRead: { readonly refs: ReadonlyArray<VcsRef> } | null,
 ): VcsRef {
   const checkedOut =
-    freshRead?.refs.some((ref) => ref.name === listedRef.name && !ref.isRemote && ref.current) ??
-    false;
+    freshRead?.refs.some(
+      (ref) =>
+        ref.name === listedRef.name &&
+        !ref.isRemote &&
+        (ref.current || ref.worktreePath === listedRef.worktreePath),
+    ) ?? false;
   return checkedOut ? listedRef : { ...listedRef, worktreePath: null };
 }
 

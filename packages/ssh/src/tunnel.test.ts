@@ -10,11 +10,14 @@ import { assert, describe, it } from "@effect/vitest";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { CLI_RELEASE_REPOSITORY } from "@t3tools/shared/cliRelease";
+import { DATABASE_MIGRATION_PROGRESS_MESSAGE } from "@t3tools/shared/databaseMigrationLog";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as NetService from "@t3tools/shared/Net";
 import * as Clock from "effect/Clock";
 import * as Deferred from "effect/Deferred";
 import * as Duration from "effect/Duration";
+import * as Digest from "effect/crypto/Digest";
+import * as Hex from "effect/encoding/Hex";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as FileSystem from "effect/FileSystem";
@@ -38,15 +41,15 @@ import * as SshTunnel from "./tunnel.ts";
 
 const isSshCommandError = Schema.is(SshCommandError);
 
-const makeSuccessfulProcess = (stdout: string) => {
+const makeSuccessfulProcess = (stdout: string, stderr = "", code = 0) => {
   const stdoutStream = Stream.make(new TextEncoder().encode(stdout));
   return ChildProcessSpawner.makeHandle({
     pid: ChildProcessSpawner.ProcessId(123),
     stdout: stdoutStream,
-    stderr: Stream.empty,
+    stderr: Stream.make(new TextEncoder().encode(stderr)),
     all: stdoutStream,
-    exitCode: Effect.succeed(ChildProcessSpawner.ExitCode(0)),
-    exitStatus: Effect.succeed({ _tag: "Exited", code: ChildProcessSpawner.ExitCode(0) }),
+    exitCode: Effect.succeed(ChildProcessSpawner.ExitCode(code)),
+    exitStatus: Effect.succeed({ _tag: "Exited", code: ChildProcessSpawner.ExitCode(code) }),
     isRunning: Effect.succeed(false),
     kill: () => Effect.void,
     stdin: Sink.drain,
@@ -298,6 +301,85 @@ describe("ssh tunnel scripts", () => {
       server.close();
     }
   });
+
+  it.effect.each([
+    { bundled: true, valid: true },
+    { bundled: true, valid: false },
+    { bundled: false, valid: true },
+    { bundled: false, valid: false },
+  ])(
+    "verifies the fallback archive before uploading (bundled: $bundled, valid checksum: $valid)",
+    ({ bundled, valid }) =>
+      Effect.gen(function* () {
+        const bytes = new Uint8Array([0, 1, 10, 128, 255]);
+        const hex = Hex.encode(yield* (yield* Digest.Digest).digest(Digest.sha256, bytes));
+        const fs = yield* FileSystem.FileSystem;
+        const file = yield* fs.makeTempFileScoped();
+        const expected = valid ? hex : "0".repeat(64);
+        if (bundled) {
+          yield* fs.writeFile(file, bytes);
+          yield* fs.writeFileString(`${file}.sha256`, `${expected}\n`);
+          yield* Effect.addFinalizer(() => fs.remove(`${file}.sha256`).pipe(Effect.orDie));
+        }
+        const urls: string[] = [];
+        const http = HttpClient.make((request) => {
+          urls.push(request.url);
+          const body = request.url.endsWith("SHA256SUMS")
+            ? `${expected}  t3-0.1.16-g1234abcd-linux-x64.tar.gz\n`
+            : bytes;
+          return Effect.succeed(HttpClientResponse.fromWeb(request, new Response(body)));
+        });
+        let calls = 0;
+        const spawner = ChildProcessSpawner.make((command) =>
+          Effect.gen(function* () {
+            calls++;
+            if (calls === 1) return makeSuccessfulProcess("", "T3_DOWNLOAD_FAILED=linux-x64\n", 1);
+            if (calls === 2 && command._tag === "StandardCommand") {
+              const stdin = command.options.stdin;
+              assert.isTrue(
+                typeof stdin === "object" && "stream" in stdin && Stream.isStream(stdin.stream),
+              );
+              if (typeof stdin === "object" && "stream" in stdin && Stream.isStream(stdin.stream)) {
+                const chunks = yield* Stream.runCollect(stdin.stream);
+                assert.deepEqual(chunks[1], bytes);
+                assert.include(new TextDecoder().decode(chunks[0]), `T3_UPLOAD_SHA256='${hex}'`);
+              }
+              return makeSuccessfulProcess("t3 v0.1.16-g1234abcd");
+            }
+            return makeSuccessfulProcess('{"remotePort":3774}\n');
+          }),
+        );
+        const result = yield* SshTunnel.launchOrReuseRemoteServer(
+          { alias: "offline", hostname: "offline", username: null, port: null },
+          undefined,
+          {
+            archiveVersion: "0.1.16-g1234abcd",
+            releaseBaseUrl: "https://mirror.example/t3",
+            ...(bundled ? { bundledLinuxX64Archive: file } : {}),
+          },
+        ).pipe(
+          Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner),
+          Effect.provideService(HttpClient.HttpClient, http),
+          Effect.result,
+        );
+        assert.deepEqual(
+          urls,
+          bundled
+            ? []
+            : [
+                "https://mirror.example/t3/v0.1.16.1234abcd/SHA256SUMS",
+                "https://mirror.example/t3/v0.1.16.1234abcd/t3-0.1.16-g1234abcd-linux-x64.tar.gz",
+              ],
+        );
+        assert.equal(calls, valid ? 3 : 1);
+        if (valid) assert.equal(Result.getSuccess(result).pipe(Option.getOrThrow).remotePort, 3774);
+        else
+          assert.include(
+            Result.getFailure(result).pipe(Option.getOrThrow).message,
+            "Checksum mismatch",
+          );
+      }).pipe(Effect.scoped, Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
+  );
 
   it.effect("accepts launch JSON after remote shell startup noise", () => {
     const target = {
@@ -1392,7 +1474,7 @@ const canBind = (port) =>
     server.listen(port, "127.0.0.1", () => server.close(() => resolve(true)));
   });
 (async () => {
-  if (args[0] === "--version") return console.log(version);
+  if (args[0] === "--version") return console.log("t3 v" + version);
   if (args[0] === "serve") {
     const server = http.createServer((_request, response) => response.end("ok"));
     server.listen(Number(flag("--port")), "127.0.0.1", () => {
@@ -1420,6 +1502,16 @@ const canBind = (port) =>
       if (await canBind(port)) return process.stdout.write(String(port));
     }
   } else if (helper === "wait-ready") {
+    const timeout = path.join(process.env.HOME, "migration-timeouts");
+    if (fs.existsSync(timeout)) {
+      const log = path.join(process.env.HOME, ".t3/ssh-launch/test-state/server.log");
+      fs.appendFileSync(log, "${DATABASE_MIGRATION_PROGRESS_MESSAGE} (4 of 14, long step)\\n");
+      const remaining = Number(fs.readFileSync(timeout, "utf8")) - 1;
+      if (remaining > 0) fs.writeFileSync(timeout, String(remaining));
+      else fs.unlinkSync(timeout);
+      process.exitCode = 2;
+      return;
+    }
     const deadline = Date.now() + Number(b);
     while (Date.now() < deadline) {
       if (await probe(Number(a))) return;
@@ -1464,7 +1556,11 @@ const canBind = (port) =>
   const runScript = (home: string, args: ReadonlyArray<string>) =>
     Effect.gen(function* () {
       const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
-      const child = yield* spawner.spawn(ChildProcess.make("sh", args, { env: { HOME: home } }));
+      // Effect kills a detached command's process group on nonzero exit. A failed SSH
+      // command cannot signal the server on the other machine.
+      const child = yield* spawner.spawn(
+        ChildProcess.make("sh", args, { env: { HOME: home }, detached: false }),
+      );
       const collect = (stream: Stream.Stream<Uint8Array, PlatformError.PlatformError>) =>
         stream.pipe(Stream.decodeText(), Stream.mkString);
       const [stdout, stderr, exitCode] = yield* Effect.all(
@@ -1517,18 +1613,37 @@ const canBind = (port) =>
           }),
         ),
       );
-      const connect = (archiveVersion: string) =>
+      const tryConnect = (archiveVersion: string, preferRunningServer = false) =>
         Effect.gen(function* () {
           const launch = `${root}/launch-${archiveVersion}.sh`;
-          yield* fs.writeFileString(launch, SshTunnel.buildRemoteLaunchScript({ archiveVersion }));
-          const result = yield* runScript(home, [launch, "test-state"]);
+          yield* fs.writeFileString(
+            launch,
+            SshTunnel.buildRemoteLaunchScript({ archiveVersion, preferRunningServer }),
+          );
+          return yield* runScript(home, [launch, "test-state"]);
+        });
+      const connect = (archiveVersion: string, preferRunningServer = false) =>
+        Effect.gen(function* () {
+          const result = yield* tryConnect(archiveVersion, preferRunningServer);
           assert.equal(result.exitCode, 0, result.stderr);
           const pid = yield* readManagedPid;
           launchedPids.add(pid);
           return pid;
         });
-      return { connect, readManagedPid, readServerVersion };
+      const timeoutDuringMigration = (waits: number) =>
+        fs.writeFileString(`${home}/migration-timeouts`, String(waits));
+      return { tryConnect, connect, readManagedPid, readServerVersion, timeoutDuringMigration };
     });
+
+  it.live.skipIf(windowsHost)("reuses the live runtime before downloading a fork archive", () =>
+    Effect.gen(function* () {
+      const { connect, readServerVersion } = yield* prepareLaunch(["0.1.5"]);
+      const original = yield* connect("0.1.5");
+      assert.equal(yield* connect("0.1.16-g1234abcd", true), original);
+      assert.equal(yield* readServerVersion, "0.1.5");
+      assert.isTrue(isAlive(original));
+    }).pipe(Effect.provide(NodeServices.layer)),
+  );
 
   it.live.skipIf(windowsHost)(
     "a reconnect from an older client keeps a newer managed server running",
@@ -1548,16 +1663,33 @@ const canBind = (port) =>
       }).pipe(Effect.provide(NodeServices.layer)),
   );
 
-  it.live.skipIf(windowsHost)("a newer client still replaces an older managed server", () =>
+  it.live.skipIf(windowsHost)("a newer client waits for the replacement server to migrate", () =>
     Effect.gen(function* () {
-      const { connect, readServerVersion } = yield* prepareLaunch(["0.1.5", "0.1.6"]);
-      const olderPid = yield* connect("0.1.5");
+      const launch = yield* prepareLaunch(["0.1.5", "0.1.6"]);
+      const olderPid = yield* launch.connect("0.1.5");
 
-      const newerPid = yield* connect("0.1.6");
+      yield* launch.timeoutDuringMigration(1);
+      const newerPid = yield* launch.connect("0.1.6");
       assert.notEqual(newerPid, olderPid);
       assert.isFalse(isAlive(olderPid));
-      assert.equal(yield* readServerVersion, "0.1.6");
+      assert.equal(yield* launch.readServerVersion, "0.1.6");
     }).pipe(Effect.provide(NodeServices.layer)),
+  );
+
+  it.live.skipIf(windowsHost)(
+    "reconnects to the same server after migration outlasts both waits",
+    () =>
+      Effect.gen(function* () {
+        const launch = yield* prepareLaunch(["0.1.6"]);
+        yield* launch.timeoutDuringMigration(2);
+        const result = yield* launch.tryConnect("0.1.6");
+        assert.equal(result.exitCode, 1);
+        assert.include(result.stderr, "still upgrading");
+
+        const pid = yield* launch.readManagedPid;
+        assert.isTrue(isAlive(pid));
+        assert.equal(yield* launch.connect("0.1.6"), pid);
+      }).pipe(Effect.provide(NodeServices.layer)),
   );
 });
 

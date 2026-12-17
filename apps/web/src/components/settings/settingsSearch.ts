@@ -56,6 +56,7 @@ export interface SettingsSearchItem {
   readonly title: string | Msg;
   readonly to: SettingsPath;
   readonly targetId?: string;
+  readonly keybindingCommand?: KeybindingCommand;
   readonly searchTerms?: ReadonlyArray<string | Msg>;
   readonly scope?: SettingsSearchScope;
   readonly desktopOnly?: boolean;
@@ -224,6 +225,7 @@ const KEYBINDING_SEARCH_ITEMS = STATIC_KEYBINDING_COMMANDS.toSorted((left, right
     id: keybindingSearchAnchorId(command),
     title: commandLabel(command, untranslated),
     to: "/settings/keybindings" as const,
+    keybindingCommand: command,
     searchTerms: [command, ...defaultKeys],
     secondary: true,
   };
@@ -455,12 +457,6 @@ const SETTINGS_SEARCH_ITEMS = [
     title: msg("Render math"),
     to: "/settings/appearance",
     searchTerms: [msg("latex tex katex equations formulas markdown")],
-  },
-  {
-    id: "minimap-system-audio",
-    title: msg("Sync minimap to system audio"),
-    to: "/settings/appearance",
-    desktopOnly: true,
   },
   {
     id: "panel-animations",
@@ -1429,6 +1425,20 @@ const SETTINGS_SEARCH_ITEMS = [
     title: msg("Auto-show floating preview"),
     to: "/settings/browser",
     searchTerms: [msg("agent opens browser device simulator pop into view hide")],
+  },
+  {
+    id: "repository-scan-depth",
+    title: msg("Git repository scan depth"),
+    to: "/settings/source-control",
+    scope: "project-defaults",
+    searchTerms: [msg("Repository discovery"), "ignoreRepositories t3.json .code-workspace"],
+  },
+  {
+    id: "scan-nested-repositories",
+    title: msg("Scan nested repositories"),
+    to: "/settings/source-control",
+    scope: "project-defaults",
+    searchTerms: [msg("Repository discovery"), msg("Git repository scan depth")],
   },
   {
     id: "automatic-pull",

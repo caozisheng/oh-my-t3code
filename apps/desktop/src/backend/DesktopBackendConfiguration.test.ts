@@ -19,6 +19,7 @@ import * as Stream from "effect/Stream";
 import { ChildProcessSpawner } from "effect/process";
 
 import * as DesktopEnvironment from "../app/DesktopEnvironment.ts";
+import * as DesktopCliShim from "../app/DesktopCliShim.ts";
 import * as DesktopManagedPolicy from "../app/DesktopManagedPolicy.ts";
 import * as DesktopBackendConfiguration from "./DesktopBackendConfiguration.ts";
 import * as DesktopShellEnvironment from "../shell/DesktopShellEnvironment.ts";
@@ -228,6 +229,41 @@ const withPackagedWslHarness = <A, E, R>(
   }).pipe(Effect.scoped, Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)));
 
 describe("DesktopBackendConfiguration", () => {
+  it.effect("uses the bundled Windows CLI even when the original app shares its profile", () =>
+    withHarness(
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const environment = yield* DesktopEnvironment.DesktopEnvironment;
+        const path = environment.path;
+        const shared = {
+          ...environment,
+          platform: "win32" as const,
+          baseDir: path.join(environment.homeDirectory, ".t3"),
+        };
+        const installDir = path.join(
+          shared.homeDirectory,
+          "AppData",
+          "Local",
+          "Programs",
+          "t3code",
+        );
+        const resources = path.join(installDir, "resources");
+        yield* fs.makeDirectory(resources, { recursive: true });
+        yield* fs.writeFileString(path.join(installDir, "T3 Code (Nightly).exe"), "");
+        yield* fs.writeFileString(
+          path.join(resources, "app-update.yml"),
+          "owner: pingdotgg\r\nrepo: t3code\r\nprovider: github\r\n",
+        );
+        const launcher = yield* DesktopCliShim.install.pipe(
+          Effect.provideService(DesktopEnvironment.DesktopEnvironment, shared),
+        );
+        const content = yield* fs.readFileString(Option.getOrThrow(launcher));
+        assert.include(content, `"${process.execPath}" "${shared.backendEntryPath}"`);
+        assert.include(content, `T3CODE_HOME=${shared.baseDir}`);
+      }),
+    ),
+  );
+
   it.effect("resolvePrimary produces a stable scoped bootstrap token", () =>
     withHarness(
       Effect.gen(function* () {

@@ -6,6 +6,27 @@ const ReviewText = TrimmedNonEmptyString.check(Schema.isMaxLength(80_000));
 const ReviewId = Schema.String.check(Schema.isPattern(/^[\w-]{1,160}$/));
 const FindingPath = Schema.String.check(Schema.isMaxLength(2048));
 
+export const LocalReviewDiagnostics = Schema.Struct({
+  phase: Schema.Literals(["snapshot", "setup", "cli_probe", "mcp_list", "investigation", "output"]),
+  cliVersion: Schema.optionalKey(
+    Schema.String.check(
+      Schema.isMaxLength(80),
+      Schema.isPattern(/^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/),
+    ),
+  ),
+  serverVersion: Schema.optionalKey(Schema.String.check(Schema.isMaxLength(80))),
+  commandsCompleted: Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 1_000_000 })),
+  commandsFailed: Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 1_000_000 })),
+  eventsObserved: Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 1_000_000 })),
+  eventsTruncated: Schema.Boolean,
+  refusal: Schema.optionalKey(Schema.Literals(["policy", "sandbox", "permission", "approval"])),
+  refusalSource: Schema.optionalKey(Schema.Literals(["command_output", "cli_error"])),
+  failure: Schema.optionalKey(
+    Schema.Literals(["mcp_list", "spawn", "timeout", "cli_exit", "invalid_output", "interrupted"]),
+  ),
+});
+export type LocalReviewDiagnostics = typeof LocalReviewDiagnostics.Type;
+
 export const LocalReviewPolicy = Schema.Struct({
   automatic: Schema.Boolean,
   autoFix: Schema.Boolean,
@@ -123,6 +144,7 @@ export const LocalReview = Schema.Struct({
     Schema.Literals(["interrupted", "provider", "snapshot", "invalid_output", "blocked"]),
   ),
   inspectionComplete: Schema.optionalKey(Schema.Boolean),
+  diagnostics: Schema.optionalKey(LocalReviewDiagnostics),
   previousReviewId: Schema.optionalKey(ReviewId),
   current: Schema.optionalKey(Schema.Boolean),
   fixRounds: Schema.optionalKey(Schema.Int.check(Schema.isGreaterThanOrEqualTo(0))),

@@ -2578,6 +2578,8 @@
   "8561262e3ecfbe48": "Remover",
   "56bd72aaa2940cfb": "Pastas demais",
   "8d666f2c01cecc2c": ["Um projeto pode abranger até ", ["max"], " pastas."],
+  "48c179da7ad0221e": "Verificar novamente",
+  "ee55b8dfc1028bae": "O limite de diretórios foi atingido. Reduza a profundidade ou exclua pastas em t3.json.",
   "3993cda2f9c34815": "Os repositórios dentro da pasta deste projeto fazem parte dele assim que estão lá.",
   "616ec985c9a18180": ["Adicionar ", ["name"]],
   "a359bc4328ef13ba": ["Listada no arquivo de workspace · ", ["path"]],
@@ -2820,6 +2822,8 @@
   "1a4a8e845b1c3a17": "Selecione um projeto com checkout em um ambiente conectado.",
   "fcfd9931dae568c4": "Conecte um ambiente para alterar as configurações dele.",
   "7baeba88b961ec4c": "Configuração do ambiente inteiro. Selecione Todos os projetos para alterá-la.",
+  "73609cd7dee82a55": "Profundidade da busca de repositórios Git",
+  "bd61f554da5bc21f": ["Insira um número inteiro de 1 a ", ["max"], "."],
   "5f4e3704eb9ccb53": [
     "Esta conexão pode ver as configurações de ",
     ["environment"],
@@ -2852,7 +2856,11 @@
   "5c596848e31e0797": "Aplicar padrões de conclusão automática",
   "c3634a39f8c033a6": "Revogar",
   "fffe0c4762768026": "Redefinir tudo",
+  "a642e9120f9e3f1a": "Detecção de repositórios",
+  "2a2640434e8869e5": "Buscar repositórios aninhados",
+  "5879dd8869feba0e": "Continue a busca dentro dos repositórios até a profundidade escolhida.",
   "87fb3f6be3f8e816": ["Revogar a aprovação de ", ["tool"]],
+  "f665736c5e96614f": "A profundidade 1 inclui as subpastas diretas.",
   "e2c145d54ad3df58": "Remover créditos de agentes ao mesclar",
   "a3fb8ed4e97fd182": "Remove os créditos de agentes reconhecidos das mensagens de merge e squash nos hosts que oferecem suporte, mantendo os coautores humanos. Inclui o auto-merge. Exclui merge queues, merges de stack e commits existentes.",
   "35aeafc51ae40ad1": "Branch padrão",
@@ -3739,8 +3747,6 @@
   "82da957e7e4f0b27": "Não foi possível parar o workflow",
   "00dc6c25d399e444": "Não foi possível parar o agente",
   "c0ba1ec68e4e3faf": "Comando",
-  "56a4f42d7088ad75": "Monitor",
-  "51501c6c2d5a471e": "Tarefa em segundo plano",
   "d5fc26bc0e251a53": "Nada em execução em segundo plano.",
   "52dc93a40982a2a0": "Não foi possível atualizar a thread",
   "2ac326714c36ea39": "Parar",
@@ -7179,7 +7185,16 @@
   "fa8574804caba656": ["Dormindo em ", ["step"]],
   "2f83677044ff3a39": ["Na fila de ", ["pool"]],
   "9857884318f5d36c": ["Executa ", ["run"]],
-  "b587ba15d20394a8": [["count"], " execuções em andamento"],
+  "9be4e622660e62f6": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " execução em andamento"],
+        "other": [["count"], " execuções em andamento"]
+      }
+    ]
+  ],
   "6826ad7049c1da32": "Aguardando",
   "3f4c4394275ba960": ["Aguardando ", ["step"]],
   "96e261ec462ae465": "Concluída",
@@ -8384,11 +8399,22 @@
   "e6f8df86f9a695b1": "Compactação do contexto interrompida",
   "652d49a870f94e28": ["Contexto compactado de ", ["before"], " → ", ["after"], " tokens"],
   "16c02d4e869171fd": "Contexto compactado",
+  "5ef0f0c490befdec": ["Recusado · ", ["label"]],
+  "dd7a0e610bf902ea": ["Interrompido · ", ["label"]],
+  "9853fc48123a72bc": ["Falha · ", ["label"]],
   "72161971be7a78f6": "Executando comando",
   "0ab0a23e9ef2d537": "Comando com falha",
   "f1a5c9265c6696b0": "Comando recusado",
   "0e2fac3a29f00795": "Comando interrompido",
   "88a050751d858e0e": "Comando executado",
+  "07376fb60aafbb40": ["Recusado · ", ["path"]],
+  "fab434b13ad60559": ["Interrompido · ", ["path"]],
+  "ab679a5ba95bf9b2": ["Falha ao criar ", ["label"]],
+  "ff98175d9ea0ed3b": ["Falha ao editar ", ["label"]],
+  "2c35be7a859941f0": ["Criando ", ["label"]],
+  "be81ceabbb653b72": ["Editando ", ["label"]],
+  "0f8f5455c3cd666f": ["Criou ", ["label"]],
+  "e33b2780c2056117": ["Editou ", ["label"]],
   "c86bded629290a45": [
     [
       "count",
@@ -8471,7 +8497,6 @@
     ]
   ],
   "55be5bf2ac6ed38e": [["first"], " e ", ["second"]],
-  "b3b574a4fc90cc14": [["items"], " e ", ["last"]],
   "645318050ff9cf71": "Raciocínio",
   "fa44b4c161a9e427": ["Raciocínio (×", ["count"], ")"],
   "db156f54150910d9": [
@@ -14495,5 +14520,20 @@
     "”."
   ],
   "1d39176684bf17b3": "Não foi possível inserir as instruções da habilidade. Escolha um arquivo de habilidade local completo e legível.",
-  "184a922d82984a2b": "Essas instruções da habilidade deixariam a mensagem longa demais para enviar. Encurte o rascunho ou escolha uma habilidade mais curta."
+  "184a922d82984a2b": "Essas instruções da habilidade deixariam a mensagem longa demais para enviar. Encurte o rascunho ou escolha uma habilidade mais curta.",
+  "53d98331775aba23": ["Última etapa: ", ["_gt_1"]],
+  "0bc046765a77ff5a": ["Versão do T3 Code: ", ["_gt_1"]],
+  "fd94adedb3d52ae2": ["Versão do Codex CLI: ", ["_gt_1"]],
+  "081929cbf4159a44": ["Eventos estruturados: ", ["_gt_1"]],
+  "7e99c1d09b06768a": ["Comandos concluídos: ", ["_gt_1"]],
+  "820d2e70cb040cf7": ["Comandos com falha: ", ["_gt_1"]],
+  "0631cf814c090341": ["Indício de recusa: ", ["_gt_1"], " (", ["_gt_2"], ")"],
+  "abe96fece2ec2518": ["Falha de execução: ", ["_gt_1"]],
+  "8fda33d75a30158d": "Alguns detalhes dos eventos estavam indisponíveis ou excederam o limite de captura de diagnóstico.",
+  "97b5b4427266411f": "Diagnóstico da revisão",
+  "0a0aefcbfebac904": [["hop"], " · Falhou"],
+  "1200e62a6d540c14": [["hop"], " · Não verificado"],
+  "35191466396e93e0": ["+", ["percent"], "% agora"],
+  "eb1790e015a8b351": ["+", ["percent"], "% Renova em instantes"],
+  "8e371011c030c973": ["+", ["percent"], "% em ", ["duration"]]
 }

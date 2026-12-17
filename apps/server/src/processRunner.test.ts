@@ -245,6 +245,27 @@ describe("runProcess", () => {
       expect(exit && Exit.isSuccess(exit) ? exit.value._tag : exit).toBe("ProcessTimeoutError");
     }),
   );
+
+  it.effect("allows an explicit null timeout to run until completion", () =>
+    Effect.gen(function* () {
+      const finished = yield* Deferred.make<ChildProcessSpawner.ExitCode>();
+      const spawner = makeSpawner(() =>
+        Effect.succeed(makeHandle({ exitCode: Deferred.await(finished) })),
+      );
+      const fiber = yield* runWith(spawner)({
+        command: "git",
+        args: ["worktree", "add"],
+        timeout: null,
+      }).pipe(Effect.forkChild);
+
+      yield* TestClock.adjust("31 seconds");
+      expect(fiber.pollUnsafe(), "null must not restore the default deadline").toBeUndefined();
+
+      yield* Deferred.succeed(finished, ChildProcessSpawner.ExitCode(0));
+      const result = yield* Fiber.join(fiber);
+      expect(result.code).toBe(0);
+    }),
+  );
 });
 
 // The server's spawner stack, as server.ts builds it.

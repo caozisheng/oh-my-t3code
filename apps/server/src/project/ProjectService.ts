@@ -266,7 +266,11 @@ export const make = Effect.gen(function* () {
       return;
     scanningRoots.add(row.workspaceRoot);
     folderSyncDue.set(row.projectId, now + FOLDER_SYNC_INTERVAL_MS);
-    const discovered = yield* discoverFolders(row.workspaceRoot).pipe(
+    const discovered = yield* discoverFolders(
+      row.workspaceRoot,
+      row.projectId,
+      serverSettings,
+    ).pipe(
       Effect.provideService(FileSystem.FileSystem, fileSystem),
       Effect.provideService(Path.Path, path),
       folderScans.withPermits(1),
@@ -345,8 +349,12 @@ export const make = Effect.gen(function* () {
     });
   });
   // A folder may be missing from disk: it shows as missing until it is restored or removed.
-  const withDiscovered = (workspaceRoot: string, added: ReadonlyArray<ProjectTrackedFolder>) =>
-    projectFolders({ workspaceRoot, trackedFolders: added }).pipe(
+  const withDiscovered = (
+    projectId: ProjectId,
+    workspaceRoot: string,
+    added: ReadonlyArray<ProjectTrackedFolder>,
+  ) =>
+    projectFolders({ projectId, workspaceRoot, trackedFolders: added }, serverSettings).pipe(
       Effect.provideService(FileSystem.FileSystem, fileSystem),
       Effect.provideService(Path.Path, path),
     );
@@ -401,7 +409,7 @@ export const make = Effect.gen(function* () {
           ),
         ),
       { discard: true },
-    ).pipe(Effect.andThen(withDiscovered(workspaceRoot, normalized)));
+    ).pipe(Effect.andThen(withDiscovered(projectId, workspaceRoot, normalized)));
   });
 
   // Git for Windows can't trust an index written inside the distro and rereads every file across the
@@ -828,7 +836,15 @@ export const make = Effect.gen(function* () {
     yield* legacyImporter.ensureTranscript(threadId);
     const projection = yield* threadProjections.getThreadRecords(
       threadId,
-      ["runs", "attempts", "nodes", "runtimeRequests", "subagents", "providerSessions"],
+      [
+        "runs",
+        "attempts",
+        "nodes",
+        "providerTurns",
+        "runtimeRequests",
+        "subagents",
+        "providerSessions",
+      ],
       // The plan cancels only active runs' work, so finished runs' history stays unread.
       { recentCommandRuns: { keepRunIds: [] }, runtimeRequestStatuses: ["pending"] },
     );

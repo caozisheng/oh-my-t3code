@@ -294,11 +294,11 @@ layer("GitLabCli.layer", (it) => {
       },
     },
     {
-      repository: "http://192.168.110.77:8929/group/project.git",
+      repository: "http://192.0.2.77:8929/group/project.git",
       args: ["api", "projects/group%2Fproject"],
       env: {
-        GITLAB_API_HOST: "192.168.110.77:8929",
-        GITLAB_HOST: "192.168.110.77:8929",
+        GITLAB_API_HOST: "192.0.2.77:8929",
+        GITLAB_HOST: "192.0.2.77:8929",
         API_PROTOCOL: "http",
         GITLAB_TOKEN: "",
         GITLAB_ACCESS_TOKEN: "",
@@ -336,15 +336,15 @@ layer("GitLabCli.layer", (it) => {
       const glab = yield* GitLabCli.GitLabCli;
       yield* glab.execute({
         cwd: "/repo",
-        host: "http://user:password@192.168.110.77/group/project.git",
+        host: "http://user:password@192.0.2.77/group/project.git",
         args: ["api", "user"],
       });
 
       expect(mockedRun).toHaveBeenCalledWith(
         expect.objectContaining({
           env: {
-            GITLAB_HOST: "192.168.110.77",
-            GITLAB_API_HOST: "192.168.110.77",
+            GITLAB_HOST: "192.0.2.77",
+            GITLAB_API_HOST: "192.0.2.77",
             API_PROTOCOL: "http",
             GITLAB_TOKEN: "",
             GITLAB_ACCESS_TOKEN: "",
@@ -356,18 +356,39 @@ layer("GitLabCli.layer", (it) => {
   );
 
   it.effect.each([
-    { host: "192.168.110.77", authority: "192.168.110.77:8929", protocol: "http" },
-    { host: "192.168.110.77:8443", authority: "192.168.110.77:8443", protocol: undefined },
-    { host: "https://192.168.110.77", authority: "192.168.110.77", protocol: "https" },
+    { host: "192.0.2.77", authority: "192.0.2.77:8929", protocol: "http" },
+    { host: "192.0.2.77:8443", authority: "192.0.2.77:8443", protocol: undefined },
+    { host: "gitlab.example.test:443", authority: "gitlab.example.test:443", protocol: undefined },
+    {
+      host: "https://192.0.2.77",
+      authority: "192.0.2.77",
+      protocol: "https",
+      graphqlHost: "192.0.2.77",
+    },
+    {
+      host: "gitlab.example.test",
+      remote: "ssh://git@gitlab.example.test:2424",
+      authority: "gitlab.example.test",
+      apiHost: "",
+      protocol: undefined,
+      graphqlHost: "gitlab.example.test",
+    },
   ])(
     "resolves merge request watch address $host without overriding explicit addresses",
-    ({ host, authority, protocol }) =>
+    ({
+      host,
+      authority,
+      apiHost = authority,
+      protocol,
+      graphqlHost,
+      remote = "http://192.0.2.77:8929",
+    }) =>
       Effect.gen(function* () {
         mockedRun.mockImplementation((input) =>
           Effect.succeed(
             processOutput(
               input.command === "git"
-                ? "origin\thttp://192.168.110.77:8929/rimelynx/platform/cyclehub.git (fetch)\n"
+                ? `origin\t${remote}/group/platform/project.git (fetch)\n`
                 : JSON.stringify({
                     data: {
                       project: {
@@ -396,7 +417,7 @@ layer("GitLabCli.layer", (it) => {
         const fingerprint = yield* cli.getMergeRequestWatchFingerprint({
           cwd: "/repo",
           host,
-          repository: "rimelynx/platform/cyclehub",
+          repository: "group/platform/project",
           number: 212,
         });
         expect(fingerprint?.coversDetail).toBe(true);
@@ -405,7 +426,7 @@ layer("GitLabCli.layer", (it) => {
           expect.objectContaining({
             command: "glab",
             env: {
-              GITLAB_API_HOST: authority,
+              GITLAB_API_HOST: apiHost,
               GITLAB_HOST: authority,
               ...(protocol === undefined ? {} : { API_PROTOCOL: protocol }),
               GITLAB_TOKEN: "",
@@ -414,27 +435,41 @@ layer("GitLabCli.layer", (it) => {
             },
           }),
         );
+        const args = mockedRun.mock.calls.at(-1)?.[0].args ?? [];
+        const hostname = args.indexOf("--hostname");
+        expect(hostname === -1 ? undefined : args[hostname + 1]).toBe(graphqlHost);
       }),
   );
 
   it.effect.each([
-    { host: "gitlab.com", withheld: {} },
-    {
-      host: "gitlab.example.com",
-      withheld: { GITLAB_TOKEN: "", GITLAB_ACCESS_TOKEN: "", OAUTH_TOKEN: "" },
-    },
+    { host: "gitlab.com", login: "gitlab.com" },
+    { host: "gitlab.example.com", login: "gitlab.example.com" },
+    { host: "ssh://git@gitlab.example.com:2222/group/repo.git", login: "gitlab.example.com" },
+    { host: "git@gitlab.com:group/repo.git", login: "gitlab.com" },
   ])(
-    "sends the environment token to a project on $host only when it is glab's default host",
-    ({ host, withheld }) =>
+    "selects the saved API endpoint for $host and limits environment tokens to the default login",
+    ({ host, login }) =>
       Effect.gen(function* () {
         mockedRun.mockReturnValueOnce(Effect.succeed(processOutput("{}")));
 
-        const glab = yield* GitLabCli.GitLabCli;
+        const glab = yield* GitLabCli.make.pipe(
+          Effect.provide(TestSourceControlHost.layer({ process: { run: mockedRun } })),
+          Effect.provideService(HostProcess.Environment, {
+            GITLAB_API_HOST: "other.example.test:8443",
+            GITLAB_TOKEN: "default-host-token",
+          }),
+        );
         yield* glab.execute({ cwd: "/repo", host, args: ["api", "user"] });
 
         expect(mockedRun).toHaveBeenCalledWith(
           expect.objectContaining({
-            env: { GITLAB_HOST: host, GITLAB_API_HOST: host, ...withheld },
+            env: {
+              GITLAB_HOST: login,
+              GITLAB_API_HOST: "",
+              ...(login === "gitlab.com"
+                ? {}
+                : { GITLAB_TOKEN: "", GITLAB_ACCESS_TOKEN: "", OAUTH_TOKEN: "" }),
+            },
           }),
         );
       }),

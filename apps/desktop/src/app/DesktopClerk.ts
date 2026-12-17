@@ -204,15 +204,17 @@ export const make = Effect.gen(function* () {
 
       const promptChannelSwitch = (additionalData: unknown) => {
         const incoming = decodeLaunchInstanceMetadata(additionalData);
-        if (
-          Option.isNone(incoming) ||
-          incoming.value.stageLabel === stageLabel ||
-          !path.isAbsolute(incoming.value.execPath)
-        )
-          return false;
+        if (Option.isNone(incoming) || !path.isAbsolute(incoming.value.execPath)) return false;
+        const executable = path.basename(incoming.value.execPath);
+        const official =
+          environment.platform === "win32" &&
+          /^T3 Code(?: \((?:Alpha|Beta|Nightly)\))?\.exe$/i.test(executable);
+        if (!official && incoming.value.stageLabel === stageLabel) return false;
         if (channelSwitchPromptOpen) return true;
         channelSwitchPromptOpen = true;
-        const requestedApp = `${baseName} (${incoming.value.stageLabel})`;
+        const requestedApp = official
+          ? executable.slice(0, -4)
+          : `${baseName} (${incoming.value.stageLabel})`;
         const runningApp = environment.displayName;
         const targetExecPath = incoming.value.execPath;
         let switching = false;

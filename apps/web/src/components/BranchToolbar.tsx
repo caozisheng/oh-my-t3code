@@ -28,7 +28,11 @@ import {
 import { flushSync } from "react-dom";
 
 import { useAtomValue } from "@effect/atom-react";
-import { useComposerDraftStore, type DraftId } from "../composerDraftStore";
+import {
+  useComposerDraftStore,
+  type ComposerThreadTarget,
+  type DraftId,
+} from "../composerDraftStore";
 import {
   handleHighlightedPinKeyDown,
   isPinnedSectionBoundary,
@@ -160,6 +164,7 @@ interface BranchToolbarProps {
   envLocked: boolean;
   onCheckoutPullRequestRequest?: (reference: string) => void;
   onComposerFocusRequest?: () => void;
+  composerTarget?: ComposerThreadTarget | undefined;
   /** Shown at the end of the composer strip, such as the new thread's permissions. */
   trailing?: ReactNode;
   availableEnvironments?: readonly EnvironmentOption[];
@@ -218,6 +223,7 @@ interface RunContextSelectorProps {
   onEnvironmentChange: ((environmentId: EnvironmentId) => void) | undefined;
   effectiveEnvMode: EnvMode;
   activeWorktreePath: string | null;
+  currentWorkspaceLabel: string;
   onEnvModeChange: (mode: EnvMode) => void;
   previousWorktreeLabel: string | null;
   previousWorktreeBranch: string | null;
@@ -243,6 +249,7 @@ const RunContextSelector = memo(function RunContextSelector({
   onEnvironmentChange,
   effectiveEnvMode: requestedEnvMode,
   activeWorktreePath,
+  currentWorkspaceLabel,
   onEnvModeChange,
   previousWorktreeLabel,
   previousWorktreeBranch,
@@ -279,7 +286,7 @@ const RunContextSelector = memo(function RunContextSelector({
       ? resolveLockedWorkspaceLabel(activeWorktreePath, effectiveEnvMode, m)
       : effectiveEnvMode === "worktree"
         ? resolveEnvModeLabel("worktree", m)
-        : resolveCurrentWorkspaceLabel(activeWorktreePath, m);
+        : currentWorkspaceLabel;
   const isPanel = mode !== "toolbar";
   const showMachineMenu = mode !== "workspace" && (showEnvironmentPicker || addTargets.length > 0);
   const showWorkspaceMenu =
@@ -307,7 +314,7 @@ const RunContextSelector = memo(function RunContextSelector({
           ? forceNewWorktree
             ? gt`Each model starts in its own worktree.`
             : (workspacePath ?? workspaceLabel)
-          : workspaceLabel
+          : (activeWorktreePath ?? workspaceLabel)
       }
     >
       <WorkspaceIcon className={isPanel ? THREAD_DETAILS_PANEL_ICON_CLASS : "size-3 shrink-0"} />
@@ -348,6 +355,10 @@ const RunContextSelector = memo(function RunContextSelector({
       <ComposerContextLabel displayMode={isPanel ? "panel" : "toolbar"}>
         {showEnvironmentIndicator ? (
           <span dir={textDirection(machineLabel)}>{machineLabel}</span>
+        ) : activeWorktreePath && !autoEnvironmentLabel ? (
+          <SharedTooltipTrigger render={<span />} label={activeWorktreePath} variant="path">
+            {workspaceLabel}
+          </SharedTooltipTrigger>
         ) : mode === "toolbar" ? (
           (autoEnvironmentLabel ?? workspaceLabel)
         ) : (
@@ -540,7 +551,7 @@ const RunContextSelector = memo(function RunContextSelector({
                   ) : (
                     <FolderIcon className="size-3" />
                   )}
-                  <MiddleTruncate value={resolveCurrentWorkspaceLabel(activeWorktreePath, m)} />
+                  <MiddleTruncate value={currentWorkspaceLabel} />
                 </span>
               </MenuRadioItem>
               <MenuRadioItem disabled={envModeLocked} value="worktree" closeOnClick>
@@ -749,6 +760,7 @@ export const BranchToolbar = memo(function BranchToolbar({
   envLocked,
   onCheckoutPullRequestRequest,
   onComposerFocusRequest,
+  composerTarget,
   availableEnvironments,
   onEnvironmentChange,
   trailing,
@@ -761,6 +773,12 @@ export const BranchToolbar = memo(function BranchToolbar({
   const activeProjectRef = scopeProjectRef(environmentId, projectId);
   const activeProject = useProject(activeProjectRef);
   const activeWorktreePath = forceNewWorktree ? null : worktreePath;
+  const draftBranch = useComposerDraftStore((store) => {
+    if (isServerThread || !activeWorktreePath) return null;
+    const draft = draftId ? store.getDraftSession(draftId) : store.getDraftThreadByRef(threadRef);
+    return draft?.worktreePath === activeWorktreePath ? draft.branch : null;
+  });
+  const currentWorkspaceLabel = resolveCurrentWorkspaceLabel(activeWorktreePath, draftBranch, m);
   const effectiveEnvMode = forceNewWorktree ? "worktree" : envMode;
   const envModeLocked = envLocked || (isServerThread && activeWorktreePath !== null);
 
@@ -846,6 +864,7 @@ export const BranchToolbar = memo(function BranchToolbar({
     onEnvironmentChange,
     effectiveEnvMode,
     activeWorktreePath,
+    currentWorkspaceLabel,
     onEnvModeChange,
     previousWorktreeLabel,
     previousWorktreeBranch: previousWorktreeSeed?.branch ?? null,
@@ -893,6 +912,7 @@ export const BranchToolbar = memo(function BranchToolbar({
             onStartFromOriginChange={onStartFromOriginChange}
             {...(onCheckoutPullRequestRequest ? { onCheckoutPullRequestRequest } : {})}
             {...(onComposerFocusRequest ? { onComposerFocusRequest } : {})}
+            composerTarget={composerTarget}
           />
         ) : null}
       </div>
@@ -944,6 +964,7 @@ export const BranchToolbar = memo(function BranchToolbar({
               envLocked={envModeLocked}
               effectiveEnvMode={effectiveEnvMode}
               activeWorktreePath={activeWorktreePath}
+              currentWorkspaceLabel={currentWorkspaceLabel}
               onEnvModeChange={onEnvModeChange}
               previousWorktreeLabel={previousWorktreeLabel}
               previousWorktreeBranch={previousWorktreeSeed?.branch ?? null}

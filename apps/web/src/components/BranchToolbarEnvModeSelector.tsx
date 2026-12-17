@@ -5,13 +5,13 @@ import { memo, type MouseEvent as ReactMouseEvent } from "react";
 import { T, useGT, useMessages } from "gt-react";
 
 import {
-  resolveCurrentWorkspaceLabel,
   resolveEnvModeLabel,
   resolveLockedWorkspaceLabel,
   type EnvMode,
 } from "./BranchToolbar.logic";
 import { useComposerMenuProps } from "./chat/composerEventScope";
 import { PreviousWorktreeItemContent } from "./PreviousWorktreeItemContent";
+import { MiddleTruncate } from "./ui/middle-truncate";
 import {
   Select,
   SelectGroup,
@@ -32,6 +32,7 @@ interface BranchToolbarEnvModeSelectorProps {
   envLocked: boolean;
   effectiveEnvMode: EnvMode;
   activeWorktreePath: string | null;
+  currentWorkspaceLabel: string;
   onEnvModeChange: (mode: EnvMode) => void;
   previousWorktreeLabel?: string | null;
   previousWorktreeBranch?: string | null;
@@ -43,6 +44,7 @@ export const BranchToolbarEnvModeSelector = memo(function BranchToolbarEnvModeSe
   envLocked,
   effectiveEnvMode,
   activeWorktreePath,
+  currentWorkspaceLabel,
   onEnvModeChange,
   previousWorktreeLabel,
   previousWorktreeBranch = null,
@@ -59,7 +61,7 @@ export const BranchToolbarEnvModeSelector = memo(function BranchToolbarEnvModeSe
   const envModeItems = [
     {
       value: "local",
-      label: resolveCurrentWorkspaceLabel(activeWorktreePath, m),
+      label: currentWorkspaceLabel,
     },
     { value: "worktree", label: resolveEnvModeLabel("worktree", m) },
     ...(showPreviousWorktree && previousWorktreeLabel
@@ -135,7 +137,7 @@ export const BranchToolbarEnvModeSelector = memo(function BranchToolbarEnvModeSe
           <>
             {effectiveEnvMode === "worktree"
               ? resolveEnvModeLabel("worktree", m)
-              : resolveCurrentWorkspaceLabel(activeWorktreePath, m)}
+              : (activeWorktreePath ?? currentWorkspaceLabel)}
             {shortcutLabel ? ` · ${shortcutLabel}` : null}
           </>
         }
@@ -161,13 +163,13 @@ export const BranchToolbarEnvModeSelector = memo(function BranchToolbarEnvModeSe
             <T>Workspace</T>
           </SelectGroupLabel>
           <SelectItem value="local">
-            <span className="inline-flex items-center gap-1.5">
+            <span className="inline-flex min-w-0 items-center gap-1.5">
               {activeWorktreePath ? (
                 <FolderGitIcon className="size-3" />
               ) : (
                 <FolderIcon className="size-3" />
               )}
-              {resolveCurrentWorkspaceLabel(activeWorktreePath, m)}
+              <MiddleTruncate value={currentWorkspaceLabel} />
             </span>
           </SelectItem>
           <SelectItem value="worktree">

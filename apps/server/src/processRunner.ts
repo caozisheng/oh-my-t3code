@@ -28,7 +28,8 @@ export interface ProcessRunInput {
   readonly shell?: boolean | undefined;
   readonly cwd?: string | undefined;
   readonly spawnCwd?: string | undefined;
-  readonly timeout?: Duration.Input | undefined;
+  /** `null` disables the runner deadline while preserving cancellation. */
+  readonly timeout?: Duration.Input | null | undefined;
   readonly env?: NodeJS.ProcessEnv | undefined;
   readonly stdin?: string | undefined;
   /** Receives every stdout chunk, including bytes beyond the buffered output limit. */
@@ -237,16 +238,20 @@ function finalizeRunProcess<R>(
   effect: Effect.Effect<ProcessRunOutput, ProcessRunError, R | Scope.Scope>,
   input: ProcessRunInput,
 ): Effect.Effect<ProcessRunOutput, ProcessRunError, Exclude<R, Scope.Scope>> {
-  const timeout = Duration.fromInputUnsafe(input.timeout ?? DEFAULT_TIMEOUT);
   const timeoutBehavior = input.timeoutBehavior ?? "error";
 
   const timed = Effect.uninterruptibleMask((restore) =>
     Effect.gen(function* () {
       const scope = yield* Scope.make();
       const exit = yield* restore(
-        effect.pipe(Scope.provide(scope), Effect.timeoutOption(timeout)),
+        input.timeout === null
+          ? effect.pipe(Scope.provide(scope), Effect.asSome)
+          : effect.pipe(
+              Scope.provide(scope),
+              Effect.timeoutOption(Duration.fromInputUnsafe(input.timeout ?? DEFAULT_TIMEOUT)),
+            ),
       ).pipe(Effect.exit);
-      if (Exit.isSuccess(exit) && Option.isNone(exit.value)) {
+      if (Exit.hasInterrupts(exit) || (Exit.isSuccess(exit) && Option.isNone(exit.value))) {
         // A child in uninterruptible sleep (macOS `U`, Linux `D`) survives SIGKILL and never
         // reports exit, so the release's kill may never finish; stop waiting for it.
         const release = yield* Scope.close(scope, exit).pipe(Effect.forkDetach);
@@ -281,7 +286,7 @@ function finalizeRunProcess<R>(
           argumentCount: input.args.length,
           cwd: input.cwd,
           spawnCwd: input.spawnCwd,
-          timeoutMs: Duration.toMillis(timeout),
+          timeoutMs: Duration.toMillis(Duration.fromInputUnsafe(input.timeout ?? DEFAULT_TIMEOUT)),
         }),
       );
     }),

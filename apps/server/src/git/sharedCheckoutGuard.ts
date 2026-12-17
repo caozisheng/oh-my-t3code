@@ -86,7 +86,7 @@ export const assertCheckoutIdle = Effect.fn("sharedCheckoutGuard.assertCheckoutI
       if (root === null) return [];
       if (isStrictlyInside(root, workspaceRoot)) {
         // Snapshot trackedFolders sync asynchronously; check disk for freshly cloned child repos.
-        const liveFolders = yield* projectFolders({ workspaceRoot, trackedFolders });
+        const liveFolders = yield* projectFolders({ projectId: id, workspaceRoot, trackedFolders });
         if (liveFolders.some(({ path }) => matchesCheckout(path))) return [id];
       }
       // A project folder inside the checkout shares it unless it is its own nested repository.
@@ -106,7 +106,9 @@ export const assertCheckoutIdle = Effect.fn("sharedCheckoutGuard.assertCheckoutI
   // open on its own, so one failure keeps what the others found.
   const snapshots = yield* Effect.forEach(
     [
-      ...threadPaths.map((worktreePath) => threadManagement.getShellSnapshot({ worktreePath })),
+      ...threadPaths.map((worktreePath) =>
+        threadManagement.getShellSnapshot({ worktreePath, activityCandidatesOnly: true }),
+      ),
       ...[...projectIds].map((projectId) =>
         threadManagement.getShellSnapshot({ projectId, activityCandidatesOnly: true }),
       ),

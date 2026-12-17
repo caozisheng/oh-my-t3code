@@ -12,7 +12,7 @@ import * as Scope from "effect/Scope";
 import { createModelSelection } from "@t3tools/shared/model";
 import { expect } from "vite-plus/test";
 
-import { CodexSettings, ProviderInstanceId } from "@t3tools/contracts";
+import { CodexSettings, LocalReviewDiagnostics, ProviderInstanceId } from "@t3tools/contracts";
 import {
   DEFAULT_TEXT_GENERATION_MODEL_BY_PROVIDER,
   ProjectId,
@@ -34,6 +34,7 @@ import * as TextGenerators from "./TextGenerators.ts";
 import { makeCodexTextGeneration } from "./CodexTextGeneration.ts";
 import { writeFakeCli } from "@t3tools/provider-testing/fakeCli";
 const decodeCodexSettings = Schema.decodeSync(CodexSettings);
+const decodeDiagnostics = Schema.decodeUnknownSync(LocalReviewDiagnostics);
 
 const DEFAULT_TEST_MODEL_SELECTION = createModelSelection(
   ProviderInstanceId.make("codex"),
@@ -46,6 +47,7 @@ const layerCodexTextGenerationTest = ServerConfig.ServerConfig.layerTest(process
 
 interface FakeCodexInput {
   output: string;
+  stdout?: string;
   lifecyclePort?: number;
   requireArg?: string;
   forbidArg?: string;
@@ -68,6 +70,7 @@ function makeFakeCodexBinary(dir: string, input: FakeCodexInput) {
     requireDaybreakOff: input.requireDaybreakOff ?? false,
     cliProbeVersion: input.cliProbeVersion === undefined ? "0.174.0" : input.cliProbeVersion,
     output: input.output,
+    stdout: input.stdout ?? "",
   });
   return Effect.gen(function* () {
     const path = yield* Path.Path;
@@ -113,6 +116,7 @@ function makeFakeCodexBinary(dir: string, input: FakeCodexInput) {
         "  }",
         "}",
         "for await (const _ of process.stdin) {}",
+        "process.stdout.write(check.stdout);",
         "function fail(message, code) {",
         '  process.stderr.write(message + "\\n");',
         "  process.exit(code);",
@@ -224,6 +228,50 @@ it.layer(layerCodexTextGenerationTest)("CodexTextGeneration", (it) => {
             modelSelection: DEFAULT_TEST_MODEL_SELECTION,
           });
           expect(result.inspectionComplete).toBe(true);
+        }),
+    ),
+  );
+
+  it.effect("records a read-only command rejected by tool policy", () =>
+    withFakeCodexEnv(
+      {
+        output: JSON.stringify({
+          verdict: "blocked",
+          inspectionComplete: false,
+          summary: "Required inspection was blocked",
+          findings: [],
+        }),
+        stdout:
+          JSON.stringify({
+            type: "item.completed",
+            item: {
+              type: "command_execution",
+              command: "git diff",
+              aggregated_output: "The read-only command was rejected by tool policy.",
+              status: "failed",
+              exit_code: 1,
+            },
+          }) + "\n",
+      },
+      (textGeneration) =>
+        Effect.gen(function* () {
+          const diagnostics: Array<LocalReviewDiagnostics> = [];
+          const output = yield* textGeneration.generateLocalReview({
+            cwd: process.cwd(),
+            projectCwd: process.cwd(),
+            kind: "changes",
+            intent: "Inspect the pinned patch",
+            context: "Read the pinned patch before reviewing.",
+            modelSelection: DEFAULT_TEST_MODEL_SELECTION,
+            onDiagnostics: (value) => Effect.sync(() => diagnostics.push(value)),
+          });
+
+          expect(output.verdict).toBe("blocked");
+          expect(output.inspectionComplete).toBe(false);
+          expect(diagnostics.at(-1)?.refusal).toBe("policy");
+          expect(diagnostics.at(-1)?.refusalSource).toBe("command_output");
+          expect(() => decodeDiagnostics(diagnostics.at(-1))).not.toThrow();
+          expect(JSON.stringify(diagnostics)).not.toContain("git diff");
         }),
     ),
   );

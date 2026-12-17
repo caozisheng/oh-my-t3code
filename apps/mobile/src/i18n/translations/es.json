@@ -2574,6 +2574,8 @@
   "8561262e3ecfbe48": "Quitar",
   "56bd72aaa2940cfb": "Demasiadas carpetas",
   "8d666f2c01cecc2c": ["Un proyecto puede abarcar hasta ", ["max"], " carpetas."],
+  "48c179da7ad0221e": "Volver a explorar",
+  "ee55b8dfc1028bae": "Se alcanzó el límite de directorios. Reduce la profundidad o excluye carpetas en t3.json.",
   "3993cda2f9c34815": "Los repositorios dentro de la carpeta de este proyecto forman parte de él en cuanto están ahí.",
   "616ec985c9a18180": ["Añadir ", ["name"]],
   "a359bc4328ef13ba": ["Incluida en el archivo del espacio de trabajo · ", ["path"]],
@@ -2823,6 +2825,8 @@
   "1a4a8e845b1c3a17": "Selecciona un proyecto con un checkout en un entorno conectado.",
   "fcfd9931dae568c4": "Conecta un entorno para cambiar sus ajustes.",
   "7baeba88b961ec4c": "Ajuste de todo el entorno. Selecciona Todos los proyectos para cambiarlo.",
+  "73609cd7dee82a55": "Profundidad de exploración de repositorios Git",
+  "bd61f554da5bc21f": ["Introduce un número entero del 1 al ", ["max"], "."],
   "5f4e3704eb9ccb53": [
     "Esta conexión puede ver los ajustes de ",
     ["environment"],
@@ -2855,7 +2859,11 @@
   "5c596848e31e0797": "Aplicar los valores predeterminados de resolución automática",
   "c3634a39f8c033a6": "Revocar",
   "fffe0c4762768026": "Restablecer todo",
+  "a642e9120f9e3f1a": "Detección de repositorios",
+  "2a2640434e8869e5": "Explorar repositorios anidados",
+  "5879dd8869feba0e": "Sigue buscando dentro de los repositorios hasta la profundidad indicada.",
   "87fb3f6be3f8e816": ["Revocar la aprobación de ", ["tool"]],
+  "f665736c5e96614f": "Una profundidad de 1 incluye las subcarpetas directas.",
   "e2c145d54ad3df58": "Quitar créditos de agentes al fusionar",
   "a3fb8ed4e97fd182": "Quita los créditos de agentes reconocidos de los mensajes de fusión y squash en los hosts compatibles, manteniendo a los coautores humanos. Incluye la fusión automática. Excluye las colas de fusión, las fusiones de pilas y los commits existentes.",
   "35aeafc51ae40ad1": "Rama predeterminada",
@@ -3741,8 +3749,6 @@
   "82da957e7e4f0b27": "No se pudo detener el flujo de trabajo",
   "00dc6c25d399e444": "No se pudo detener el agente",
   "c0ba1ec68e4e3faf": "Comando",
-  "56a4f42d7088ad75": "Monitor",
-  "51501c6c2d5a471e": "Tarea en segundo plano",
   "d5fc26bc0e251a53": "No hay nada ejecutándose en segundo plano.",
   "52dc93a40982a2a0": "No se pudo actualizar el hilo",
   "2ac326714c36ea39": "Detener",
@@ -7191,7 +7197,16 @@
   "fa8574804caba656": ["Durmiendo en ", ["step"]],
   "2f83677044ff3a39": ["En cola para ", ["pool"]],
   "9857884318f5d36c": ["Ejecuta ", ["run"]],
-  "b587ba15d20394a8": [["count"], " ejecuciones en curso"],
+  "9be4e622660e62f6": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " ejecución en curso"],
+        "other": [["count"], " ejecuciones en curso"]
+      }
+    ]
+  ],
   "6826ad7049c1da32": "Esperando",
   "3f4c4394275ba960": ["Esperando a ", ["step"]],
   "96e261ec462ae465": "Finalizada",
@@ -8384,11 +8399,22 @@
   "e6f8df86f9a695b1": "Se detuvo la compactación del contexto",
   "652d49a870f94e28": ["Contexto compactado de ", ["before"], " → ", ["after"], " tokens"],
   "16c02d4e869171fd": "Contexto compactado",
+  "5ef0f0c490befdec": ["Rechazado · ", ["label"]],
+  "dd7a0e610bf902ea": ["Detenido · ", ["label"]],
+  "9853fc48123a72bc": ["Error · ", ["label"]],
   "72161971be7a78f6": "Ejecutando comando",
   "0ab0a23e9ef2d537": "Comando fallido",
   "f1a5c9265c6696b0": "Comando rechazado",
   "0e2fac3a29f00795": "Comando detenido",
   "88a050751d858e0e": "Comando ejecutado",
+  "07376fb60aafbb40": ["Rechazado · ", ["path"]],
+  "fab434b13ad60559": ["Detenido · ", ["path"]],
+  "ab679a5ba95bf9b2": ["No se pudo crear ", ["label"]],
+  "ff98175d9ea0ed3b": ["No se pudo editar ", ["label"]],
+  "2c35be7a859941f0": ["Creando ", ["label"]],
+  "be81ceabbb653b72": ["Editando ", ["label"]],
+  "0f8f5455c3cd666f": ["Se creó ", ["label"]],
+  "e33b2780c2056117": ["Se editó ", ["label"]],
   "c86bded629290a45": [
     [
       "count",
@@ -8471,7 +8497,6 @@
     ]
   ],
   "55be5bf2ac6ed38e": [["first"], " y ", ["second"]],
-  "b3b574a4fc90cc14": [["items"], " y ", ["last"]],
   "645318050ff9cf71": "Razonamiento",
   "fa44b4c161a9e427": ["Razonamiento (×", ["count"], ")"],
   "db156f54150910d9": [
@@ -14507,5 +14532,20 @@
     "»."
   ],
   "1d39176684bf17b3": "No se pudieron insertar las instrucciones de la habilidad. Elige un archivo de habilidad local completo y legible.",
-  "184a922d82984a2b": "Estas instrucciones de la habilidad harían que el mensaje fuera demasiado largo para enviarlo. Acorta el borrador o elige una habilidad más corta."
+  "184a922d82984a2b": "Estas instrucciones de la habilidad harían que el mensaje fuera demasiado largo para enviarlo. Acorta el borrador o elige una habilidad más corta.",
+  "53d98331775aba23": ["Última etapa: ", ["_gt_1"]],
+  "0bc046765a77ff5a": ["Versión de T3 Code: ", ["_gt_1"]],
+  "fd94adedb3d52ae2": ["Versión de Codex CLI: ", ["_gt_1"]],
+  "081929cbf4159a44": ["Eventos estructurados: ", ["_gt_1"]],
+  "7e99c1d09b06768a": ["Comandos completados: ", ["_gt_1"]],
+  "820d2e70cb040cf7": ["Comandos fallidos: ", ["_gt_1"]],
+  "0631cf814c090341": ["Indicio de rechazo: ", ["_gt_1"], " (", ["_gt_2"], ")"],
+  "abe96fece2ec2518": ["Fallo de ejecución: ", ["_gt_1"]],
+  "8fda33d75a30158d": "Algunos detalles de eventos no estaban disponibles o superaron el límite de captura de diagnósticos.",
+  "97b5b4427266411f": "Diagnóstico de revisión",
+  "0a0aefcbfebac904": [["hop"], " · Falló"],
+  "1200e62a6d540c14": [["hop"], " · Sin comprobar"],
+  "35191466396e93e0": ["+", ["percent"], " % ahora"],
+  "eb1790e015a8b351": ["+", ["percent"], " % Se restablece en un momento"],
+  "8e371011c030c973": ["+", ["percent"], " % en ", ["duration"]]
 }

@@ -291,12 +291,7 @@ function IssuesView({
     filterProjects.every((project) => hiddenProjects.has(pullRequestProjectKey(project)));
   const targets = everyProjectHidden
     ? []
-    : issueListTargets(
-        capableEnvironments.map((e) => e.environmentId),
-        filterProjects,
-        search.hideProjects,
-        listInput,
-      );
+    : issueListTargets(capableEnvironments, filterProjects, search.hideProjects, listInput);
   const list = useIssueList(targets);
   // Refreshing a list still loading would cancel it and start over, losing the scopes already read.
   useLiveRefresh(

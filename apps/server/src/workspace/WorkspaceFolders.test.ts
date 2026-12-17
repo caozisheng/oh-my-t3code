@@ -14,6 +14,7 @@ import * as Path from "effect/Path";
 import * as ServerConfig from "../config.ts";
 import * as ProjectStore from "../orchestration-v2/ProjectStore.ts";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
+import * as ServerSettings from "../serverSettings.ts";
 import * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
 import * as TaskFolderStore from "./TaskFolderStore.ts";
 import * as WorkspaceFolders from "./WorkspaceFolders.ts";
@@ -94,6 +95,68 @@ const makeTempDir = Effect.gen(function* () {
 });
 
 it.layer(NodeServices.layer)("WorkspaceFolders", (it) => {
+  it.effect(
+    "uses live environment and project depth settings without crossing repository boundaries by default",
+    () =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const workspaceRoot = yield* makeTempDir;
+        for (const folder of [
+          "one/.git",
+          "one/nested/.git",
+          "a/two/.git",
+          "b/c/three/.git",
+          "b/c/three/too-deep/.git",
+          "b/.hidden/hidden/.git",
+          "b/node_modules/dep/.git",
+          "vendor/ignored/.git",
+          "tree/linked/.git",
+        ]) {
+          yield* fs.makeDirectory(path.join(workspaceRoot, folder), { recursive: true });
+        }
+        yield* fs.writeFileString(path.join(workspaceRoot, "tree/.git"), "gitdir: ../one/.git");
+        yield* fs.writeFileString(
+          path.join(workspaceRoot, "t3.json"),
+          '{"ignoreRepositories":["vendor"]}',
+        );
+        yield* Effect.gen(function* () {
+          const folders = yield* WorkspaceFolders.WorkspaceFolders;
+          const settings = yield* ServerSettings.ServerSettingsService;
+          const paths = folders
+            .list({ projectId })
+            .pipe(Effect.map((result) => result.folders.map((folder) => folder.name)));
+          assert.deepEqual(yield* paths, ["two", "one"]);
+          yield* settings.updateSettings({ repositoryScanDepth: 1 });
+          assert.deepEqual(yield* paths, ["one"]);
+          yield* settings.updateSettings({
+            projectSettingsOverrides: {
+              [projectId]: { repositoryScanDepth: 3, scanNestedRepositories: true },
+            },
+          });
+          assert.deepEqual(yield* paths, ["two", "three", "one", "nested"]);
+          assert.deepEqual(
+            (yield* folders.scan({ workspaceRoot })).folders.map((folder) => folder.name),
+            ["one"],
+          );
+          assert.deepEqual(
+            (yield* folders.scan({ workspaceRoot, projectId })).folders.map(
+              (folder) => folder.name,
+            ),
+            ["two", "three", "one", "nested"],
+          );
+          yield* settings.updateSettings({ projectSettingsOverrides: { [projectId]: null } });
+          assert.deepEqual(yield* paths, ["one"]);
+        }).pipe(
+          Effect.provide(
+            layerFor({ workspaceRoot, trackedFolders: [] }).pipe(
+              Layer.provideMerge(ServerSettings.layerTest()),
+            ),
+          ),
+        );
+      }),
+  );
+
   it.effect("keeps sibling repositories when an entry vanishes during a directory listing", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;

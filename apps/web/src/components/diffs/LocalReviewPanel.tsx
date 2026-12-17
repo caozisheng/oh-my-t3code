@@ -9,6 +9,7 @@ import {
 } from "@t3tools/contracts";
 import { T, useGT, useMessages } from "gt-react";
 import { localReviewFailureMessages } from "@t3tools/shared/localReviewCopy";
+import { localReviewDiagnosticsCopy } from "@t3tools/shared/localReviewDiagnosticsCopy";
 import * as Equal from "effect/Equal";
 import {
   resolveLocalReviewModelSelection,
@@ -420,6 +421,16 @@ export function LocalReviewPanel({
                 <Alert size="compact" variant="error">
                   <AlertDescription>
                     {m(localReviewFailureMessages[details.data.failure])}
+                    {details.data.diagnostics ? (
+                      <div className="mt-2 flex flex-col gap-1 font-mono text-2xs">
+                        <p>{gt`Review diagnostics`}</p>
+                        {localReviewDiagnosticsCopy(details.data.diagnostics).map((message) => (
+                          <p key={typeof message === "string" ? message : message.$_hash}>
+                            {m(message)}
+                          </p>
+                        ))}
+                      </div>
+                    ) : null}
                   </AlertDescription>
                 </Alert>
               ) : null}

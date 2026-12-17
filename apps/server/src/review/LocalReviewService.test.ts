@@ -47,6 +47,8 @@ it.effect(
       let snapshotVersion = "v1";
       let invalidResolution = false;
       let inspectionBlocked = false;
+      let awaitCancellation = false;
+      const cancellableStarted = yield* Deferred.make<void>();
       const layer = Reviews.layer.pipe(
         Layer.provideMerge(Store.layer.pipe(Layer.provideMerge(Sqlite.layerMemory))),
         Layer.provide(NodeCrypto.layer),
@@ -111,20 +113,52 @@ it.effect(
         ),
         Layer.provide(
           Layer.mock(TextGeneration.TextGeneration)({
-            generateLocalReview: () =>
-              ++calls === 1
-                ? Deferred.succeed(received, undefined).pipe(Effect.andThen(Deferred.await(answer)))
-                : Effect.succeed({
-                    verdict: inspectionBlocked ? "blocked" : "approve",
-                    inspectionComplete: !inspectionBlocked,
-                    summary: "No new problems",
-                    findings: [],
-                    ...(invalidResolution
-                      ? { resolvedFindingIds: ["unknown-finding"] }
-                      : resolvedId
-                        ? { resolvedFindingIds: [resolvedId] }
-                        : {}),
-                  }),
+            generateLocalReview: (input) =>
+              Effect.gen(function* () {
+                yield* (
+                  input.onDiagnostics?.({
+                    phase: "investigation",
+                    cliVersion: "0.175.0",
+                    commandsCompleted: 1,
+                    eventsObserved: 1,
+                    commandsFailed: inspectionBlocked ? 1 : 0,
+                    eventsTruncated: false,
+                    ...(inspectionBlocked ? { refusal: "policy" as const } : {}),
+                  }) ?? Effect.void
+                );
+                if (awaitCancellation) {
+                  yield* Deferred.succeed(cancellableStarted, undefined);
+                  return yield* Effect.never.pipe(
+                    Effect.onInterrupt(
+                      () =>
+                        input.onDiagnostics?.({
+                          phase: "output",
+                          eventsObserved: 99,
+                          commandsCompleted: 99,
+                          commandsFailed: 99,
+                          eventsTruncated: true,
+                          refusal: "policy",
+                          failure: "interrupted",
+                        }) ?? Effect.void,
+                    ),
+                  );
+                }
+                return yield* ++calls === 1
+                  ? Deferred.succeed(received, undefined).pipe(
+                      Effect.andThen(Deferred.await(answer)),
+                    )
+                  : Effect.succeed({
+                      verdict: inspectionBlocked ? ("blocked" as const) : ("approve" as const),
+                      inspectionComplete: !inspectionBlocked,
+                      summary: "No new problems",
+                      findings: [],
+                      ...(invalidResolution
+                        ? { resolvedFindingIds: ["unknown-finding"] }
+                        : resolvedId
+                          ? { resolvedFindingIds: [resolvedId] }
+                          : {}),
+                    });
+              }),
           }),
         ),
       );
@@ -322,6 +356,20 @@ it.effect(
         assert.strictEqual(incomplete.fixRounds, 3);
         assert.strictEqual(incomplete.findings[0]?.id, completed.findings[0]?.id);
         assert.strictEqual(incomplete.inspectionComplete, false);
+        assert.strictEqual(incomplete.diagnostics?.refusal, "policy");
+        assert.strictEqual(incomplete.diagnostics?.commandsFailed, 1);
+        const reloaded = yield* reviews.get({ threadId, reviewId: denied.id });
+        assert.deepStrictEqual(reloaded.diagnostics, incomplete.diagnostics);
+        assert.isString(reloaded.diagnostics?.serverVersion);
+        awaitCancellation = true;
+        inspectionBlocked = false;
+        const cancellable = yield* reviews.start({ ...created, requestId: "cancel-diagnostics" });
+        yield* Deferred.await(cancellableStarted);
+        yield* reviews.cancel({ threadId, reviewId: cancellable.id });
+        const cancelled = yield* reviews.get({ threadId, reviewId: cancellable.id });
+        assert.strictEqual(cancelled.status, "cancelled");
+        assert.strictEqual(cancelled.diagnostics?.phase, "investigation");
+        assert.strictEqual(cancelled.diagnostics?.commandsFailed, 0);
         const failure = yield* reviews
           .get({ threadId: ThreadId.make("other"), reviewId: created.id })
           .pipe(Effect.flip);

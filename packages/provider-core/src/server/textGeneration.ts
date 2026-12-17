@@ -6,6 +6,7 @@ import type {
   PullRequestReviewGuide,
   TextGenerationError,
   LocalReviewOutput,
+  LocalReviewDiagnostics,
 } from "@t3tools/contracts";
 import type * as Duration from "effect/Duration";
 import type * as Effect from "effect/Effect";
@@ -133,6 +134,7 @@ export interface ProviderTextGeneration {
     readonly context: string;
     readonly modelSelection: ModelSelection;
     readonly projectId?: ProjectId;
+    readonly onDiagnostics?: (diagnostics: LocalReviewDiagnostics) => Effect.Effect<void>;
   }) => Effect.Effect<LocalReviewOutput, TextGenerationError>;
   readonly generateTranscriptionPostProcessing: (
     input: TranscriptionPostProcessingInput,
