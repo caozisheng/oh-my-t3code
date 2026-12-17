@@ -316,6 +316,10 @@ image galleries, video previews and document attachments. Native pickers prepare
 uploads before sending; photo imports stream to files, and document selection
 avoids leaving redundant temporary copies.
 
+On web and desktop, moving the pointer from a sidebar link badge into its
+preview keeps the preview in place. Hiding the row's hover actions can move
+the badge without shifting the preview under the pointer.
+
 On web and desktop, a Dashboard session card with keyboard or pointer focus
 shows a continuous white border above its header and scrollable contents. It
 replaces the running-session gold outline until focus leaves the card. Wheel
