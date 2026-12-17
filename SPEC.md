@@ -132,13 +132,21 @@ release's assets; new releases stay drafts until both uploads succeed and never
 replace the repository's latest release.
 
 The server serializes intent into durable events and runs side effects after the
-transaction commits. Provider adapters own protocol differences. Clients render
-shared contracts and persisted state rather than independently deciding when a
+transaction commits. Provider adapters own protocol differences and load their
+execution code and SDKs on first use; capability discovery does not initialize
+every provider. Lazy text generation forwards local review requests while the
+provider's existing read-only investigation declaration still gates reviewer
+selection. Clients render shared contracts and persisted state rather than independently deciding when a
 task has settled. Provider execution ending and workspace finalization are separate
 milestones; finalization must preserve Stop, cancellation and rollback behavior.
 When rollback replaces a provider's native session, recovery carries forward only
 kept runs and their history. Handoff coverage ends at the last kept run, and the
 replacement session starts the resumed turn with the current delivery policy.
+Rewinding marks all discarded checkpoints stale, including failed snapshots and
+linked project roots, so later rewinds do not warn about already restored work.
+Rewinding past a clear boundary discards its native session and restores inherited
+context. Codex turns retain their source attribution across continuations, and a
+restart continuation sends its continuation prompt to the provider.
 Queued requests that wait for a result remain attached to the selected message
 when Send now interrupts checkpoint work. Removing a queued request reports
 cancellation to its caller. Deleting a thread preserves a worktree still used by
@@ -403,7 +411,13 @@ Complete patches stream to temporary files tied to the immutable snapshot. Small
 The large-patch file inventory uses Schema encoding so filenames remain unambiguous
 and encoding failures remain part of snapshot preparation's typed error channel.
 
-Local review independently checks an explicit design version or local Git changes without requiring a push or pull request. Changes can come from a thread's checkpoint range, an uncommitted working tree, a branch range or a local commit. A review captures immutable checkouts and repository identities before invoking a read-only structured reviewer. Capturing does not commit to the user's branch or alter their index. Incomplete inputs fail rather than becoming an approval. Fresh change reviews require an actual diff; re-reviews can inspect an empty diff when repairing a finding restores the baseline.
+Preparing the pinned checkout waits for Git to finish instead of applying the
+ordinary Git command deadline: large repositories may take longer to materialize
+without making the selected review range invalid. Review cancellation still
+interrupts checkout creation and runs the snapshot's scoped cleanup. Other Git
+operations keep their existing deadlines.
+
+Local review independently checks an explicit design version or local Git changes without requiring a push or pull request. Changes can come from a thread's checkpoint range, an uncommitted working tree, a branch range or a local commit. A local commit target is one selected commit against its first parent; branch-range and thread targets cover multiple commits. A review captures immutable checkouts and repository identities before invoking a read-only structured reviewer. Capturing does not commit to the user's branch or alter their index. Incomplete inputs fail rather than becoming an approval. Fresh change reviews require an actual diff; re-reviews can inspect an empty diff when repairing a finding restores the baseline.
 
 Review state and finding identities belong to the server and survive client reconnects. Model-provided labels identify existing findings only when they match a persisted ID; new findings receive server identities. Clients subscribe to bounded summaries and request full details when inspecting a review, showing both the checked version and each finding's verification state. A conclusion belongs to the captured version; current-workspace checks mark changed content outdated, and design cards compare the checked text with the displayed plan. Re-review uses the current design text and preserves unresolved finding identities. An agent claiming to have addressed an issue does not close it; independent confirmation or a recorded user dismissal is required. Cached results cannot skip outstanding predecessor findings or reset the current chain's repair count or reuse a different design's approval.
 

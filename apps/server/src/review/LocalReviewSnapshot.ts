@@ -80,13 +80,16 @@ const make = Effect.gen(function* () {
     includeUnchanged?: boolean;
   }) {
     if (!/^[\w-]+$/.test(id)) return yield* new LocalReviewError({ reason: "snapshot" });
-    const execute = (args: ReadonlyArray<string>, stdin?: string) =>
+    const execute = (
+      args: ReadonlyArray<string>,
+      options: Pick<Git.ExecuteGitInput, "stdin" | "timeoutMs"> = {},
+    ) =>
       git
         .execute({
           operation: "LocalReviewSnapshot.prepare",
           cwd,
           args,
-          ...(stdin === undefined ? {} : { stdin }),
+          ...options,
           maxOutputBytes: 256_000,
           appendTruncationMarker: true,
         })
@@ -118,7 +121,8 @@ const make = Effect.gen(function* () {
         .trim()
         .split(" ");
       base =
-        parents[1] ?? (yield* execute(["hash-object", "-t", "tree", "--stdin"], "")).stdout.trim();
+        parents[1] ??
+        (yield* execute(["hash-object", "-t", "tree", "--stdin"], { stdin: "" })).stdout.trim();
     } else {
       const ref = CheckpointRef.make(`refs/t3/local-reviews/${id}/snapshot`);
       yield* checkpoints
@@ -211,19 +215,14 @@ const make = Effect.gen(function* () {
     yield* Effect.addFinalizer(() =>
       git.removeWorktree({ cwd, path: checkout, force: true }).pipe(Effect.ignore),
     );
-    yield* execute([
-      "-c",
-      "core.hooksPath=/dev/null",
-      "worktree",
-      "add",
-      "--detach",
-      "--quiet",
-      checkout,
-      head,
-    ]);
+    yield* execute(
+      ["-c", "core.hooksPath=/dev/null", "worktree", "add", "--detach", "--quiet", checkout, head],
+      // Large checkouts can exceed the command deadline; cancellation still interrupts Git.
+      { timeoutMs: null },
+    );
     const designHash =
       target.kind === "design"
-        ? (yield* execute(["hash-object", "--stdin"], target.text)).stdout.trim()
+        ? (yield* execute(["hash-object", "--stdin"], { stdin: target.text })).stdout.trim()
         : "";
     const tree = (yield* execute(["rev-parse", `${head}^{tree}`])).stdout.trim();
     return {
