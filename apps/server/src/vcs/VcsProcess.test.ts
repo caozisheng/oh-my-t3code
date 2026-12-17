@@ -53,6 +53,35 @@ const captureProcessResult = (
   );
 
 describe("VcsProcess.run", () => {
+  it.effect("preserves an explicit null Git timeout", () =>
+    Effect.gen(function* () {
+      const observed = yield* Deferred.make<ProcessRunner.ProcessRunInput["timeout"]>();
+      const service = yield* VcsProcess.make.pipe(
+        Effect.provideService(
+          ProcessRunner.ProcessRunner,
+          ProcessRunner.ProcessRunner.of({
+            run: (input) =>
+              Deferred.succeed(observed, input.timeout).pipe(
+                Effect.as({
+                  stdout: "",
+                  stderr: "",
+                  code: ChildProcessSpawner.ExitCode(0),
+                  timedOut: false,
+                  stdoutTruncated: false,
+                  stderrTruncated: false,
+                  stdoutInvalidUtf8: false,
+                  stderrInvalidUtf8: false,
+                }),
+              ),
+          }),
+        ),
+      );
+
+      yield* service.run({ ...baseInput, timeoutMs: null });
+      expect(yield* Deferred.await(observed)).toBeNull();
+    }),
+  );
+
   it.effect("explains a locked Git index and allows restore after the lock is released", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;

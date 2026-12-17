@@ -23872,5 +23872,15 @@
   ],
   "1d39176684bf17b3": "Não foi possível inserir as instruções da habilidade. Escolha um arquivo de habilidade local completo e legível.",
   "215ec8bfe5df602c": "Ainda inserindo as instruções da habilidade nesta mensagem.",
-  "3f03e263cdc77407": "Envie novamente quando elas aparecerem no rascunho."
+  "3f03e263cdc77407": "Envie novamente quando elas aparecerem no rascunho.",
+  "53d98331775aba23": ["Última etapa: ", ["_gt_1"]],
+  "0bc046765a77ff5a": ["Versão do T3 Code: ", ["_gt_1"]],
+  "fd94adedb3d52ae2": ["Versão do Codex CLI: ", ["_gt_1"]],
+  "081929cbf4159a44": ["Eventos estruturados: ", ["_gt_1"]],
+  "7e99c1d09b06768a": ["Comandos concluídos: ", ["_gt_1"]],
+  "820d2e70cb040cf7": ["Comandos com falha: ", ["_gt_1"]],
+  "0631cf814c090341": ["Indício de recusa: ", ["_gt_1"], " (", ["_gt_2"], ")"],
+  "abe96fece2ec2518": ["Falha de execução: ", ["_gt_1"]],
+  "8fda33d75a30158d": "Alguns detalhes dos eventos estavam indisponíveis ou excederam o limite de captura de diagnóstico.",
+  "97b5b4427266411f": "Diagnóstico da revisão"
 }

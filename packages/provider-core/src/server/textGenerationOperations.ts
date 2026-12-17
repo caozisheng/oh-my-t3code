@@ -8,6 +8,7 @@ import {
   TextGenerationError,
   LocalReviewOutput,
   LocalReviewFindingOutput,
+  type LocalReviewDiagnostics,
 } from "@t3tools/contracts";
 import { formatGeneratedBranchName, sanitizeFeatureBranchName } from "@t3tools/shared/git";
 import { extractJsonObject } from "@t3tools/shared/schemaJson";
@@ -41,6 +42,7 @@ export interface Request<S extends Schema.Top> {
   readonly prompt: string;
   readonly outputSchema: S;
   readonly modelSelection: ModelSelection;
+  readonly onDiagnostics?: (diagnostics: LocalReviewDiagnostics) => Effect.Effect<void>;
   readonly attachments?: ReadonlyArray<ChatAttachment> | undefined;
   /** Bounds the model's answer; a runner that times it itself excludes its provider's startup. */
   readonly responseTimeout?: `${number} ${Duration.Unit}` | undefined;
@@ -273,6 +275,7 @@ export function fromRunner(
     generateLocalReview: Effect.fn(`${name}.generateLocalReview`)(function* (input) {
       const output = yield* run({
         operation: "generateLocalReview",
+        ...(input.onDiagnostics ? { onDiagnostics: input.onDiagnostics } : {}),
         cwd: input.cwd,
         modelSelection: input.modelSelection,
         investigate: { timeoutMs: INVESTIGATION_TIMEOUT_MS, projectCwd: input.projectCwd },

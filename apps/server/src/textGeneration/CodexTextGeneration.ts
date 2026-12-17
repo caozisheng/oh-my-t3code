@@ -12,6 +12,7 @@ import {
   DEFAULT_TEXT_GENERATION_REASONING_EFFORT,
   type ServerProvider,
   TextGenerationError,
+  type LocalReviewDiagnostics,
 } from "@t3tools/contracts";
 import { resolveSpawnCommand } from "@t3tools/shared/shell";
 import { compareSemverVersions, parseSemver } from "@t3tools/shared/semver";
@@ -68,6 +69,105 @@ const codexMcpServerOffFlags = (names: ReadonlyArray<string>) =>
       : ["--config", `mcp_servers.${name}.enabled=false`],
   );
 const encodeJsonString = Schema.encodeEffect(Schema.fromJsonString(Schema.Unknown));
+const decodeDiagnosticEvent = Schema.decodeUnknownOption(
+  Schema.fromJsonString(
+    Schema.Struct({
+      type: Schema.String,
+      message: Schema.optionalKey(Schema.String),
+      error: Schema.optionalKey(Schema.Struct({ message: Schema.String })),
+      item: Schema.optionalKey(
+        Schema.Struct({
+          type: Schema.String,
+          message: Schema.optionalKey(Schema.String),
+          status: Schema.optionalKey(Schema.String),
+          exit_code: Schema.optionalKey(Schema.NullOr(Schema.Number)),
+          aggregated_output: Schema.optionalKey(Schema.String),
+        }),
+      ),
+    }),
+  ),
+);
+const MAX_DIAGNOSTIC_FRAME_CHARS = 64_000;
+type DiagnosticState = { -readonly [K in keyof LocalReviewDiagnostics]: LocalReviewDiagnostics[K] };
+
+const consumeDiagnosticEvents = Effect.fn("CodexTextGeneration.consumeDiagnosticEvents")(function* <
+  E,
+>(stream: Stream.Stream<Uint8Array, E>, diagnostics: DiagnosticState) {
+  let pending = "";
+  let oversized = false;
+  const classify = (
+    output: string,
+    source: NonNullable<LocalReviewDiagnostics["refusalSource"]>,
+  ) => {
+    let refusal: LocalReviewDiagnostics["refusal"];
+    if (
+      /(?:blocked|rejected|forbidden) by (?:the )?(?:tool )?policy|tool policy (?:blocked|rejected|forbade)/i.test(
+        output,
+      )
+    )
+      refusal = "policy";
+    else if (/sandbox.*(?:denied|reject|block)|(?:denied|reject|block).*sandbox/i.test(output))
+      refusal = "sandbox";
+    else if (/approval.*(?:denied|reject|fail)|(?:denied|reject).*approval/i.test(output))
+      refusal = "approval";
+    else if (/permission denied|access is denied|\bEACCES\b|\bEPERM\b/i.test(output))
+      refusal = "permission";
+    if (refusal !== undefined && (diagnostics.refusal === undefined || source === "cli_error")) {
+      diagnostics.refusal = refusal;
+      diagnostics.refusalSource = source;
+    }
+  };
+  const consume = (line: string) => {
+    if (!line.trim()) return;
+    const decoded = decodeDiagnosticEvent(line);
+    if (Option.isNone(decoded)) {
+      diagnostics.eventsTruncated = true;
+      return;
+    }
+    const event = decoded.value;
+    if (diagnostics.eventsObserved === 1_000_000) diagnostics.eventsTruncated = true;
+    diagnostics.eventsObserved = Math.min(1_000_000, diagnostics.eventsObserved + 1);
+    if (event.type === "error") classify(event.message ?? "", "cli_error");
+    if (event.type === "turn.failed") classify(event.error?.message ?? "", "cli_error");
+    if (event.type === "item.completed" && event.item?.type === "error")
+      classify(event.item.message ?? "", "cli_error");
+    if (event.type !== "item.completed" || event.item?.type !== "command_execution") return;
+    if (diagnostics.commandsCompleted === 1_000_000) diagnostics.eventsTruncated = true;
+    diagnostics.commandsCompleted = Math.min(1_000_000, diagnostics.commandsCompleted + 1);
+    const item = event.item;
+    if (item.status !== "failed" && (item.exit_code == null || item.exit_code === 0)) return;
+    diagnostics.commandsFailed = Math.min(1_000_000, diagnostics.commandsFailed + 1);
+    const output = item.aggregated_output ?? "";
+    // Command output is a hint, not proof that the CLI enforced a refusal.
+    classify(output, "command_output");
+  };
+  yield* stream.pipe(
+    Stream.decodeText(),
+    Stream.runForEach((chunk) =>
+      Effect.sync(() => {
+        let start = 0;
+        for (;;) {
+          const end = chunk.indexOf("\n", start);
+          const part = chunk.slice(start, end === -1 ? undefined : end);
+          if (!oversized && pending.length + part.length <= MAX_DIAGNOSTIC_FRAME_CHARS)
+            pending += part;
+          else {
+            oversized = true;
+            pending = "";
+            diagnostics.eventsTruncated = true;
+          }
+          if (end === -1) break;
+          if (!oversized) consume(pending);
+          pending = "";
+          oversized = false;
+          start = end + 1;
+        }
+      }),
+    ),
+  );
+  if (!oversized) consume(pending);
+  if (diagnostics.eventsObserved === 0) diagnostics.eventsTruncated = true;
+});
 type CodexTextGenerationSnapshot = Pick<ServerProvider, "models" | "version" | "installedVersion">;
 // Codex's own snake_case feature names; Codex special-cases an ephemeral "thread_title".
 const CODEX_THREAD_SOURCE = {
@@ -269,221 +369,301 @@ export const makeCodexTextGeneration = Effect.fn("makeCodexTextGeneration")(func
     modelSelection,
     attachments,
     investigate,
+    onDiagnostics,
   }: TextGenerationOperations.Request<S>): Effect.fn.Return<
     S["Type"],
     TextGenerationError,
     S["DecodingServices"]
   > {
-    const imagePaths = yield* materializeImageAttachments(attachments);
-    const schemaJson = yield* encodeJsonForOperation(
-      operation,
-      toJsonSchemaObject(outputSchemaJson),
-    );
-    const schemaPath = yield* writeTempFile(operation, "codex-schema", schemaJson);
-    const outputPath = yield* writeTempFile(operation, "codex-output", "").pipe(
-      Effect.onError(() => removeTempFileDir(schemaPath)),
-    );
-
-    const runCodexCommand = Effect.fn("runCodexJson.runCodexCommand")(function* () {
-      const resolved = resolveRuntime
-        ? yield* resolveRuntime.pipe(
-            Effect.mapError(
-              (cause) => new TextGenerationError({ operation, detail: cause.detail }),
-            ),
-          )
-        : undefined;
-      const effectiveConfig = resolved?.config ?? codexConfig;
-      const effectiveEnvironment = resolved?.environment ?? resolvedEnvironment;
-      const snapshot = yield* getSnapshot;
-      const models = snapshot.models;
-      const requestedModel = modelSelection.model;
-      const listed = models.filter((candidate) => !candidate.isCustom);
-      // An unlisted slug is one this account can't run, e.g. gpt-6-luna on a ChatGPT login.
-      const requestedFamily = codexModelFamily(requestedModel);
-      const matchedModel =
-        models.find((candidate) => candidate.slug === requestedModel)?.slug ??
-        // Managed snapshots omit configured custom models; send those as requested.
-        readCustomModelEntries(codexConfig.customModels).find(
-          (entry) => entry.slug === requestedModel,
-        )?.slug ??
-        listed.find((candidate) => codexModelFamily(candidate.slug) === requestedFamily)?.slug;
-      const model =
-        matchedModel ??
-        listed.find((candidate) => candidate.isDefault)?.slug ??
-        listed.find((candidate) => !candidate.isLegacy)?.slug ??
-        listed[0]?.slug ??
-        requestedModel;
-      // The selection's options were chosen for the requested model and may not fit a fallback.
-      const fellBack = matchedModel === undefined && model !== requestedModel;
-      const launchArgs = resolveCodexLaunchArgs(effectiveConfig.launchArgs, effectiveEnvironment);
-      const reasoningEffort =
-        (fellBack
-          ? undefined
-          : getModelSelectionStringOptionValue(modelSelection, "reasoningEffort")) ??
-        DEFAULT_TEXT_GENERATION_REASONING_EFFORT;
-      const serviceTier =
-        resolved || fellBack ? undefined : getCodexServiceTierOptionValue(modelSelection);
-      const binary = effectiveConfig.binaryPath || "codex";
-      const env = {
-        ...codexAppServerEnvironment(effectiveEnvironment),
-        ...(effectiveConfig.homePath
-          ? {
-              CODEX_HOME: expandHomePath(
-                effectiveConfig.homePath,
-                yield* HostProcess.HomeDirectory,
-              ),
-            }
-          : {}),
-      };
-      const enabledMcpServers = yield* listEnabledMcpServers({
+    const diagnostics: DiagnosticState = {
+      phase: "setup",
+      commandsCompleted: 0,
+      commandsFailed: 0,
+      eventsObserved: 0,
+      eventsTruncated: false,
+    };
+    const collectDiagnostics = operation === "generateLocalReview";
+    const report = () =>
+      collectDiagnostics && onDiagnostics ? onDiagnostics({ ...diagnostics }) : Effect.void;
+    return yield* Effect.gen(function* () {
+      yield* report();
+      const imagePaths = yield* materializeImageAttachments(attachments);
+      const schemaJson = yield* encodeJsonForOperation(
         operation,
-        binary,
-        cwd,
-        env,
-        launchArgs: codexMcpListLaunchArgs(launchArgs),
-      });
-      const mcpServersOff = codexMcpServersOff(enabledMcpServers);
-      const execLaunchArgs = codexExecLaunchArgs(launchArgs);
-      // A user's daybreak=true fails models without Daybreak. Strict config rejects the key
-      // before Codex 0.161. Probe the executable because discovery may predate a CLI replacement.
-      // Unknown versions leave the key unset.
-      const strictConfig = execLaunchArgs.includes("--strict-config");
-      const strictConfigVersion = strictConfig
-        ? yield* probeCodexCliVersion({ binaryPath: binary, cwd, environment: env })
-        : null;
-      const disableDaybreak =
-        !strictConfig ||
-        (strictConfigVersion != null &&
-          parseSemver(strictConfigVersion) !== null &&
-          compareSemverVersions(strictConfigVersion, "0.161.0") >= 0);
-      // A launch-arg mcp_servers={...} table replaces ours and can re-enable dotted names.
-      const launchArgsSetMcpTable = execLaunchArgs.some((arg) => /\bmcp_servers\s*=/.test(arg));
-      const spawnCommand = yield* resolveSpawnCommand(
-        binary,
-        [
-          "exec",
-          // Before launch args: a later table would replace servers their -c flags define.
-          ...(mcpServersOff ? ["--config", mcpServersOff] : []),
-          ...execLaunchArgs,
-          // A user's MCP server could act on the text-generation prompt.
-          ...CODEX_NO_PLUGIN_ARGS,
-          ...(mcpServersOff && launchArgsSetMcpTable ? ["--config", mcpServersOff] : []),
-          // After launch args, so a launch arg's enabled=true cannot turn a server back on.
-          ...codexMcpServerOffFlags(enabledMcpServers),
-          "--ephemeral",
-          ...codexThreadSourceArgs(snapshot, operation),
-          "--skip-git-repo-check",
-          "-s",
-          "read-only",
-          ...(investigate ? ["--config", 'approval_policy="never"'] : []),
-          "--model",
-          model,
-          "--config",
-          `model_reasoning_effort="${reasoningEffort}"`,
-          // Current Codex gives hooks precedence over the historical codex_hooks alias.
-          "--config",
-          "features.codex_hooks=false",
-          "--config",
-          "features.hooks=false",
-          ...(disableDaybreak ? ["--config", "daybreak=false"] : []),
-          ...(serviceTier ? ["--config", `service_tier="${serviceTier}"`] : []),
-          "--output-schema",
-          schemaPath,
-          "--output-last-message",
-          outputPath,
-          ...imagePaths.flatMap((imagePath) => ["--image", imagePath]),
-          "-",
-        ],
-        { env: effectiveEnvironment },
+        toJsonSchemaObject(outputSchemaJson),
       );
-      const command = ChildProcess.make(spawnCommand.command, spawnCommand.args, {
-        env,
-        cwd,
-        shell: spawnCommand.shell,
-        stdin: {
-          stream: Stream.encodeText(Stream.make(prompt)),
-        },
-        forceKillAfter: "1 second",
+      const schemaPath = yield* writeTempFile(operation, "codex-schema", schemaJson);
+      const outputPath = yield* writeTempFile(operation, "codex-output", "").pipe(
+        Effect.onError(() => removeTempFileDir(schemaPath)),
+      );
+
+      const runCodexCommand = Effect.fn("runCodexJson.runCodexCommand")(function* () {
+        const resolved = resolveRuntime
+          ? yield* resolveRuntime.pipe(
+              Effect.mapError(
+                (cause) => new TextGenerationError({ operation, detail: cause.detail }),
+              ),
+            )
+          : undefined;
+        const effectiveConfig = resolved?.config ?? codexConfig;
+        const effectiveEnvironment = resolved?.environment ?? resolvedEnvironment;
+        const snapshot = yield* getSnapshot;
+        const models = snapshot.models;
+        const requestedModel = modelSelection.model;
+        const listed = models.filter((candidate) => !candidate.isCustom);
+        // An unlisted slug is one this account can't run, e.g. gpt-6-luna on a ChatGPT login.
+        const requestedFamily = codexModelFamily(requestedModel);
+        const matchedModel =
+          models.find((candidate) => candidate.slug === requestedModel)?.slug ??
+          // Managed snapshots omit configured custom models; send those as requested.
+          readCustomModelEntries(codexConfig.customModels).find(
+            (entry) => entry.slug === requestedModel,
+          )?.slug ??
+          listed.find((candidate) => codexModelFamily(candidate.slug) === requestedFamily)?.slug;
+        const model =
+          matchedModel ??
+          listed.find((candidate) => candidate.isDefault)?.slug ??
+          listed.find((candidate) => !candidate.isLegacy)?.slug ??
+          listed[0]?.slug ??
+          requestedModel;
+        // The selection's options were chosen for the requested model and may not fit a fallback.
+        const fellBack = matchedModel === undefined && model !== requestedModel;
+        const launchArgs = resolveCodexLaunchArgs(effectiveConfig.launchArgs, effectiveEnvironment);
+        const reasoningEffort =
+          (fellBack
+            ? undefined
+            : getModelSelectionStringOptionValue(modelSelection, "reasoningEffort")) ??
+          DEFAULT_TEXT_GENERATION_REASONING_EFFORT;
+        const serviceTier =
+          resolved || fellBack ? undefined : getCodexServiceTierOptionValue(modelSelection);
+        const binary = effectiveConfig.binaryPath || "codex";
+        const env = {
+          ...codexAppServerEnvironment(effectiveEnvironment),
+          ...(effectiveConfig.homePath
+            ? {
+                CODEX_HOME: expandHomePath(
+                  effectiveConfig.homePath,
+                  yield* HostProcess.HomeDirectory,
+                ),
+              }
+            : {}),
+        };
+        if (collectDiagnostics) {
+          diagnostics.phase = "cli_probe";
+          yield* report();
+          const version = yield* probeCodexCliVersion({
+            binaryPath: binary,
+            cwd,
+            environment: env,
+          });
+          if (version !== null && version.length <= 80) diagnostics.cliVersion = version;
+          diagnostics.phase = "mcp_list";
+          yield* report();
+        }
+        const enabledMcpServers = yield* listEnabledMcpServers({
+          operation,
+          binary,
+          cwd,
+          env,
+          launchArgs: codexMcpListLaunchArgs(launchArgs),
+        }).pipe(
+          Effect.tapError(() =>
+            Effect.sync(() => {
+              if (collectDiagnostics) diagnostics.failure = "mcp_list";
+            }),
+          ),
+        );
+        const mcpServersOff = codexMcpServersOff(enabledMcpServers);
+        const execLaunchArgs = codexExecLaunchArgs(launchArgs);
+        // A user's daybreak=true fails models without Daybreak. Strict config rejects the key
+        // before Codex 0.161. Probe the executable because discovery may predate a CLI replacement.
+        // Unknown versions leave the key unset.
+        const strictConfig = execLaunchArgs.includes("--strict-config");
+        const strictConfigVersion = strictConfig
+          ? yield* probeCodexCliVersion({ binaryPath: binary, cwd, environment: env })
+          : null;
+        const disableDaybreak =
+          !strictConfig ||
+          (strictConfigVersion != null &&
+            parseSemver(strictConfigVersion) !== null &&
+            compareSemverVersions(strictConfigVersion, "0.161.0") >= 0);
+        // A launch-arg mcp_servers={...} table replaces ours and can re-enable dotted names.
+        const launchArgsSetMcpTable = execLaunchArgs.some((arg) => /\bmcp_servers\s*=/.test(arg));
+        const spawnCommand = yield* resolveSpawnCommand(
+          binary,
+          [
+            "exec",
+            // Before launch args: a later table would replace servers their -c flags define.
+            ...(mcpServersOff ? ["--config", mcpServersOff] : []),
+            ...execLaunchArgs,
+            // A user's MCP server could act on the text-generation prompt.
+            ...CODEX_NO_PLUGIN_ARGS,
+            ...(mcpServersOff && launchArgsSetMcpTable ? ["--config", mcpServersOff] : []),
+            // After launch args, so a launch arg's enabled=true cannot turn a server back on.
+            ...codexMcpServerOffFlags(enabledMcpServers),
+            "--ephemeral",
+            ...(collectDiagnostics ? ["--json"] : []),
+            ...codexThreadSourceArgs(snapshot, operation),
+            "--skip-git-repo-check",
+            "-s",
+            "read-only",
+            ...(investigate ? ["--config", 'approval_policy="never"'] : []),
+            "--model",
+            model,
+            "--config",
+            `model_reasoning_effort="${reasoningEffort}"`,
+            // Current Codex gives hooks precedence over the historical codex_hooks alias.
+            "--config",
+            "features.codex_hooks=false",
+            "--config",
+            "features.hooks=false",
+            ...(disableDaybreak ? ["--config", "daybreak=false"] : []),
+            ...(serviceTier ? ["--config", `service_tier="${serviceTier}"`] : []),
+            "--output-schema",
+            schemaPath,
+            "--output-last-message",
+            outputPath,
+            ...imagePaths.flatMap((imagePath) => ["--image", imagePath]),
+            "-",
+          ],
+          { env: effectiveEnvironment },
+        );
+        const command = ChildProcess.make(spawnCommand.command, spawnCommand.args, {
+          env,
+          cwd,
+          shell: spawnCommand.shell,
+          stdin: {
+            stream: Stream.encodeText(Stream.make(prompt)),
+          },
+          forceKillAfter: "1 second",
+        });
+
+        diagnostics.phase = "investigation";
+        yield* report();
+        const child = yield* commandSpawner.spawn(command).pipe(
+          Effect.mapError((cause) => {
+            diagnostics.failure = "spawn";
+            return normalizeCliError(
+              "codex",
+              operation,
+              cause,
+              "Failed to spawn Codex CLI process",
+            );
+          }),
+        );
+
+        const [stdout, stderr, exitCode] = yield* Effect.all(
+          [
+            collectDiagnostics
+              ? consumeDiagnosticEvents(child.stdout, diagnostics).pipe(
+                  Effect.mapError((cause) =>
+                    normalizeCliError(
+                      "codex",
+                      operation,
+                      cause,
+                      "Failed to collect process output",
+                    ),
+                  ),
+                  Effect.as(""),
+                )
+              : readStreamAsString(operation, child.stdout),
+            collectDiagnostics
+              ? child.stderr.pipe(
+                  Stream.runDrain,
+                  Effect.mapError((cause) =>
+                    normalizeCliError(
+                      "codex",
+                      operation,
+                      cause,
+                      "Failed to collect process output",
+                    ),
+                  ),
+                  Effect.as(""),
+                )
+              : readStreamAsString(operation, child.stderr),
+            child.exitCode.pipe(
+              Effect.mapError((cause) =>
+                normalizeCliError("codex", operation, cause, "Failed to read Codex CLI exit code"),
+              ),
+            ),
+          ],
+          { concurrency: "unbounded" },
+        );
+
+        if (exitCode !== 0) {
+          diagnostics.failure = "cli_exit";
+          const stderrDetail = stderr.trim();
+          const stdoutDetail = stdout.trim();
+          const detail = stderrDetail.length > 0 ? stderrDetail : stdoutDetail;
+          return yield* new TextGenerationError({
+            operation,
+            detail:
+              detail.length > 0
+                ? `Codex CLI command failed: ${detail}`
+                : `Codex CLI command failed with code ${exitCode}.`,
+          });
+        }
       });
 
-      const child = yield* commandSpawner
-        .spawn(command)
-        .pipe(
-          Effect.mapError((cause) =>
-            normalizeCliError("codex", operation, cause, "Failed to spawn Codex CLI process"),
+      const cleanup = Effect.all([removeTempFileDir(schemaPath), removeTempFileDir(outputPath)], {
+        concurrency: "unbounded",
+      }).pipe(Effect.asVoid);
+
+      return yield* Effect.gen(function* () {
+        yield* runCodexCommand().pipe(
+          Effect.scoped,
+          Effect.timeoutOption(investigate?.timeoutMs ?? CODEX_TIMEOUT_MS),
+          Effect.flatMap(
+            Option.match({
+              onNone: () => {
+                diagnostics.failure = "timeout";
+                diagnostics.eventsTruncated = true;
+                return Effect.fail(
+                  new TextGenerationError({ operation, detail: "Codex CLI request timed out." }),
+                );
+              },
+              onSome: () => Effect.void,
+            }),
           ),
         );
 
-      const [stdout, stderr, exitCode] = yield* Effect.all(
-        [
-          readStreamAsString(operation, child.stdout),
-          readStreamAsString(operation, child.stderr),
-          child.exitCode.pipe(
-            Effect.mapError((cause) =>
-              normalizeCliError("codex", operation, cause, "Failed to read Codex CLI exit code"),
-            ),
-          ),
-        ],
-        { concurrency: "unbounded" },
-      );
+        const decodeOutput = Schema.decodeEffect(Schema.fromJsonString(outputSchemaJson));
+        diagnostics.phase = "output";
+        yield* report();
 
-      if (exitCode !== 0) {
-        const stderrDetail = stderr.trim();
-        const stdoutDetail = stdout.trim();
-        const detail = stderrDetail.length > 0 ? stderrDetail : stdoutDetail;
-        return yield* new TextGenerationError({
-          operation,
-          detail:
-            detail.length > 0
-              ? `Codex CLI command failed: ${detail}`
-              : `Codex CLI command failed with code ${exitCode}.`,
-        });
-      }
-    });
-
-    const cleanup = Effect.all([removeTempFileDir(schemaPath), removeTempFileDir(outputPath)], {
-      concurrency: "unbounded",
-    }).pipe(Effect.asVoid);
-
-    return yield* Effect.gen(function* () {
-      yield* runCodexCommand().pipe(
-        Effect.scoped,
-        Effect.timeoutOption(investigate?.timeoutMs ?? CODEX_TIMEOUT_MS),
-        Effect.flatMap(
-          Option.match({
-            onNone: () =>
-              Effect.fail(
-                new TextGenerationError({ operation, detail: "Codex CLI request timed out." }),
-              ),
-            onSome: () => Effect.void,
-          }),
-        ),
-      );
-
-      const decodeOutput = Schema.decodeEffect(Schema.fromJsonString(outputSchemaJson));
-
-      return yield* fileSystem.readFileString(outputPath).pipe(
-        Effect.mapError(
-          (cause) =>
-            new TextGenerationError({
-              operation,
-              detail: "Failed to read Codex output file.",
-              cause,
-            }),
-        ),
-        Effect.flatMap(decodeOutput),
-        Effect.catchTags({
-          SchemaError: (cause) =>
-            Effect.fail(
+        return yield* fileSystem.readFileString(outputPath).pipe(
+          Effect.mapError(
+            (cause) =>
               new TextGenerationError({
                 operation,
-                detail: "Codex returned invalid structured output.",
+                detail: "Failed to read Codex output file.",
                 cause,
               }),
-            ),
+          ),
+          Effect.flatMap(decodeOutput),
+          Effect.catchTags({
+            SchemaError: (cause) => {
+              diagnostics.failure = "invalid_output";
+              return Effect.fail(
+                new TextGenerationError({
+                  operation,
+                  detail: "Codex returned invalid structured output.",
+                  cause,
+                }),
+              );
+            },
+          }),
+        );
+      }).pipe(Effect.ensuring(cleanup));
+    }).pipe(
+      Effect.onInterrupt(() =>
+        Effect.sync(() => {
+          diagnostics.failure = "interrupted";
+          diagnostics.eventsTruncated = true;
         }),
-      );
-    }).pipe(Effect.ensuring(cleanup));
+      ),
+      Effect.ensuring(Effect.suspend(report)),
+    );
   });
 
   return TextGenerationOperations.fromRunner("CodexTextGeneration", runCodexJson, {

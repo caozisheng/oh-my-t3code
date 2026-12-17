@@ -14515,5 +14515,15 @@
     "»."
   ],
   "1d39176684bf17b3": "No se pudieron insertar las instrucciones de la habilidad. Elige un archivo de habilidad local completo y legible.",
-  "184a922d82984a2b": "Estas instrucciones de la habilidad harían que el mensaje fuera demasiado largo para enviarlo. Acorta el borrador o elige una habilidad más corta."
+  "184a922d82984a2b": "Estas instrucciones de la habilidad harían que el mensaje fuera demasiado largo para enviarlo. Acorta el borrador o elige una habilidad más corta.",
+  "53d98331775aba23": ["Última etapa: ", ["_gt_1"]],
+  "0bc046765a77ff5a": ["Versión de T3 Code: ", ["_gt_1"]],
+  "fd94adedb3d52ae2": ["Versión de Codex CLI: ", ["_gt_1"]],
+  "081929cbf4159a44": ["Eventos estructurados: ", ["_gt_1"]],
+  "7e99c1d09b06768a": ["Comandos completados: ", ["_gt_1"]],
+  "820d2e70cb040cf7": ["Comandos fallidos: ", ["_gt_1"]],
+  "0631cf814c090341": ["Indicio de rechazo: ", ["_gt_1"], " (", ["_gt_2"], ")"],
+  "abe96fece2ec2518": ["Fallo de ejecución: ", ["_gt_1"]],
+  "8fda33d75a30158d": "Algunos detalles de eventos no estaban disponibles o superaron el límite de captura de diagnósticos.",
+  "97b5b4427266411f": "Diagnóstico de revisión"
 }

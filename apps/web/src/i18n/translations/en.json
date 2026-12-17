@@ -23552,5 +23552,15 @@
   ],
   "1d39176684bf17b3": "Couldn't insert skill instructions. Choose a complete, readable local skill file.",
   "215ec8bfe5df602c": "Still inserting skill instructions into this message.",
-  "3f03e263cdc77407": "Send again once they appear in the draft."
+  "3f03e263cdc77407": "Send again once they appear in the draft.",
+  "53d98331775aba23": ["Last stage: ", ["_gt_1"]],
+  "0bc046765a77ff5a": ["T3 Code version: ", ["_gt_1"]],
+  "fd94adedb3d52ae2": ["Codex CLI version: ", ["_gt_1"]],
+  "081929cbf4159a44": ["Structured events: ", ["_gt_1"]],
+  "7e99c1d09b06768a": ["Commands completed: ", ["_gt_1"]],
+  "820d2e70cb040cf7": ["Commands failed: ", ["_gt_1"]],
+  "0631cf814c090341": ["Refusal hint: ", ["_gt_1"], " (", ["_gt_2"], ")"],
+  "abe96fece2ec2518": ["Runner failure: ", ["_gt_1"]],
+  "8fda33d75a30158d": "Some event details were unavailable or exceeded the diagnostic capture limit.",
+  "97b5b4427266411f": "Review diagnostics"
 }
