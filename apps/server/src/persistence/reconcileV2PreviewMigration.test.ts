@@ -130,6 +130,11 @@ describe("V2 preview upgrade", () => {
         [149, "WorkflowStepThreadIndex"],
         [150, "HomeWidgets"],
         [151, "HomeWidgetInlineWorkOutput"],
+        [152, "ActiveThreadGroupIndex"],
+        [153, "WebhookTaskDueIndex"],
+        [154, "GuestShareLookupIndex"],
+        [155, "RunUpdatedEventIndex"],
+        [156, "WorkflowRunsByWorkflowIndex"],
       ]);
       assert.deepStrictEqual(yield* runMigrations(), []);
       yield* sql`INSERT INTO local_review_policies (thread_id, policy_json) VALUES ('preview-thread', '{}')`;

@@ -301,6 +301,10 @@ reduced-motion users see a steady outline. Idle and attention-required sessions
 keep their ordinary borders. The Nitro Dashboard retains its static card styling
 until its renderer exposes an accessible repeating animation primitive.
 
+Web and desktop sidebar hover cards keep their established position as the pointer
+enters them, even when row actions move the trigger. The card stays open while the
+pointer is inside it.
+
 New projects offer spec-graph enabled by default, creating and committing a minimal
 root `SPEC.md`; disabling the creation option omits it. Imported folders are never
 scaffolded. The filesystem remains authoritative: valid `id` and `type` frontmatter
@@ -352,17 +356,27 @@ with bounded connection waits and failover. Both hosted Ubuntu and Blacksmith
 mirror lists receive that configuration before package downloads begin.
 CI checks formatting, lint and types together using the workspace's Effect-aware
 checker, while desktop builds run independently. The fork keeps hosted Ubuntu
-runners and bounded mirror failover for build dependencies. Published database
-migration identities remain stable; incoming upstream migrations with colliding
-identifiers are appended after existing fork migrations.
-The unused projection indexes are dropped by migration 138, preserving the
-published local-review and scheduled-task migration identities. Incoming query
-indexes and scheduled delivery mode are appended as migrations 139–146. Subagent
-result transfer, completed effect pruning and workflow thread lookup indexes follow
-as migrations 147–149; they extend the published fork sequence without reusing IDs.
-Home Screen widget storage and inline widget output follow as migrations 150 and
-151, preserving all previously published fork migration identities. Startup
-progress identifies the large fold-index and widget-output migrations before they run. Transport
+runners and bounded mirror failover for build dependencies. Database migration
+history is a compatibility boundary: once a migration identity has shipped, its
+number and meaning stay fixed because startup skips recorded identities. When
+upstream and fork histories use the same number for different schema changes,
+the fork appends the incoming change after its published head instead of
+renumbering either history. This preserves upgrades from existing fork databases
+while still applying upstream schema changes.
+
+Startup validates recorded history and reconciles only recognized V2 preview
+histories before allowing writes. It loads a migration module when that migration
+is due, then runs each migration in its own transaction so a failure or restart
+resumes after the last completed schema change. Long data rewrites report progress
+before they run. The retained fork sequence includes local-review and scheduled-task
+storage, read-path indexes, Home Screen widgets and inline work output. Later
+upstream indexes support active thread-group lookup, ordering a task's pending
+webhook deliveries by due time, guest-share lookup, run-update history and workflow
+run ordering. These changes extend the published history without changing earlier
+database identities. Existing fork installations apply only the appended indexes
+when upgrading, preserving local-review storage and recorded preview import progress.
+
+Transport
 RPC groups share the same guarded domain services across clients, including the
 fork's specification and local review operations, while provider turns keep both
 scheduled response context and session delivery automation instructions.
@@ -435,8 +449,9 @@ recorded repair run, so ordinary thread work cannot impersonate a repair and a
 failed or cancelled repair cannot remain shown as running. The indicator consumes
 bounded review summaries and existing thread state, without fetching full findings
 or checking Git currentness in the background. Clicking it opens the existing
-change review panel. Filesystem read permission gates the item and its review
-queries. Review updates also refresh the effective thread policy, allowing a
+change review panel. Without filesystem read permission, the item renders nothing
+and issues no review queries, including when the session can write source control.
+Review updates also refresh the effective thread policy, allowing a
 policy change from another client to update an empty thread's waiting state.
 Environment disconnection and review or policy query failures replace the activity
 label with an unavailable state. Repair tracking also requires a live thread
