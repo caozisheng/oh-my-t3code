@@ -405,6 +405,9 @@ mirror lists receive that configuration before package downloads begin.
 CI checks formatting, lint and types together using the workspace's Effect-aware
 checker, while desktop builds run independently. The fork keeps hosted Ubuntu
 runners and bounded mirror failover for build dependencies.
+Long-running client-runtime benchmark tests declare an explicit test budget so
+hosted runner scheduling does not turn a completed virtual-time benchmark into
+a default timeout failure.
 
 The shared session database uses upstream migration identities so T3 Code and
 OMT3 can read the same history. Startup recognizes the contiguous legacy OMT3
