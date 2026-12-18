@@ -6,6 +6,11 @@ const os = require("node:os");
 
 // afterPack runs before signing and installer creation, against the final ASAR layout.
 module.exports = async ({ appOutDir, electronPlatformName, arch, packager }) => {
+  // Prepared bytecode adds one loose file per module, exceeding the Windows installer budget.
+  if (electronPlatformName === "win32") {
+    console.log("[server-compile-cache] Skipping Windows prepared server bytecode");
+    return;
+  }
   if (!["darwin", "win32", "linux"].includes(electronPlatformName)) {
     console.log(`[server-compile-cache] Skipping unsupported target ${electronPlatformName}`);
     return;

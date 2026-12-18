@@ -1081,7 +1081,7 @@ export function resolveWindowsServerAsarIgnoreGlobs(arch: typeof BuildArch.Type)
   ];
 }
 
-// Native Windows builds currently ship 141 files, including 74 prepared server bytecode files.
+// Keep Windows installs bounded; prepared server bytecode is generated in the user cache at runtime.
 export const WINDOWS_PACKAGED_PAYLOAD_FILE_LIMIT = 160;
 export const WINDOWS_SERVER_RESOURCE_SOURCE_DIR = "apps/desktop/prod-resources/windows-server";
 export const WINDOWS_SERVER_EXTRA_RESOURCES = [
