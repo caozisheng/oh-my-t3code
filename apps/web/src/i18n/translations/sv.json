@@ -10543,7 +10543,6 @@
       }
     ]
   ],
-  "84abaaf04253aea5": "Arbetet väntar på en ledig processor eller på disken, så agenterna går långsamt.",
   "74e11fa4858279e7": "Minne",
   "1c528b5b00db717f": [["available"], " tillgängligt"],
   "2a38ecc77815d9a8": "Agenterna väntar hela tiden medan systemet frigör minne.",
@@ -21417,8 +21416,6 @@
     ["free"],
     " kvar där T3 Code sparar sina data och worktrees. Agenterna misslyckas när det är fullt. Ta bort worktrees du inte längre behöver."
   ],
-  "79c1175191d93fb9": "Arbetet väntar på en ledig processor större delen av tiden, så agenter och byggen går långsamt.",
-  "a6932d527b6e3772": "Arbetet väntar på läsningar och skrivningar till disken större delen av tiden, så agenterna går långsamt.",
   "3bcac46e6636e88c": [
     [
       "count",
@@ -23714,8 +23711,21 @@
   "a0a40e4f3b7652dd": ["Poster i ", ["label"]],
   "6bfbb7478e35f0f6": "ordlistan",
   "08af79b31299d04c": [
-    { "i": 1, "v": "v" },
-    { "t": "span", "i": 2, "c": [" via ", { "i": 3, "v": "v" }] }
+    {
+      "i": 1,
+      "v": "v"
+    },
+    {
+      "t": "span",
+      "i": 2,
+      "c": [
+        " via ",
+        {
+          "i": 3,
+          "v": "v"
+        }
+      ]
+    }
   ],
   "1d39176684bf17b3": "Det gick inte att infoga färdighetens instruktioner. Välj en fullständig, läsbar lokal färdighetsfil.",
   "215ec8bfe5df602c": "Infogar fortfarande färdighetens instruktioner i det här meddelandet.",
@@ -23729,5 +23739,56 @@
   "0631cf814c090341": ["Avvisningsindikation: ", ["_gt_1"], " (", ["_gt_2"], ")"],
   "abe96fece2ec2518": ["Körningsfel: ", ["_gt_1"]],
   "8fda33d75a30158d": "Vissa händelsedetaljer var inte tillgängliga eller överskred gränsen för diagnostikinsamling.",
-  "97b5b4427266411f": "Granskningsdiagnostik"
+  "97b5b4427266411f": "Granskningsdiagnostik",
+  "f375755981ab2e2b": "Åtgärda dubbla nyckelnamn innan du skickar.",
+  "32137d14e14a2f21": "Skydda eller ta bort väntande nycklar innan du skickar.",
+  "107939c6a1f8b95e": "Du måste göra ett val. Granska de inklistrade nycklarna i utkastet när du har svarat.",
+  "ceb38970ff933095": "Det gick inte att skydda alla nycklar. Försök igen.",
+  "6f4555929091e289": "Skydda nyckel",
+  "c26bcadea290b1d5": ["Skydda alla (", ["count"], ")"],
+  "e899a947a2091ee6": "Nyckelnamn",
+  "0754bbb9be3c7dbc": "Klistra in som den är",
+  "9b20df3e21a3d401": "Byt namn",
+  "8cbef9d49220e19b": "Dubblett av nyckelnamn",
+  "8322e484448eb9c1": "Ersätt befintlig",
+  "fe7cbb7c366db384": "Hela nyckeln visas i utkastet och i chatthistoriken om du skickar det.",
+  "fca93266dde179b4": "Skydda eller ta bort väntande nycklar innan du lägger undan utkastet.",
+  "8ee720af9d54a762": "Förhandsvisning saknas",
+  "21143872c444ccc5": "Det gick inte att läsa in artefakterna",
+  "8a1f9bbe21d7c3c8": "Föregående",
+  "c317fa79a76d4963": "Källkod",
+  "552a619e54d5a384": "Inga artefakter för den här versionen",
+  "fbbc0fcfaa7c13a2": "Artefakter",
+  "45b09710cf223ed7": "Dölj identifierade e-postadresser, IP-adresser och API-nycklar på skärmen. Vissa uppgifter kan fortfarande synas. Text som skickas och kopieras förblir oförändrad.",
+  "a81738c75c1f0847": "Sändningsläge",
+  "2b918a120ee107fa": "strömning skärmdelning integritet hemligheter",
+  "fa6555b0b7d0ae5c": ["Kör T3 Codes CLI som `t3` från valfri terminal i WSL (", ["distro"], ")."],
+  "985671631c3dd1db": [
+    "Installerad i WSL (",
+    ["distro"],
+    ") i ",
+    ["path"],
+    ". Öppna en ny WSL-terminal för att använda den."
+  ],
+  "b5de56eab5cea1d8": [
+    "Installerad i WSL (",
+    ["distro"],
+    ") i ",
+    ["path"],
+    ", som inte finns i din PATH än. Lägg till mappen i din PATH för att köra `t3`."
+  ],
+  "5941295d99a5750d": ["Väntan på disk-I/O på ", ["count"], " datorer"],
+  "761dcc4ab9495a43": "Väntan på disk-I/O",
+  "7a223883fd320bba": ["Väntan på disk-I/O på ", ["name"]],
+  "a2ef71d438eccb33": "Vissa uppgifter väntar på en ledig processor.",
+  "17fa2f20e4ca5c3f": "Vissa uppgifter väntar på att läsning eller skrivning till disken ska bli klar.",
+  "1e8399e4f616e26d": "Disk-I/O",
+  "e8b1eff0331c7115": "Lång väntetid",
+  "4c87b38125336ea7": "Förhöjd väntetid",
+  "c626556267b04869": "Dikteringen skickades inte. Spara nycklarna säkert eller ta bort dem från det ursprungliga utkastet och skicka igen.",
+  "1774ab1bf4f8947d": "Delad panelbredd",
+  "0a29678f5952bd2d": "höger sida panel diff ändringar webbläsare ändra storlek storlek varje alla trådar",
+  "b782e83d7a9d58a7": "Använd samma bredd för högerpanelen i varje tråd. När avstängt behåller varje tråd sin egen bredd.",
+  "73002d07c97d5cdf": "Återställ delad panelbredd till standard",
+  "7617d40445b3d64c": "Använd samma bredd för högerpanelen i varje tråd"
 }

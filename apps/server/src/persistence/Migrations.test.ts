@@ -153,13 +153,10 @@ describe("runMigrations", () => {
     Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient;
       yield* runMigrations({ toMigrationInclusive: 149 });
-      assert.deepStrictEqual(yield* runMigrations(), [
-        [150, "ActiveThreadGroupIndex"],
-        [151, "WebhookTaskDueIndex"],
-        [152, "GuestShareLookupIndex"],
-        [153, "RunUpdatedEventIndex"],
-        [154, "WorkflowRunsByWorkflowIndex"],
-      ]);
+      assert.deepStrictEqual(
+        yield* runMigrations(),
+        migrationManifest.filter(([id]) => id > 149),
+      );
       const rows = yield* sql<{ readonly detail: string }>`
         EXPLAIN QUERY PLAN
         SELECT delivery_id, task_json, request_json, state FROM scheduled_task_webhook_pending
