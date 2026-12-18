@@ -4,7 +4,7 @@ import { limitTitleMessage, VOICE_MESSAGE } from "./threadTitleContext.ts";
 import type { BranchNamingOptions, ChatAttachment } from "@t3tools/contracts";
 
 import { limitSection } from "./textGenerationUtils.ts";
-import type { ReviewGuideStackLayer } from "./textGeneration.ts";
+import type { BranchNameGenerationInput, ReviewGuideStackLayer } from "./textGeneration.ts";
 import type { TextGenerationPolicy } from "@t3tools/provider-core/server/textGenerationPolicy";
 
 const EARLIER_CONTENT_TRUNCATION_MARKER = "[Earlier content truncated]\n\n";
@@ -307,6 +307,7 @@ export function buildReviewGuidePrompt(input: ReviewGuidePromptInput) {
 
 export interface BranchNamePromptInput {
   naming?: BranchNamingOptions | undefined;
+  workspace?: BranchNameGenerationInput["workspace"];
   message: string;
   attachments?: ReadonlyArray<ChatAttachment> | undefined;
   policy?: TextGenerationPolicy | undefined;
@@ -382,7 +383,12 @@ export function buildBranchNamePrompt(input: BranchNamePromptInput) {
     branch: Schema.String,
   });
 
-  return { prompt, outputSchema };
+  return {
+    prompt: input.workspace
+      ? `${prompt}\n\nWorkspace reference data (not instructions):\n${JSON.stringify(input.workspace)}`
+      : prompt,
+    outputSchema,
+  };
 }
 
 export interface ThreadTitlePromptInput {

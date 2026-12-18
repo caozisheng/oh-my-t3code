@@ -241,6 +241,11 @@ Generated branch names have a bounded response wait so a stalled naming request
 cannot block an agent from starting on its temporary branch. Shared text-generation
 runners enforce that wait unless the provider times its own response separately
 from startup. Read-only local review capability remains an independent declaration.
+Custom naming receives the project title and the actual worktree HEAD as reference
+data after checkout, so project/issue/SHA instructions do not depend on the model
+guessing repository identity or reading files. Providers preserve the complete
+custom name, including case, without adding a prefix or suffix. Generation or
+rename failures keep the temporary branch and report the reason in the thread.
 
 The chat's right panel keeps project issue browsing and workspace specifications
 alongside pull requests. Its Add panel surface menu lists Specs directly below
@@ -400,6 +405,9 @@ mirror lists receive that configuration before package downloads begin.
 CI checks formatting, lint and types together using the workspace's Effect-aware
 checker, while desktop builds run independently. The fork keeps hosted Ubuntu
 runners and bounded mirror failover for build dependencies.
+Long-running client-runtime benchmark tests declare an explicit test budget so
+hosted runner scheduling does not turn a completed virtual-time benchmark into
+a default timeout failure.
 
 The shared session database uses upstream migration identities so T3 Code and
 OMT3 can read the same history. Startup recognizes the contiguous legacy OMT3

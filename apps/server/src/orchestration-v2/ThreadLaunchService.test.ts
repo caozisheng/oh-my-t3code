@@ -1,5 +1,6 @@
 import { assert, it } from "@effect/vitest";
 import type * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
+import * as TextGenerationOperations from "@t3tools/provider-core/server/textGenerationOperations";
 import {
   CommandId,
   MessageId,
@@ -239,6 +240,87 @@ const preparationSettled = (threadId: ThreadId) =>
     );
     return yield* threads.getThreadProjection(threadId);
   });
+
+it.live.each(["worktree", "existing_worktree"] as const)(
+  "custom naming receives the project and actual checkout commit for %s",
+  (workspaceType) =>
+    withGitRepo("launch-custom-name-", ({ tmp, repo, git }) =>
+      Effect.gen(function* () {
+        const { commitSha } = yield* git.resolveCommit({ cwd: repo, revision: "HEAD" });
+        yield* git.execute({
+          operation: "launch-test",
+          cwd: repo,
+          args: ["branch", "naming-base"],
+        });
+        yield* git.execute({
+          operation: "launch-test",
+          cwd: repo,
+          args: ["commit", "--allow-empty", "-m", "unrelated source checkout commit"],
+        });
+        const existingPath = `${tmp}/existing`;
+        const temporaryBranch = "t3/abcd1234";
+        if (workspaceType === "existing_worktree") {
+          yield* git.execute({
+            operation: "launch-test",
+            cwd: repo,
+            args: ["worktree", "add", "-b", temporaryBranch, existingPath, "naming-base"],
+          });
+        }
+        const expectedBranch = `Project-issue-185-${commitSha.slice(0, 8)}`;
+        let namingPrompt = "";
+        const generator = TextGenerationOperations.fromRunner("test", (request) => {
+          namingPrompt = request.prompt;
+          return TextGenerationOperations.decodeJsonReply(
+            request,
+            "test",
+            JSON.stringify({ branch: expectedBranch }),
+          );
+        });
+        const fixture = makeLaunchFixture({
+          workspaceRoot: repo,
+          serverSettings: {
+            projectSettingsOverrides: {
+              [projectId]: {
+                branchNamingMode: "custom",
+                branchNameInstructions:
+                  "Use project-issue-number-sha with the first 8 SHA characters.",
+              },
+            },
+          },
+          generateBranchName: generator.generateBranchName,
+        });
+        yield* Effect.gen(function* () {
+          const launches = yield* ThreadLaunch.ThreadLaunchService;
+          const launched = yield* launches.launch(
+            launchInput({
+              command: `launch:custom-name:${workspaceType}`,
+              message: "Implement issue-185",
+              workspace:
+                workspaceType === "worktree"
+                  ? { type: "worktree", baseRef: "naming-base" }
+                  : {
+                      type: "existing_worktree",
+                      worktreePath: existingPath,
+                      branch: temporaryBranch,
+                    },
+            }),
+          );
+          const projection = yield* preparationSettled(launched.threadId);
+          assert.include(namingPrompt, commitSha);
+          assert.include(namingPrompt, '"projectTitle":"Project"');
+          assert.equal(projection.thread.branch, expectedBranch);
+          const checkout = yield* git.execute({
+            operation: "launch-test",
+            cwd: projection.thread.worktreePath!,
+            args: ["branch", "--show-current"],
+          });
+          assert.equal(checkout.stdout.trim(), expectedBranch);
+          assert.equal(projection.runs[0]?.status, "starting");
+          assert.isFalse(projection.turnItems.some((item) => item.type === "system_notice"));
+        }).pipe(Effect.provide(fixture.layer));
+      }),
+    ),
+);
 
 it.live("bounds concurrent first launches to one thread per command and replays idempotently", () =>
   withGitRepo("launch-concurrent-", ({ repo }) =>
