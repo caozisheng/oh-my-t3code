@@ -422,8 +422,10 @@ the large fold-index and widget-output migrations before they run.
 
 Migration modules load on demand and each migration commits independently.
 The shared history includes indexes for active thread groups, webhook delivery
-order, guest shares, run updates and workflow runs. Legacy OMT3 databases that
-already contain some or all of these indexes keep their progress during alignment.
+order, guest shares, run updates, workflow runs, live forks and timeline history.
+Upgrading through the current migration head preserves indexed webhook delivery
+order without a temporary sort. Legacy OMT3 databases that already contain some
+or all of these indexes keep their progress during alignment.
 
 Transport RPC groups share the same guarded domain services across clients, including the
 fork's specification and local review operations, while provider turns keep both
