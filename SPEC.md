@@ -153,10 +153,10 @@ cancellation to its caller. Deleting a thread preserves a worktree still used by
 another thread, including a thread nested inside that worktree.
 
 Experimental thread groups organize related threads across projects and linked
-machines when enabled on each host. Web, desktop and Nitro mobile manage group membership;
-the React Native client displays it. Disabling the setting hides groups without discarding them.
-The Nitro client also manages collapsible thread groups and provides its thread's
-activity view and title actions. Direct pairing of a route discovered through T3 Connect creates a renewable host
+machines when enabled on each host. Web, desktop and both mobile clients manage group membership.
+Disabling the setting hides groups without discarding them.
+The Nitro client also provides its thread's activity view and title actions.
+Direct pairing of a route discovered through T3 Connect creates a renewable host
 pairing bound to the device's session key, so the route can survive relay outages.
 Signing out or switching Connect accounts removes these routes from the client.
 
@@ -214,7 +214,9 @@ also delay their next attempt, keeping unavailable or large workspaces from
 continually consuming background Git capacity.
 
 Repository discovery starts at depth zero for the project root and scans two
-levels by default. Environments and project overrides can set a depth from one
+levels by default. Independent repositories with a `.git` file remain discoverable;
+linked worktrees and declared submodules follow the repository that owns their history.
+Environments and project overrides can set a depth from one
 to twenty and choose whether to descend into repositories. The server bounds the
 directory walk and retains tracked repositories when the depth decreases. Web
 and desktop let users change the depth directly for all connected environments
