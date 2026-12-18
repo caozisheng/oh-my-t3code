@@ -49,10 +49,12 @@ Browser tool guidance is delivered only to provider sessions with browser access
 including when access changes during a conversation. The fork's session guidance
 continues on later prompts independently of browser and device guidance.
 
-Windows desktop releases keep the unpacked payload within 160 files, including
-prepared server bytecode. Release checks cover ASAR structure, required native
-files and packaged runtime probes. The Windows workflow builds the desktop and
-Linux x64 and arm64 SSH runtimes from one commit and publishes the archives with
+Windows desktop releases keep the unpacked payload within 160 files. Windows
+packaging skips prepared server bytecode, whose file count grows with the loaded
+server module graph; the server uses its writable user cache at runtime. macOS
+and Linux retain prepared bytecode generation. Release checks cover ASAR structure,
+required native files and packaged runtime probes. The Windows workflow builds
+the desktop and Linux x64 and arm64 SSH runtimes from one commit and publishes the archives with
 their SHA-256 checksums. The Windows installer also carries the x64 archive.
 
 SSH pairing reuses a responsive host service and its matching CLI when available.
