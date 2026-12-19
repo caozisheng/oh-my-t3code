@@ -55,6 +55,7 @@ import { projectEnvironment } from "../../state/projects";
 import { useEnvironmentQuery } from "../../state/query";
 import { useRightPanelStore } from "../../rightPanelStore";
 import { ThreadDetailsThreadPrRows } from "./ThreadDetailsPrRows";
+import { shortcutLabelForCommand } from "../../keybindings";
 import { cn } from "../../lib/utils";
 import { ListTreeIcon, SlidersHorizontalIcon } from "lucide-react";
 import { ThreadDetailsControl } from "./ThreadDetailsControl";
@@ -318,7 +319,10 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
           ) : null,
           openIn: show.openIn ? (
             <OpenInPicker
-              keybindings={props.keybindings}
+              openFavoriteEditorShortcutLabel={shortcutLabelForCommand(
+                props.keybindings,
+                "editor.openFavorite",
+              )}
               environmentId={props.environmentId}
               availableEditors={props.availableEditors}
               openInCwd={props.gitCwd}
@@ -421,7 +425,11 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
             ) : null,
           tasks: null,
           usage: visible.usage ? (
-            <ThreadDetailsUsage {...props.usage} environmentId={props.environmentId} />
+            <ThreadDetailsUsage
+              {...props.usage}
+              environmentId={props.environmentId}
+              cwd={props.gitCwd}
+            />
           ) : null,
           context:
             visible.context && props.usage.contextWindow ? (

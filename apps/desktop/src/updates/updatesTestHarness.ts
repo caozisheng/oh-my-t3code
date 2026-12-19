@@ -303,6 +303,8 @@ export function makeHarness(options: UpdatesHarnessOptions = {}) {
       if (path.endsWith("app-update.yml") && options.appUpdateYml !== undefined) {
         return Effect.succeed(options.appUpdateYml);
       }
+      const marker = updateMarkerContents.get(path);
+      if (marker !== undefined) return Effect.succeed(marker);
       const installRecord = isInstallRecord(path)
         ? (installRecords.get(path) ?? previousInstallRecord)
         : undefined;

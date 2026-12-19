@@ -363,6 +363,7 @@ export function RightPanelSurfaceContent(props: {
               files.workspaceRoot ??
               ""
             }
+            workspaceRoot={surface.kind === "file" ? surface.workspaceRoot : undefined}
             projectName={files.projectName ?? ""}
             projectId={files.projectId}
             threadRef={threadRef}
