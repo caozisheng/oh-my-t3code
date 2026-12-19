@@ -60,6 +60,15 @@
     "hideTaggedThreads": { "value": false, "locked": true },
     "idleCompaction": { "value": "off", "locked": true },
     "keepAwakeWhileAgentsWork": { "value": true, "locked": true },
+    "localReview": {
+      "value": {
+        "automatic": false,
+        "autoFix": false,
+        "maxFixRounds": 3,
+        "modelSelection": null
+      },
+      "locked": true
+    },
     "mcpGatewayEnabled": { "value": false, "locked": true },
     "mcpServers": { "value": {}, "locked": true },
     "newWorktreesStartFromOrigin": { "value": true, "locked": true },
@@ -73,11 +82,13 @@
     "providerModelPreferences": { "value": null, "locked": true },
     "pullRequestMergeMethod": { "value": "squash", "locked": true },
     "removeAgentCreditsOnMerge": { "value": false, "locked": true },
+    "repositoryScanDepth": { "value": 2, "locked": true },
     "requireConnectDeviceApproval": { "value": true, "locked": true },
     "responseStreamingMode": { "value": "paragraph", "locked": true },
     "reviewGuideInstructions": { "value": "", "locked": true },
     "reviewGuideModelSelection": { "value": null, "locked": true },
     "reviewGuidesEnabled": { "value": false, "locked": true },
+    "scanNestedRepositories": { "value": false, "locked": true },
     "secretProviders": { "value": {}, "locked": true },
     "sidebarAutoSettleAfterDays": { "value": 7, "locked": true },
     "sidebarAutoSettleKeepPullRequests": { "value": false, "locked": true },
@@ -146,7 +157,8 @@
     "workflowsEnabled": { "value": false, "locked": true },
     "worktreeCleanup": { "value": { "mode": "off" }, "locked": true },
     "worktreeSubmodules": { "value": "recursive", "locked": true },
-    "worktreesDirectory": { "value": "", "locked": true }
+    "worktreesDirectory": { "value": "", "locked": true },
+    "worktreesInProjectDirectory": { "value": false, "locked": true }
   },
   "limits": {
     "maxRuntimeMode": "auto-accept-edits",

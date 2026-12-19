@@ -437,7 +437,12 @@ contain some or all of these indexes keep their progress during alignment.
 
 Transport RPC groups share the same guarded domain services across clients, including the
 fork's specification and local review operations, while provider turns keep both
-scheduled response context and session delivery automation instructions.
+scheduled response context and session delivery automation instructions. Managed
+policy compatibility baselines include the fork's local review, repository scan and
+project-local worktree settings so policy validation and locks cover every manageable
+environment setting. Dashboard session details resolve provider usage through the
+shared environment usage state, and right-panel file previews settle line-reveal
+requests across multi-repository workspace roots.
 The upstream ban on mocks in new tests also applies to this fork. Its existing
 mock-based regression suites remain in the explicit legacy baseline, preserving
 their coverage while new suites use real layers, Story tests or scenarios.

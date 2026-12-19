@@ -1,5 +1,4 @@
 import { scopeProjectRef, scopeThreadRef } from "@t3tools/client-runtime/environment";
-import { resolveProvidersForCwd } from "@t3tools/client-runtime/providerSkills";
 import {
   deriveLatestContextWindowSnapshot,
   latestProviderTurnTokenUsage,
@@ -21,7 +20,6 @@ import {
   useServerConfigs,
   useThreadError,
 } from "../../state/entities";
-import { useEnvironmentProviders } from "../../state/environments";
 import { useEnvironmentQuery } from "../../state/query";
 import { vcsEnvironment } from "../../state/vcs";
 import { BackgroundThreadContext } from "../chat/backgroundThread";
@@ -42,10 +40,6 @@ export function DashboardThreadDetails({ thread }: { thread: EnvironmentThreadSh
   const settings = useEnvironmentSettings(thread.environmentId);
   const environments = useLogicalProjectEnvironments(project, false);
   const cwd = thread.worktreePath ?? project?.workspaceRoot ?? null;
-  const providers = resolveProvidersForCwd(
-    useEnvironmentProviders().get(thread.environmentId) ?? [],
-    cwd,
-  );
   const gitStatus = useEnvironmentQuery(
     cwd === null
       ? null
@@ -110,7 +104,6 @@ export function DashboardThreadDetails({ thread }: { thread: EnvironmentThreadSh
           providerInstanceId:
             thread.runtime?.providerInstanceId ?? thread.modelSelection.instanceId,
           model: thread.modelSelection.model,
-          providers,
           sources: serverConfig?.usageLimitSources ?? [],
           contextWindow,
         }}

@@ -299,7 +299,7 @@ export function makeHarness(options: UpdatesHarnessOptions = {}) {
               pathOrDescriptor: path,
             }),
           ),
-    readFileString: (path) => {
+    readFileString: Effect.fn("readFileString")((path) => {
       if (path.endsWith("app-update.yml") && options.appUpdateYml !== undefined) {
         return Effect.succeed(options.appUpdateYml);
       }
@@ -319,7 +319,7 @@ export function makeHarness(options: UpdatesHarnessOptions = {}) {
               pathOrDescriptor: path,
             }),
           );
-    },
+    }),
     exists: (path) => Effect.succeed(!deletedFiles.has(path)),
     makeDirectory: () => Effect.void,
     writeFileString: (path, data) =>
