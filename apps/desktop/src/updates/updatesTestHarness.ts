@@ -284,6 +284,15 @@ export function makeHarness(options: UpdatesHarnessOptions = {}) {
   let previousInstallRecord = options.installRecord;
   const isInstallRecord = (path: string) =>
     path.endsWith(DesktopUpdates.DESKTOP_UPDATE_INSTALL_RECORD_FILE);
+  const readMockFileString = (path: string): string | undefined => {
+    if (path.endsWith("app-update.yml") && options.appUpdateYml !== undefined) {
+      return options.appUpdateYml;
+    }
+    const marker = updateMarkerContents.get(path);
+    if (marker !== undefined) return marker;
+    if (isInstallRecord(path)) return installRecords.get(path) ?? previousInstallRecord;
+    return path === "/missing/resources/package-type" ? options.packageType : undefined;
+  };
   const layerFileSystem = FileSystem.layerNoop({
     stat: (path) =>
       path === "/missing/AppRun"
@@ -299,18 +308,10 @@ export function makeHarness(options: UpdatesHarnessOptions = {}) {
               pathOrDescriptor: path,
             }),
           ),
-    readFileString: Effect.fn("readFileString")((path) => {
-      if (path.endsWith("app-update.yml") && options.appUpdateYml !== undefined) {
-        return Effect.succeed(options.appUpdateYml);
-      }
-      const marker = updateMarkerContents.get(path);
-      if (marker !== undefined) return Effect.succeed(marker);
-      const installRecord = isInstallRecord(path)
-        ? (installRecords.get(path) ?? previousInstallRecord)
-        : undefined;
-      if (installRecord !== undefined) return Effect.succeed(installRecord);
-      return path === "/missing/resources/package-type" && options.packageType !== undefined
-        ? Effect.succeed(options.packageType)
+    readFileString: (path) => {
+      const contents = readMockFileString(path);
+      return contents !== undefined
+        ? Effect.succeed(contents)
         : Effect.fail(
             PlatformError.systemError({
               module: "FileSystem",
@@ -319,7 +320,7 @@ export function makeHarness(options: UpdatesHarnessOptions = {}) {
               pathOrDescriptor: path,
             }),
           );
-    }),
+    },
     exists: (path) => Effect.succeed(!deletedFiles.has(path)),
     makeDirectory: () => Effect.void,
     writeFileString: (path, data) =>

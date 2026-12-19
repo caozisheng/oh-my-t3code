@@ -113,7 +113,8 @@ which selects x64; the workflow supplies version and output settings without
 repeating the command's architecture option.
 
 Desktop updates prepare downloads before asking to restart and bound automatic
-retries for repeated failed offers across restarts. Installation consumes
+retries for repeated failed offers across restarts, persisting pending install
+and restart markers alongside packaged feed metadata. Installation consumes
 the prepared version without refreshing it to a newer release during confirmation;
 if its cached file is missing, recovery downloads a compatible version again.
 Remote update preparation applies the fork's version comparison within one release
