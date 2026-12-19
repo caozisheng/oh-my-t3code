@@ -112,7 +112,9 @@ update from the fork's releases page instead of invoking the installer. The Linu
 which selects x64; the workflow supplies version and output settings without
 repeating the command's architecture option.
 
-Desktop updates prepare downloads before asking to restart. Installation consumes
+Desktop updates prepare downloads before asking to restart and bound automatic
+retries for repeated failed offers across restarts, persisting pending install
+and restart markers alongside packaged feed metadata. Installation consumes
 the prepared version without refreshing it to a newer release during confirmation;
 if its cached file is missing, recovery downloads a compatible version again.
 Remote update preparation applies the fork's version comparison within one release
@@ -151,8 +153,11 @@ context. Codex turns retain their source attribution across continuations, and a
 restart continuation sends its continuation prompt to the provider.
 Queued requests that wait for a result remain attached to the selected message
 when Send now interrupts checkpoint work. Removing a queued request reports
-cancellation to its caller. Deleting a thread preserves a worktree still used by
-another thread, including a thread nested inside that worktree.
+cancellation to its caller. Deleting a thread or tearing down a manual checkout preserves task folders and
+nested worktrees still used by another thread, including archived threads, until
+those threads are deleted. Worktree handoffs resume automatically on the next turn,
+and environment moves interrupted by a restart resume once an archived thread is
+unarchived.
 
 Experimental thread groups organize related threads across projects and linked
 machines when enabled on each host. Web, desktop and both mobile clients manage group membership.
@@ -422,16 +427,23 @@ in a sibling `omt3.sqlite` database and imports existing review records from the
 shared database read-only on first initialization. Startup progress identifies
 the large fold-index and widget-output migrations before they run.
 
-Migration modules load on demand and each migration commits independently.
-The shared history includes indexes for active thread groups, webhook delivery
-order, guest shares, run updates, workflow runs, live forks and timeline history.
-Upgrading through the current migration head preserves indexed webhook delivery
-order without a temporary sort. Legacy OMT3 databases that already contain some
-or all of these indexes keep their progress during alignment.
+Migration modules load on demand and each migration commits independently, with
+bounded file prefetching on macOS and Linux before heavy index builds on large
+databases. The shared history includes indexes for active thread groups, webhook
+delivery order, guest shares, run updates, workflow runs, live forks, timeline
+history, legacy command receipts, CJK message search and provider native thread
+lookups. Upgrading through the current migration head preserves indexed webhook
+delivery order without a temporary sort. Legacy OMT3 databases that already
+contain some or all of these indexes keep their progress during alignment.
 
 Transport RPC groups share the same guarded domain services across clients, including the
 fork's specification and local review operations, while provider turns keep both
-scheduled response context and session delivery automation instructions.
+scheduled response context and session delivery automation instructions. Managed
+policy compatibility baselines include the fork's local review, repository scan and
+project-local worktree settings so policy validation and locks cover every manageable
+environment setting. Dashboard session details resolve provider usage through the
+shared environment usage state, and right-panel file previews settle line-reveal
+requests across multi-repository workspace roots.
 The upstream ban on mocks in new tests also applies to this fork. Its existing
 mock-based regression suites remain in the explicit legacy baseline, preserving
 their coverage while new suites use real layers, Story tests or scenarios.

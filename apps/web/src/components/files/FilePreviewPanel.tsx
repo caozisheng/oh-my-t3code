@@ -1,5 +1,5 @@
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
-import type { FileTabMode } from "~/rightPanelStore";
+import { type FileTabMode, useRightPanelStore } from "~/rightPanelStore";
 import {
   DownloadIcon,
   CopyIcon,
@@ -10,6 +10,7 @@ import {
   Table2Icon,
 } from "lucide-react";
 import { msg, T, useGT, useMessages, Var, plural, part } from "gt-react";
+import { shortcutLabelForCommand } from "~/keybindings";
 import { type MessageResolver } from "~/i18n/messages";
 import { useFormattingLocale } from "~/i18n/I18nProvider";
 import { namedClipboardTarget, useCopyToClipboard } from "~/hooks/useCopyToClipboard";
@@ -178,6 +179,7 @@ const NO_FILE_REVISION_ATOM = Atom.make(null);
 interface FilePreviewPanelProps {
   environmentId: EnvironmentId;
   cwd: string;
+  workspaceRoot?: string | undefined;
   projectName: string;
   projectId?: ProjectId | undefined;
   relativePath: string | null;
@@ -1482,6 +1484,7 @@ export default function FilePreviewPanel(props: FilePreviewPanelProps) {
 function FilePreviewPanelContent({
   environmentId,
   cwd,
+  workspaceRoot,
   projectName,
   projectId,
   relativePath: requestedPath,
@@ -1922,7 +1925,10 @@ function FilePreviewPanelContent({
             remoteOpenState.mode !== "local-exec") ? (
             <OpenInPicker
               environmentId={environmentId}
-              keybindings={keybindings}
+              openFavoriteEditorShortcutLabel={shortcutLabelForCommand(
+                keybindings,
+                "editor.openFavorite",
+              )}
               availableEditors={availableEditors}
               enableShortcut={openInShortcutEnabled}
               openInCwd={absolutePath}
@@ -1952,6 +1958,12 @@ function FilePreviewPanelContent({
                     ? { path: relativePath, requestId: revealRequestId }
                     : null,
                 );
+                // The local flag resets on remount; settle the stored reveal so the choice sticks.
+                if (pressed && requestedPath !== null && attachment === undefined) {
+                  useRightPanelStore
+                    .getState()
+                    .settleFileReveal(threadRef, requestedPath, revealRequestId, workspaceRoot);
+                }
               }}
             >
               {rendered ? (
