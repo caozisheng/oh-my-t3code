@@ -259,6 +259,9 @@ const make = Effect.gen(function* () {
             review.target.kind === queued.target.kind &&
             review.status === "completed" &&
             review.inspectionComplete === true &&
+            (!snapshot.evidence ||
+              (review.diagnostics?.evidence?.protocol === "v1" &&
+                review.diagnostics.evidence.complete)) &&
             (queued.target.kind !== "design" ||
               (review.target.kind === "design" && review.target.text === queued.target.text)) &&
             review.version.split(":")[0] === snapshot.version.split(":")[0] &&
@@ -291,6 +294,7 @@ const make = Effect.gen(function* () {
               : prior.verdict,
             summary: `Unchanged since the previous review. ${prior.summary}`,
             findings: prior.findings,
+            ...(prior.diagnostics ? { diagnostics: prior.diagnostics } : {}),
             fixRounds: current.fixRounds ?? 0,
             updatedAt: yield* now,
           });
@@ -310,6 +314,10 @@ const make = Effect.gen(function* () {
       };
       if (!(yield* store.replace(current, invoking))) return;
       current = invoking;
+      const previousFindings = queued.previousReviewId
+        ? (yield* store.get({ threadId: queued.threadId, reviewId: queued.previousReviewId }))
+            .findings
+        : undefined;
       const raw = yield* generation
         .generateLocalReview({
           cwd: snapshot.cwd,
@@ -317,9 +325,9 @@ const make = Effect.gen(function* () {
           projectId: location.projectId,
           kind: queued.target.kind,
           intent: queued.intent,
-          context: queued.previousReviewId
-            ? `${snapshot.context}\n\nPrevious findings to verify:\n${yield* encodeFindings((yield* store.get({ threadId: queued.threadId, reviewId: queued.previousReviewId })).findings).pipe(Effect.mapError((cause) => new LocalReviewError({ reason: "invalid_output", cause })))}`
-            : snapshot.context,
+          context: snapshot.context,
+          ...(snapshot.evidence ? { evidence: snapshot.evidence } : {}),
+          ...(previousFindings ? { previousFindings } : {}),
           modelSelection: queued.modelSelection,
           onDiagnostics: Effect.fn("LocalReviewService.recordDiagnostics")(
             function* (value: LocalReviewDiagnostics) {
@@ -344,9 +352,21 @@ const make = Effect.gen(function* () {
           ),
         })
         .pipe(Effect.mapError((cause) => new LocalReviewError({ reason: "provider", cause })));
-      const output = yield* decodeOutput(raw).pipe(
+      let output = yield* decodeOutput(raw).pipe(
         Effect.mapError((cause) => new LocalReviewError({ reason: "invalid_output", cause })),
       );
+      if (snapshot.evidence && output.verdict !== "blocked") {
+        const inspected = yield* snapshot.evidence.assertComplete.pipe(Effect.result);
+        if (inspected._tag === "Failure")
+          output = {
+            verdict: "blocked",
+            inspectionComplete: false,
+            summary:
+              "The reviewer did not read all required pinned evidence. This review grants no approval.",
+            findings: [],
+            resolvedFindingIds: [],
+          };
+      }
       if (output.verdict === "blocked") {
         yield* store.replace(current, {
           ...current,
@@ -384,12 +404,22 @@ const make = Effect.gen(function* () {
             });
           const findings = yield* Effect.forEach(output.findings, (finding) =>
             Effect.gen(function* () {
+              const normalizedFinding = { ...finding };
+              if (
+                queued.target.kind === "design" &&
+                finding.path === undefined &&
+                finding.repository === "design" &&
+                !snapshot.repositories?.some((repo) => repo.key === "design")
+              )
+                delete normalizedFinding.repository;
               const repository =
-                finding.repository ??
+                normalizedFinding.repository ??
                 (snapshot.repositories?.length === 1 ? snapshot.repositories[0]?.key : undefined);
               if (
                 snapshot.repositories &&
-                ((snapshot.repositories.length > 1 && repository === undefined) ||
+                ((snapshot.repositories.length > 1 &&
+                  repository === undefined &&
+                  !(queued.target.kind === "design" && finding.path === undefined)) ||
                   (repository !== undefined &&
                     !snapshot.repositories.some((entry) => entry.key === repository)))
               )
@@ -401,7 +431,7 @@ const make = Effect.gen(function* () {
                     keys: snapshot.repositories.map((entry) => entry.key),
                   },
                 });
-              const { findingId, ...detail } = finding;
+              const { findingId, ...detail } = normalizedFinding;
               const existing = previous?.findings.find((entry) => entry.id === findingId);
               return {
                 ...detail,

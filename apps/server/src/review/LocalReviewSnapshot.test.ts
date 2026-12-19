@@ -8,6 +8,7 @@ import * as Exit from "effect/Exit";
 import * as Fiber from "effect/Fiber";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
+import * as Schema from "effect/Schema";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 import * as TestClock from "effect/testing/TestClock";
 import * as Git from "../vcs/GitVcsDriver.ts";
@@ -16,6 +17,9 @@ import * as VcsRegistry from "../vcs/VcsDriverRegistry.ts";
 import * as Checkpoints from "../checkpointing/CheckpointStore.ts";
 import * as Config from "../config.ts";
 import * as Snapshot from "./LocalReviewSnapshot.ts";
+const decodePage = Schema.decodeSync(
+  Schema.fromJsonString(Schema.Struct({ nextOffset: Schema.NullOr(Schema.Number) })),
+);
 
 const processLayer = VcsProcess.layer.pipe(
   Layer.provide(Layer.merge(NodeServices.layer, NodeCrypto.layer)),
@@ -106,6 +110,169 @@ it.effect.each(["complete", "cancel"] as const)("handles a slow snapshot checkou
     Effect.scoped,
     Effect.provide(Layer.effectContext(Layer.build(layer).pipe(TestClock.withLive))),
   ),
+);
+
+it.live("provides pinned metadata for large binary changes without buffering blob contents", () =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const git = yield* Git.GitVcsDriver;
+    const snapshots = yield* Snapshot.LocalReviewSnapshot;
+    const cwd = yield* fs.makeTempDirectoryScoped({ prefix: "review-binary-metadata-" });
+    const run = (args: ReadonlyArray<string>) =>
+      git.execute({ cwd, args, operation: "LocalReviewSnapshot.test" });
+    yield* run(["init"]);
+    const bytes = new Uint8Array(2_000_000);
+    bytes.set([0, 1, 2]);
+    yield* fs.writeFile(`${cwd}/font.woff2`, bytes);
+    yield* fs.writeFile(`${cwd}/deleted.bin`, new Uint8Array([0, 2]));
+    yield* fs.writeFileString(`${cwd}/unicode.txt`, "汉字🙂\n");
+    yield* run(["add", "."]);
+    yield* run([
+      "-c",
+      "user.name=Test",
+      "-c",
+      "user.email=test@example.invalid",
+      "commit",
+      "-m",
+      "base",
+    ]);
+    const baseOid = (yield* run(["rev-parse", "HEAD:font.woff2"])).stdout.trim();
+    bytes[2] = 3;
+    yield* fs.writeFile(`${cwd}/font.woff2`, bytes);
+    yield* fs.remove(`${cwd}/deleted.bin`);
+    yield* fs.writeFile(`${cwd}/added.bin`, new Uint8Array([0, 4, 5]));
+    const snapshot = yield* snapshots.prepare({
+      cwd,
+      id: "binary-metadata",
+      target: { kind: "changes", sourceKind: "working-tree" },
+    });
+    const metadataPath = snapshot.context.match(/Binary metadata: (.+)/)?.[1];
+    assert.isDefined(snapshot.evidence);
+    const evidence = snapshot.evidence!;
+    assert.isTrue(Exit.isFailure(yield* Effect.exit(evidence.assertComplete)));
+    assert.include(yield* evidence.call({ operation: "manifest" }), "font.woff2");
+    assert.include(
+      yield* evidence.call({ operation: "binary", path: "font.woff2", limit: 65_536 }),
+      "2000000",
+    );
+    assert.include(
+      yield* evidence.call({ operation: "binary", path: "font.woff2", limit: 3 }),
+      "000103",
+    );
+    const header = JSON.parse(
+      yield* evidence.call({ operation: "binary", path: "font.woff2", limit: 3 }),
+    );
+    assert.notProperty(header.head, "nextOffset");
+    yield* evidence.call({ operation: "patch", repository: "root" });
+    for (const binaryPath of ["added.bin", "deleted.bin", "font.woff2"]) {
+      yield* evidence.call({ operation: "binary", repository: "root", path: binaryPath });
+    }
+    yield* evidence.assertComplete;
+    const firstPage = JSON.parse(
+      yield* evidence.call({ operation: "file", path: "unicode.txt", limit: 4 }),
+    );
+    assert.strictEqual(firstPage.text, "汉");
+    assert.strictEqual(firstPage.nextOffset, 3);
+    assert.include(
+      yield* evidence.call({ operation: "file", path: "unicode.txt", offset: 3, limit: 4 }),
+      "字",
+    );
+    assert.include(
+      yield* evidence.call({
+        operation: "file",
+        repository: "root",
+        path: "font.woff2",
+        version: "base",
+      }),
+      "binary",
+    );
+    assert.isTrue(
+      Exit.isFailure(
+        yield* Effect.exit(
+          evidence.call({ operation: "file", repository: "root", path: "../secrets" }),
+        ),
+      ),
+    );
+    assert.isDefined(metadataPath);
+    const metadata = JSON.parse(yield* fs.readFileString(metadataPath!));
+    const head = snapshot.version.split(":")[1]!;
+    const headOid = (yield* run(["rev-parse", `${head}:font.woff2`])).stdout.trim();
+    assert.deepStrictEqual(metadata, [
+      {
+        path: "added.bin",
+        base: null,
+        head: {
+          oid: (yield* run(["rev-parse", `${head}:added.bin`])).stdout.trim(),
+          mode: "100644",
+          size: "3",
+        },
+      },
+      {
+        path: "deleted.bin",
+        base: {
+          oid: (yield* run(["rev-parse", "HEAD:deleted.bin"])).stdout.trim(),
+          mode: "100644",
+          size: "2",
+        },
+        head: null,
+      },
+      {
+        path: "font.woff2",
+        base: { oid: baseOid, mode: "100644", size: "2000000" },
+        head: { oid: headOid, mode: "100644", size: "2000000" },
+      },
+    ]);
+    assert.notInclude(snapshot.context, "GIT binary patch");
+    assert.include(snapshot.context, "Do not print raw binary");
+    bytes[2] = 9;
+    yield* fs.writeFile(`${cwd}/font.woff2`, bytes);
+    assert.strictEqual((yield* fs.readFile(`${snapshot.cwd}/font.woff2`))[2], 3);
+    assert.strictEqual(yield* fs.readFileString(metadataPath!), JSON.stringify(metadata));
+    yield* Effect.forEach(
+      Array.from({ length: 600 }, (_, index) => index),
+      (index) =>
+        fs.writeFile(`${cwd}/batch-${index}.bin`, new Uint8Array([0, index >> 8, index & 255])),
+      { concurrency: 32 },
+    );
+    const batch = yield* snapshots.prepare({
+      cwd,
+      id: "binary-metadata-batch",
+      target: { kind: "changes", sourceKind: "working-tree" },
+    });
+    const batchPath = batch.context.match(/Binary metadata: (.+)/)?.[1];
+    assert.isDefined(batchPath);
+    const batchMetadata = JSON.parse(yield* fs.readFileString(batchPath!));
+    assert.lengthOf(batchMetadata, 603);
+    assert.include(batch.paths, "batch-599.bin");
+    const replacement = (yield* run(["hash-object", "-w", "added.bin"])).stdout.trim();
+    yield* run(["replace", baseOid, replacement]);
+    const replaced = JSON.parse(
+      yield* evidence.call({ operation: "binary", path: "font.woff2", limit: 3 }),
+    );
+    assert.strictEqual(replaced.base.size, 2_000_000);
+    assert.strictEqual(replaced.base.hex, "000102");
+    yield* run(["replace", "-d", baseOid]);
+    const grownBytes = new Uint8Array(bytes.length + 16);
+    grownBytes.set(bytes);
+    grownBytes.set([7, 8, 9], bytes.length + 8);
+    yield* fs.writeFile(`${cwd}/font.woff2`, grownBytes);
+    const grown = yield* snapshots.prepare({
+      cwd,
+      id: "binary-growth",
+      target: { kind: "changes", sourceKind: "working-tree" },
+    });
+    const tail = JSON.parse(
+      yield* grown.evidence!.call({
+        operation: "binary",
+        path: "font.woff2",
+        version: "head",
+        offset: bytes.length + 8,
+        limit: 3,
+      }),
+    );
+    assert.strictEqual(tail.base.bytesRead, 0);
+    assert.strictEqual(tail.head.hex, "070809");
+  }).pipe(Effect.scoped, Effect.provide(layer)),
 );
 
 it.live("reviews a frozen working tree without changing HEAD, index or user files", () =>
@@ -215,6 +382,16 @@ it.live("reviews a frozen working tree without changing HEAD, index or user file
       ["root", "api"],
     );
     const apiSnapshot = multi.repositories?.find((entry) => entry.key === "api");
+    const namedDesign = yield* snapshots.prepare({
+      cwd: api,
+      id: "named-design",
+      target,
+      repositories: [{ key: "design", cwd: api, target }],
+    });
+    assert.include(
+      yield* namedDesign.evidence!.call({ operation: "patch", repository: "design" }),
+      "+api changed",
+    );
     yield* fs.writeFileString(`${api}/a.txt`, "api base\n");
     const repaired = yield* snapshots.prepare({
       cwd: api,
@@ -248,6 +425,18 @@ it.live("reviews a frozen working tree without changing HEAD, index or user file
     const patch = yield* fs.readFileString(patchPath!);
     assert.include(patch, "+last change");
     assert.isAbove(new TextEncoder().encode(patch).byteLength, 256_000);
+    const evidence = large.evidence!;
+    yield* evidence.call({ operation: "manifest" });
+    yield* evidence.call({ operation: "patch", limit: 4 });
+    yield* evidence.call({ operation: "patch", limit: 4 });
+    assert.isTrue(Exit.isFailure(yield* Effect.exit(evidence.assertComplete)));
+    assert.strictEqual((yield* evidence.statistics).coverage?.patches[0]?.read, 4);
+    let nextOffset: number | null = 4;
+    while (nextOffset !== null) {
+      const page = decodePage(yield* evidence.call({ operation: "patch", offset: nextOffset }));
+      nextOffset = page.nextOffset;
+    }
+    yield* evidence.assertComplete;
     assert.strictEqual(yield* fs.readFileString(`${large.cwd}/a.txt`), largeContent);
     yield* fs.writeFileString(`${cwd}/a.txt`, "newer user work\n");
     assert.include(yield* fs.readFileString(patchPath!), "+last change");

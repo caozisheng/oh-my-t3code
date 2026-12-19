@@ -69,6 +69,7 @@ const codexMcpServerOffFlags = (names: ReadonlyArray<string>) =>
       : ["--config", `mcp_servers.${name}.enabled=false`],
   );
 const encodeJsonString = Schema.encodeEffect(Schema.fromJsonString(Schema.Unknown));
+const decodeJson = Schema.decodeUnknownEffect(Schema.Json);
 const decodeDiagnosticEvent = Schema.decodeUnknownOption(
   Schema.fromJsonString(
     Schema.Struct({
@@ -370,6 +371,7 @@ export const makeCodexTextGeneration = Effect.fn("makeCodexTextGeneration")(func
     attachments,
     investigate,
     onDiagnostics,
+    evidence,
   }: TextGenerationOperations.Request<S>): Effect.fn.Return<
     S["Type"],
     TextGenerationError,
@@ -384,7 +386,13 @@ export const makeCodexTextGeneration = Effect.fn("makeCodexTextGeneration")(func
     };
     const collectDiagnostics = operation === "generateLocalReview";
     const report = () =>
-      collectDiagnostics && onDiagnostics ? onDiagnostics({ ...diagnostics }) : Effect.void;
+      collectDiagnostics && onDiagnostics
+        ? Effect.gen(function* () {
+            if (evidence)
+              diagnostics.evidence = { protocol: "v1", ...(yield* evidence.statistics) };
+            yield* onDiagnostics({ ...diagnostics });
+          })
+        : Effect.void;
     return yield* Effect.gen(function* () {
       yield* report();
       const imagePaths = yield* materializeImageAttachments(attachments);
@@ -428,6 +436,12 @@ export const makeCodexTextGeneration = Effect.fn("makeCodexTextGeneration")(func
           requestedModel;
         // The selection's options were chosen for the requested model and may not fit a fallback.
         const fellBack = matchedModel === undefined && model !== requestedModel;
+        if (evidence && fellBack)
+          return yield* new TextGenerationError({
+            operation,
+            detail:
+              "The selected model is unavailable for the dedicated review. Select an available reviewer and retry.",
+          });
         const launchArgs = resolveCodexLaunchArgs(effectiveConfig.launchArgs, effectiveEnvironment);
         const reasoningEffort =
           (fellBack
@@ -489,6 +503,61 @@ export const makeCodexTextGeneration = Effect.fn("makeCodexTextGeneration")(func
             compareSemverVersions(strictConfigVersion, "0.161.0") >= 0);
         // A launch-arg mcp_servers={...} table replaces ours and can re-enable dotted names.
         const launchArgsSetMcpTable = execLaunchArgs.some((arg) => /\bmcp_servers\s*=/.test(arg));
+        if (evidence) {
+          const { runCodexReview } = yield* Effect.tryPromise({
+            try: () => import("./CodexReviewRunner.ts"),
+            catch: (cause) =>
+              new TextGenerationError({
+                operation,
+                detail: "Could not load the dedicated review runtime.",
+                cause,
+              }),
+          });
+          diagnostics.phase = "investigation";
+          yield* report();
+          const response = yield* runCodexReview({
+            binaryPath: binary,
+            environment: env,
+            args: [
+              ...(mcpServersOff ? ["--config", mcpServersOff] : []),
+              ...execLaunchArgs,
+              ...CODEX_NO_PLUGIN_ARGS,
+              ...(mcpServersOff && launchArgsSetMcpTable ? ["--config", mcpServersOff] : []),
+              ...codexMcpServerOffFlags(enabledMcpServers),
+              ...(disableDaybreak ? ["--config", "daybreak=false"] : []),
+              ...(serviceTier ? ["--config", `service_tier="${serviceTier}"`] : []),
+            ],
+            model,
+            effort: reasoningEffort,
+            prompt,
+            outputSchema: yield* decodeJson(toJsonSchemaObject(outputSchemaJson)).pipe(
+              Effect.mapError(
+                (cause) =>
+                  new TextGenerationError({
+                    operation,
+                    detail: "Could not encode the review output schema.",
+                    cause,
+                  }),
+              ),
+            ),
+            evidence,
+            onEvent: () => {
+              diagnostics.eventsObserved = Math.min(1_000_000, diagnostics.eventsObserved + 1);
+            },
+          });
+          diagnostics.evidence = { protocol: "v1", ...(yield* evidence.statistics) };
+          yield* fileSystem.writeFileString(outputPath, response).pipe(
+            Effect.mapError(
+              (cause) =>
+                new TextGenerationError({
+                  operation,
+                  detail: "Could not collect the dedicated review result.",
+                  cause,
+                }),
+            ),
+          );
+          return;
+        }
         const spawnCommand = yield* resolveSpawnCommand(
           binary,
           [

@@ -19,6 +19,23 @@ export const LocalReviewDiagnostics = Schema.Struct({
   commandsFailed: Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 1_000_000 })),
   eventsObserved: Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 1_000_000 })),
   eventsTruncated: Schema.Boolean,
+  evidence: Schema.optionalKey(
+    Schema.Struct({
+      protocol: Schema.Literal("v1"),
+      reads: Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 2000 })),
+      bytes: Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 32_000_000 })),
+      complete: Schema.Boolean,
+      coverage: Schema.optionalKey(
+        Schema.Struct({
+          manifest: Schema.Struct({ read: Schema.Int, total: Schema.Int }),
+          patches: Schema.Array(
+            Schema.Struct({ repository: Schema.String, read: Schema.Int, total: Schema.Int }),
+          ).check(Schema.isMaxLength(32)),
+          binaries: Schema.Struct({ read: Schema.Int, total: Schema.Int }),
+        }),
+      ),
+    }),
+  ),
   refusal: Schema.optionalKey(Schema.Literals(["policy", "sandbox", "permission", "approval"])),
   refusalSource: Schema.optionalKey(Schema.Literals(["command_output", "cli_error"])),
   failure: Schema.optionalKey(

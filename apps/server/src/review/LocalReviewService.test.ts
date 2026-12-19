@@ -10,6 +10,7 @@ import {
   ProjectId,
   ThreadId,
   RunId,
+  TextGenerationError,
   type OrchestrationV2ThreadShell,
 } from "@t3tools/contracts";
 import * as ThreadManagement from "../orchestration-v2/ThreadManagementService.ts";
@@ -47,6 +48,9 @@ it.effect(
       let snapshotVersion = "v1";
       let invalidResolution = false;
       let inspectionBlocked = false;
+      let evidenceUnread = false;
+      let withEvidence = false;
+      let documentFinding = false;
       let awaitCancellation = false;
       const cancellableStarted = yield* Deferred.make<void>();
       const layer = Reviews.layer.pipe(
@@ -105,6 +109,44 @@ it.effect(
                   version: snapshotVersion,
                   context: "A fixed diff",
                   paths: ["a.ts"],
+                  ...(documentFinding
+                    ? {
+                        repositories: [
+                          {
+                            key: "root",
+                            cwd: "/project",
+                            version: snapshotVersion,
+                            checkout: "/snapshot",
+                          },
+                        ],
+                      }
+                    : {}),
+                  ...(evidenceUnread || withEvidence
+                    ? {
+                        evidence: {
+                          version: snapshotVersion,
+                          tool: {
+                            name: "review_evidence",
+                            description: "Read evidence",
+                            inputSchema: {},
+                          },
+                          call: () => Effect.succeed("{}"),
+                          statistics: Effect.succeed({
+                            reads: evidenceUnread ? 0 : 1,
+                            bytes: evidenceUnread ? 0 : 1,
+                            complete: !evidenceUnread,
+                          }),
+                          assertComplete: evidenceUnread
+                            ? Effect.fail(
+                                new TextGenerationError({
+                                  operation: "generateLocalReview",
+                                  detail: "Evidence was not read.",
+                                }),
+                              )
+                            : Effect.void,
+                        },
+                      }
+                    : {}),
                 }),
               isCurrent: () => Effect.succeed(true),
               isGitRepository: () => Effect.succeed(true),
@@ -123,6 +165,14 @@ it.effect(
                     eventsObserved: 1,
                     commandsFailed: inspectionBlocked ? 1 : 0,
                     eventsTruncated: false,
+                    ...(input.evidence
+                      ? {
+                          evidence: {
+                            protocol: "v1" as const,
+                            ...(yield* input.evidence.statistics),
+                          },
+                        }
+                      : {}),
                     ...(inspectionBlocked ? { refusal: "policy" as const } : {}),
                   }) ?? Effect.void
                 );
@@ -148,10 +198,22 @@ it.effect(
                       Effect.andThen(Deferred.await(answer)),
                     )
                   : Effect.succeed({
-                      verdict: inspectionBlocked ? ("blocked" as const) : ("approve" as const),
+                      verdict: inspectionBlocked
+                        ? ("blocked" as const)
+                        : documentFinding
+                          ? ("request_changes" as const)
+                          : ("approve" as const),
                       inspectionComplete: !inspectionBlocked,
                       summary: "No new problems",
-                      findings: [],
+                      findings: documentFinding
+                        ? [
+                            {
+                              severity: "risk" as const,
+                              body: "Truncation destroys the previous document on failure.",
+                              repository: "design",
+                            },
+                          ]
+                        : [],
                       ...(invalidResolution
                         ? { resolvedFindingIds: ["unknown-finding"] }
                         : resolvedId
@@ -343,6 +405,53 @@ it.effect(
         );
         yield* reviews.awaitResult({ threadId, reviewId: revised.id });
         assert.strictEqual(calls, beforeChangedDesign + 1);
+        documentFinding = true;
+        const designInRepository = yield* reviews.start({
+          ...created,
+          requestId: "design-repository",
+          target: { kind: "design", text: "Truncate before replacement" },
+        });
+        const designResult = yield* reviews.awaitResult({
+          threadId,
+          reviewId: designInRepository.id,
+        });
+        assert.strictEqual(designResult.status, "completed");
+        assert.strictEqual(designResult.verdict, "request_changes");
+        documentFinding = false;
+        withEvidence = true;
+        snapshotVersion = "v1";
+        const beforeEvidence = calls;
+        const upgraded = yield* reviews.start(
+          { ...created, requestId: "evidence-cache-upgrade", previousReviewId: final.id },
+          "automatic",
+        );
+        const freshEvidence = yield* reviews.awaitResult({ threadId, reviewId: upgraded.id });
+        assert.strictEqual(freshEvidence.verdict, "approve");
+        assert.strictEqual(calls, beforeEvidence + 1);
+        assert.strictEqual(freshEvidence.diagnostics?.evidence?.complete, true);
+        const cachedEvidence = yield* reviews.start(
+          { ...created, requestId: "evidence-cache-reuse", previousReviewId: upgraded.id },
+          "automatic",
+        );
+        assert.strictEqual(
+          (yield* reviews.awaitResult({ threadId, reviewId: cachedEvidence.id })).diagnostics
+            ?.evidence?.complete,
+          true,
+        );
+        assert.strictEqual(calls, beforeEvidence + 1);
+        withEvidence = false;
+        evidenceUnread = true;
+        const uninspected = yield* reviews.start({
+          ...created,
+          requestId: "unread-approval",
+          previousReviewId: retry.id,
+        });
+        const rejectedApproval = yield* reviews.awaitResult({ threadId, reviewId: uninspected.id });
+        assert.strictEqual(rejectedApproval.status, "failed");
+        assert.strictEqual(rejectedApproval.failure, "blocked");
+        assert.strictEqual(rejectedApproval.verdict, null);
+        assert.strictEqual(rejectedApproval.findings[0]?.id, completed.findings[0]?.id);
+        evidenceUnread = false;
         inspectionBlocked = true;
         const denied = yield* reviews.start({
           ...created,

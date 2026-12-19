@@ -275,6 +275,34 @@ it.layer(layerCodexTextGenerationTest)("CodexTextGeneration", (it) => {
         }),
     ),
   );
+  it.effect("does not substitute a different model for an evidence review", () =>
+    withFakeCodexEnv(
+      { output: "", models: ["other-model"], defaultModel: "other-model" },
+      (textGeneration) =>
+        Effect.gen(function* () {
+          const error = yield* textGeneration
+            .generateLocalReview({
+              cwd: process.cwd(),
+              projectCwd: process.cwd(),
+              kind: "changes",
+              intent: "Review",
+              context: "Pinned checkout",
+              modelSelection: DEFAULT_TEST_MODEL_SELECTION,
+              evidence: {
+                version: "test",
+                tool: { name: "review_evidence", description: "Read", inputSchema: {} },
+                call: () => Effect.succeed("{}"),
+                assertComplete: Effect.void,
+                statistics: Effect.succeed({ reads: 0, bytes: 0, complete: false }),
+              },
+            })
+            .pipe(Effect.flip);
+          expect(error.detail).toBe(
+            "The selected model is unavailable for the dedicated review. Select an available reviewer and retry.",
+          );
+        }),
+    ),
+  );
   it.effect("kills a stalled exec CLI when its request is interrupted", () =>
     Effect.gen(function* () {
       const probe = yield* makeProcessProbe;
