@@ -6,16 +6,20 @@ import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 import * as Digest from "effect/crypto/Digest";
 import type * as Scope from "effect/Scope";
+import { ChildProcessSpawner } from "effect/process";
 import { CheckpointRef, LocalReviewError, type LocalReviewTarget } from "@t3tools/contracts";
 import * as Checkpoints from "../checkpointing/CheckpointStore.ts";
 import * as Git from "../vcs/GitVcsDriver.ts";
 import * as Config from "../config.ts";
+import type { ReviewEvidence } from "@t3tools/provider-core/server/reviewEvidence";
+import { makeLocalReviewEvidence } from "./LocalReviewEvidence.ts";
 
 interface Snapshot {
   readonly cwd: string;
   readonly version: string;
   readonly context: string;
   readonly paths: ReadonlyArray<string>;
+  readonly evidence?: ReviewEvidence;
   readonly repositories?: ReadonlyArray<{
     readonly key: string;
     readonly cwd: string;
@@ -25,6 +29,22 @@ interface Snapshot {
 }
 
 const encodePaths = Schema.encodeEffect(Schema.fromJsonString(Schema.Array(Schema.String)));
+const binaryObject = Schema.Struct({
+  oid: Schema.String,
+  mode: Schema.String,
+  size: Schema.String,
+});
+const encodeBinaryMetadata = Schema.encodeEffect(
+  Schema.fromJsonString(
+    Schema.Array(
+      Schema.Struct({
+        path: Schema.String,
+        base: Schema.NullOr(binaryObject),
+        head: Schema.NullOr(binaryObject),
+      }),
+    ),
+  ),
+);
 const MAX_INVENTORY_BYTES = 4_000_000;
 
 export interface ReviewRepositoryTarget {
@@ -59,6 +79,13 @@ const make = Effect.gen(function* () {
   const path = yield* Path.Path;
   const config = yield* Config.ServerConfig;
   const digest = yield* Digest.Digest;
+  const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
+  const prepareEvidence = (input: Parameters<typeof makeLocalReviewEvidence>[0]) =>
+    makeLocalReviewEvidence(input).pipe(
+      Effect.provideService(FileSystem.FileSystem, fs),
+      Effect.provideService(Git.GitVcsDriver, git),
+      Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner),
+    );
   const boundContext = Effect.fn("LocalReviewSnapshot.boundContext")(function* (context: string) {
     if (new TextEncoder().encode(context).byteLength <= 256_000) return context;
     const contextPath = yield* fs.makeTempFileScoped({
@@ -89,6 +116,7 @@ const make = Effect.gen(function* () {
           operation: "LocalReviewSnapshot.prepare",
           cwd,
           args,
+          env: { GIT_NO_REPLACE_OBJECTS: "1" },
           ...options,
           maxOutputBytes: 256_000,
           appendTruncationMarker: true,
@@ -209,7 +237,78 @@ const make = Effect.gen(function* () {
               .pipe(Effect.mapError((cause) => new LocalReviewError({ reason: "snapshot", cause })))
           : `Full patch: ${patchPath}\nThe patch is too large to inline. Read the complete patch in chunks and inspect the pinned checkout before reaching a verdict. You can also use git diff --no-ext-diff --no-textconv ${base} ${head} -- <path> in the pinned checkout to inspect individual files.\nChanged paths: ${yield* encodePaths(paths).pipe(Effect.mapError((cause) => new LocalReviewError({ reason: "snapshot", cause })))}`;
       if (binaryPaths.length > 0) {
-        patchContext += `\n\nBinary changes: ${yield* encodePaths(binaryPaths).pipe(Effect.mapError((cause) => new LocalReviewError({ reason: "snapshot", cause })))}\nThe text patch does not include binary contents. Inspect these paths with appropriate read-only tools and the pinned Git versions; do not silently skip them. If required binary evidence cannot be inspected, report blocked with inspectionComplete=false.`;
+        const rawPath = path.join(directory, "binary-objects.list");
+        yield* execute([
+          "diff",
+          "--no-ext-diff",
+          "--no-textconv",
+          "--no-renames",
+          "--raw",
+          "--no-abbrev",
+          "-z",
+          `--output=${rawPath}`,
+          base,
+          head,
+          "--",
+        ]);
+        const raw = (yield* readInventory(rawPath)).split("\0");
+        const selected = new Set(binaryPaths);
+        const entries: Array<{
+          path: string;
+          baseMode: string;
+          headMode: string;
+          baseOid: string;
+          headOid: string;
+        }> = [];
+        for (let index = 0; index < raw.length - 1; index += 2) {
+          const filePath = raw[index + 1]!;
+          if (!selected.has(filePath)) continue;
+          const match = /^:(\d{6}) (\d{6}) ([a-f0-9]+) ([a-f0-9]+) [A-Z]$/.exec(raw[index]!);
+          if (!match) return yield* new LocalReviewError({ reason: "incomplete" });
+          entries.push({
+            path: filePath,
+            baseMode: match[1]!,
+            headMode: match[2]!,
+            baseOid: match[3]!,
+            headOid: match[4]!,
+          });
+        }
+        if (entries.length !== binaryPaths.length)
+          return yield* new LocalReviewError({ reason: "incomplete" });
+        const objectIds = [
+          ...new Set(entries.flatMap((entry) => [entry.baseOid, entry.headOid])),
+        ].filter((oid) => !/^0+$/.test(oid));
+        const sizes = new Map<string, string>();
+        // Only metadata enters stdout; batches keep even large inventories below its cap.
+        for (let offset = 0; offset < objectIds.length; offset += 512) {
+          const batch = objectIds.slice(offset, offset + 512);
+          const result = yield* execute(["cat-file", "--batch-check"], {
+            stdin: `${batch.join("\n")}\n`,
+          });
+          const lines = result.stdout.trim().split("\n");
+          if (result.stdoutTruncated || lines.length !== batch.length)
+            return yield* new LocalReviewError({ reason: "incomplete" });
+          for (const [index, line] of lines.entries()) {
+            const match = /^([a-f0-9]+) blob (\d+)$/.exec(line.trim());
+            if (!match || match[1] !== batch[index])
+              return yield* new LocalReviewError({ reason: "incomplete" });
+            sizes.set(match[1]!, match[2]!);
+          }
+        }
+        const object = (oid: string, mode: string) =>
+          /^0+$/.test(oid) ? null : { oid, mode, size: sizes.get(oid)! };
+        const metadataPath = path.join(directory, "binary-metadata.json");
+        const metadata = yield* encodeBinaryMetadata(
+          entries.map((entry) => ({
+            path: entry.path,
+            base: object(entry.baseOid, entry.baseMode),
+            head: object(entry.headOid, entry.headMode),
+          })),
+        ).pipe(Effect.mapError((cause) => new LocalReviewError({ reason: "snapshot", cause })));
+        yield* fs
+          .writeFileString(metadataPath, metadata)
+          .pipe(Effect.mapError((cause) => new LocalReviewError({ reason: "snapshot", cause })));
+        patchContext += `\n\nBinary changes: ${yield* encodePaths(binaryPaths).pipe(Effect.mapError((cause) => new LocalReviewError({ reason: "snapshot", cause })))}\nBinary metadata: ${metadataPath}\nRead this complete JSON file in chunks. Each path has pinned base/head object IDs, Git modes and byte sizes (decimal strings); null means absent at that version. The text patch omits binary payloads. Inspect the metadata, related source and asset integration; metadata alone does not establish content correctness. Do not print raw binary to command output or capture whole blobs with git show, git cat-file -p, execSync or spawnSync. For required content checks, use format-aware read-only tools with bounded textual output. For a base or deleted blob, stream git cat-file blob <oid> into a read-only inspector that consumes the stream and emits only the needed bounded result; never buffer the full blob in a command wrapper. Use the pinned checkout for head content. Output limits such as ENOBUFS are not permission denials; retry with bounded output within the same read-only permissions. If required evidence remains inaccessible, report blocked with inspectionComplete=false; never bypass policy or permission denials.`;
       }
     }
     yield* Effect.addFinalizer(() =>
@@ -231,6 +330,7 @@ const make = Effect.gen(function* () {
       context:
         target.kind === "design" ? target.text : `Pinned range ${base}..${head}\n\n${patchContext}`,
       paths,
+      source: { key: "root", checkout, base, head, paths, binaryPaths, patchPath },
     };
   });
   const isCurrent: LocalReviewSnapshot["Service"]["isCurrent"] = Effect.fn(
@@ -245,6 +345,7 @@ const make = Effect.gen(function* () {
         operation: "LocalReviewSnapshot.isCurrent",
         cwd,
         args: ["diff", "--quiet", reviewed, ref, "--"],
+        env: { GIT_NO_REPLACE_OBJECTS: "1" },
         allowNonZeroExit: true,
       });
       return result.exitCode === 0;
@@ -261,17 +362,28 @@ const make = Effect.gen(function* () {
       yield* fs
         .writeFileString(path.join(cwd, "DESIGN.md"), input.target.text)
         .pipe(Effect.mapError((cause) => new LocalReviewError({ reason: "snapshot", cause })));
+      const version = `design:${yield* digest.digestHex(Digest.sha256, new TextEncoder().encode(input.target.text))}`;
       return {
         cwd,
-        version: `design:${yield* digest.digestHex(Digest.sha256, new TextEncoder().encode(input.target.text))}`,
+        version,
         context: input.target.text,
         paths: [],
+        evidence: yield* prepareEvidence({
+          version,
+          repositories: [],
+          design: input.target.text,
+        }).pipe(Effect.mapError((cause) => new LocalReviewError({ reason: "snapshot", cause }))),
       };
     }
     if (!input.repositories) {
       const snapshot = yield* prepareOne({ ...input, includeUnchanged: input.allowEmpty === true });
       return {
         ...snapshot,
+        evidence: yield* prepareEvidence({
+          version: snapshot.version,
+          repositories: [snapshot.source],
+          ...(input.target.kind === "design" ? { design: input.target.text } : {}),
+        }).pipe(Effect.mapError((cause) => new LocalReviewError({ reason: "snapshot", cause }))),
         context: yield* boundContext(snapshot.context).pipe(
           Effect.mapError((cause) => new LocalReviewError({ reason: "snapshot", cause })),
         ),
@@ -310,6 +422,14 @@ const make = Effect.gen(function* () {
             .join("\n\n");
     return {
       ...first.snapshot,
+      evidence: yield* prepareEvidence({
+        version: first.snapshot.version,
+        repositories: all.map(({ repository, snapshot }) => ({
+          ...snapshot.source,
+          key: repository.key,
+        })),
+        ...(input.target.kind === "design" ? { design: input.target.text } : {}),
+      }).pipe(Effect.mapError((cause) => new LocalReviewError({ reason: "snapshot", cause }))),
       context: yield* boundContext(context).pipe(
         Effect.mapError((cause) => new LocalReviewError({ reason: "snapshot", cause })),
       ),

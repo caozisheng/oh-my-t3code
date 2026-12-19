@@ -7,11 +7,13 @@ import type {
   TextGenerationError,
   LocalReviewOutput,
   LocalReviewDiagnostics,
+  LocalReviewFinding,
 } from "@t3tools/contracts";
 import type * as Duration from "effect/Duration";
 import type * as Effect from "effect/Effect";
 
 import type { TextGenerationPolicy } from "./textGenerationPolicy.ts";
+import type { ReviewEvidence } from "./reviewEvidence.ts";
 import type { ChangeProducer, ThreadTitleForkSource } from "./textGenerationPrompts.ts";
 
 export interface CommitMessageGenerationInput {
@@ -132,6 +134,8 @@ export interface ProviderTextGeneration {
     readonly kind: "design" | "changes";
     readonly intent: string;
     readonly context: string;
+    readonly evidence?: ReviewEvidence;
+    readonly previousFindings?: ReadonlyArray<LocalReviewFinding>;
     readonly modelSelection: ModelSelection;
     readonly projectId?: ProjectId;
     readonly onDiagnostics?: (diagnostics: LocalReviewDiagnostics) => Effect.Effect<void>;

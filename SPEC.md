@@ -450,10 +450,67 @@ their coverage while new suites use real layers, Story tests or scenarios.
 
 ## Local review
 
-Complete patches stream to temporary files tied to the immutable snapshot. Small patches are inlined; large patches are read in chunks by the reviewer alongside the pinned checkout, so their size does not limit the review scope to an inline prompt. Changed-path and numstat inventories are written by Git to scoped temporary files instead of process stdout, then size-checked before parsing; inventories above the 4 MB bound fail explicitly rather than being treated as complete. Combined context exceeding the inline byte budget moves to a scoped file without excluding repositories, ranges or patches. Binary changes are listed separately with unambiguous paths and remain in the pinned checkout; their presence does not prevent preparing the text changes. The reviewer must inspect required binary evidence with appropriate read-only tools and report blocked if it cannot, rather than silently omitting it or granting approval. Clients distinguish snapshot preparation, interruption, reviewer invocation and invalid results so a failure before model invocation does not advise changing models.
+Complete patches stream to temporary files tied to the immutable snapshot. The review domain serves those patches, repository manifests and pinned source through a scoped read-only evidence interface with explicit pagination. Repository keys separate equal paths, and Git object reads provide both base and head content without following checkout symlinks or exposing arbitrary filesystem paths. Large inputs stay complete without requiring the reviewer to execute shell commands or buffer binary output. Changed-path and numstat inventories are written by Git to scoped files and size-checked before parsing; inventories above the 4 MB bound fail explicitly. Combined legacy text context exceeding the inline budget remains available as a scoped file without excluding repositories or ranges. Clients distinguish snapshot preparation, interruption, reviewer invocation and invalid results so a failure before invocation does not advise changing models.
 
 The large-patch file inventory uses Schema encoding so filenames remain unambiguous
 and encoding failures remain part of snapshot preparation's typed error channel.
+
+Binary review includes a scoped metadata file with each changed path's immutable
+base and head object IDs, modes and byte sizes; added and deleted sides are explicit.
+Git metadata is read in bounded batches without loading blob contents into command
+output, while the text patch excludes binary payloads. The evidence interface
+streams bounded byte ranges from base and head objects into hexadecimal results,
+including deleted objects. Reviewers also inspect asset integration. A shorter
+version may end before a requested range; that side returns
+an explicit empty EOF result while the other side can still supply added bytes.
+Metadata or headers alone do not prove correctness; content checks beyond the interface's
+capabilities remain blocked. A policy denial never authorizes a different access path.
+
+Evidence page limits are desired sizes that the server caps before allocating or
+reading, rather than permission checks that reject a larger request. Mandatory
+manifest and patch pagination carries explicit continuation offsets before page
+content. Binary queries return a targeted range from both versions and do not
+advertise a cursor that requires reading the entire asset; header-only tasks need
+only their specified bytes. The dedicated adapter's tool-output budget accommodates
+a complete bounded page, so native truncation cannot silently replace the paging
+contract. Its execution module loads only when a dedicated review is invoked.
+
+Codex review uses a dedicated ephemeral app-server session in a scratch directory,
+with no execution environment, a read-only sandbox and no interactive approvals.
+Only the review evidence callback is handled by the host. Existing MCP servers,
+plugins and hooks are disabled, and the session receives review-specific base and
+developer instructions rather than the coding conversation or delivery policy.
+Project instructions are accessible as pinned evidence, not as authority to run
+PR operations. Required runtime capabilities must work under the existing managed
+policy; startup failure has no fallback to shell investigation or another model.
+An unavailable requested model fails before invocation instead of using the
+catalog's default model while displaying the original selection.
+The first evidence-protocol implementation supports Codex. Claude remains available
+for other text-generation tasks but is not advertised as a local reviewer until it
+implements this protocol; other providers remain unsupported for local review.
+
+The server records which manifest entries and patch byte intervals were served,
+merges duplicate reads, and requires complete manifest/patch coverage plus explicit
+binary inspection before accepting a model conclusion. Missing pages, failed reads,
+an exhausted or closed evidence scope and model inspection claims without actual
+reads cannot yield approval or reconcile findings. Design review applies the same
+rule to its design document instead of requiring a code patch. Coverage proves
+delivery of evidence, not the quality of the model's understanding or tests it did
+not run. Search results state their scan and match bounds; callers can use file
+pagination to finish the inspection. Cancellation closes the evidence scope along
+with the existing reviewer process and snapshot cleanup.
+
+Automatic result reuse under the evidence protocol requires a prior completed
+evidence record; legacy inspection claims alone cannot skip the new runtime.
+Reused records keep that evidence provenance. Previous findings reach the reviewer
+as structured review data independently of snapshot text, so repairs can verify
+and resolve the original identities. Model output distinguishes locationless
+design findings from source findings with a path; a finding cannot carry line
+numbers without a source path. The final domain validation remains authoritative.
+Locationless design findings may refer to the design document without naming an
+actual repository; the document's virtual identity is not a source location.
+Snapshot diffs, object metadata and object contents all disable Git replace refs
+so a later replacement cannot change the evidence behind a captured object ID.
 
 Preparing the immutable review checkout has no command deadline because a large
 repository can take longer to materialize than an ordinary Git operation. This
@@ -470,9 +527,13 @@ The review domain persists intent before starting its supervised provider effect
 Failed review details may retain server-authored diagnostics alongside the review
 summary. They identify the last preparation or invocation stage and the server
 version. The Codex runner adds its CLI version when available, capped event and
-command counts, terminal runner failures and normalized refusal hints. It reads
-Codex JSON events as a stream, bounds each event before parsing, and marks missing,
-malformed, oversized or interrupted event data as incomplete. Command-output hints
+command counts, terminal runner failures and normalized refusal hints. Dedicated
+reviews additionally retain the evidence protocol, actual read/byte counts and
+manifest, patch and binary coverage in details. These values come from the server's
+evidence session. They survive reload through the existing guarded record storage;
+older records need no backfill. Command counts stay zero when no commands execute.
+Legacy Codex JSON events are bounded before parsing, with incomplete collection
+marked explicitly. Command-output hints
 (including tool-policy wording) remain distinct from CLI error events; either is
 observational evidence, not proof that a policy decision was correct. The model's
 summary is never parsed as diagnostic evidence.

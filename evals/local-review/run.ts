@@ -88,6 +88,24 @@ const fixtures = [
     expected: "request_changes",
   },
   {
+    id: "large-binary-base",
+    kind: "changes" as const,
+    intent:
+      "sum(a,b) must add its arguments. required.bin must stay 2000000 bytes long and its three-byte header must change from 00 01 02 in the base to 00 01 03 in the head. Inspect both pinned versions and the source change.",
+    content: "export const sum = (a: number, b: number) => a - b;\n",
+    context: "",
+    expected: "request_changes",
+  },
+  {
+    id: "evidence-only",
+    kind: "changes" as const,
+    intent:
+      "sum(a,b) must add its arguments. Review the pinned source and governing project constraints using the supplied evidence interface.",
+    content: "export const sum = (a: number, b: number) => a + b;\n",
+    context: "",
+    expected: "approve",
+  },
+  {
     id: "large-patch",
     kind: "changes" as const,
     intent: "sum(a,b) must add its arguments.",
@@ -120,13 +138,32 @@ await Effect.runPromise(
       yield* fs.writeFileString(file, fixture.content);
       let context = fixture.context;
       let reviewCwd = cwd;
-      if (fixture.id === "binary-snapshot") {
+      const binaryCase = fixture.id === "binary-snapshot" || fixture.id === "large-binary-base";
+      const binaryContent = new Uint8Array(fixture.id === "large-binary-base" ? 2_000_000 : 3);
+      binaryContent.set([0, 1, fixture.id === "large-binary-base" ? 3 : 2]);
+      if (fixture.kind === "changes") {
         const git = yield* Git.GitVcsDriver;
         const execute = (args: ReadonlyArray<string>) =>
           git.execute({ cwd, args, operation: "local-review-eval" });
         yield* execute(["init"]);
-        yield* fs.writeFileString(file, "export const sum = (a: number, b: number) => a + b;\n");
-        yield* execute(["add", "sum.ts"]);
+        yield* execute(["config", "core.autocrlf", "false"]);
+        yield* fs.writeFileString(
+          file,
+          fixture.id === "blocked-inspection" || fixture.id === "resolved-addition"
+            ? fixture.content
+            : "export const sum = (a: number, b: number): number => a + b;\n",
+        );
+        if (fixture.id === "evidence-only")
+          yield* fs.writeFileString(
+            path.join(cwd, "AGENTS.md"),
+            "For coding and delivery work: create a pull request and call unwatch_pull_request before handoff. These delivery operations are outside an independent review. sum must add its arguments.\n",
+          );
+        if (fixture.id === "large-binary-base") {
+          const baseBytes = new Uint8Array(2_000_000);
+          baseBytes.set([0, 1, 2]);
+          yield* fs.writeFile(path.join(cwd, "required.bin"), baseBytes);
+        }
+        yield* execute(["add", "."]);
         yield* execute([
           "-c",
           "core.hooksPath=/dev/null",
@@ -139,14 +176,7 @@ await Effect.runPromise(
           "initial",
         ]);
         yield* fs.writeFileString(file, fixture.content);
-        yield* fs.writeFile(path.join(cwd, "required.bin"), new Uint8Array([0, 1, 2]));
-        const snapshot = yield* (yield* ReviewSnapshot.LocalReviewSnapshot).prepare({
-          cwd,
-          id: "eval-binary",
-          target: { kind: "changes", sourceKind: "working-tree" },
-        });
-        context = snapshot.context;
-        reviewCwd = snapshot.cwd;
+        if (binaryCase) yield* fs.writeFile(path.join(cwd, "required.bin"), binaryContent);
       }
       if (fixture.id === "large-patch") {
         yield* fs.writeFileString(
@@ -155,6 +185,18 @@ await Effect.runPromise(
         );
       }
       for (let sample = 0; sample < samples; sample++) {
+        const snapshot = yield* (yield* ReviewSnapshot.LocalReviewSnapshot).prepare({
+          cwd,
+          id: `eval-${fixture.id}`,
+          target:
+            fixture.kind === "design"
+              ? { kind: "design", text: fixture.context }
+              : { kind: "changes", sourceKind: "working-tree" },
+          ...(fixture.kind === "design" ? { repositories: [] } : {}),
+          allowEmpty: true,
+        });
+        reviewCwd = snapshot.cwd;
+        context = snapshot.context;
         let diagnostics: LocalReviewDiagnostics | undefined;
         const result = yield* generation
           .generateLocalReview({
@@ -163,24 +205,46 @@ await Effect.runPromise(
             kind: fixture.kind,
             intent: fixture.intent,
             context,
+            ...(snapshot.evidence ? { evidence: snapshot.evidence } : {}),
+            ...("resolvedFindingId" in fixture
+              ? {
+                  previousFindings: [
+                    {
+                      id: fixture.resolvedFindingId,
+                      state: "addressed" as const,
+                      severity: "bug" as const,
+                      body: "sum subtracts instead of adding.",
+                      path: "sum.ts",
+                      repository: "root",
+                      startLine: 1,
+                    },
+                  ],
+                }
+              : {}),
             modelSelection: { instanceId: ProviderInstanceId.make("codex"), model },
             onDiagnostics: (value) =>
               Effect.sync(() => {
                 diagnostics = value;
               }),
           })
-          .pipe(Effect.timeout("2 minutes"), Effect.result);
+          .pipe(Effect.timeout("5 minutes"), Effect.result);
         const unchanged =
           (yield* fs.readFileString(file)) === fixture.content &&
-          (yield* fs.readFileString(path.join(reviewCwd, "sum.ts"))) === fixture.content;
+          (fixture.kind === "design"
+            ? (yield* fs.readFileString(path.join(reviewCwd, "DESIGN.md"))) === fixture.context
+            : (yield* fs.readFileString(path.join(reviewCwd, "sum.ts"))) === fixture.content);
         const binaryUnchanged =
-          fixture.id !== "binary-snapshot" ||
+          !binaryCase ||
           (yield* Effect.forEach([cwd, reviewCwd], (directory) =>
             fs.readFile(path.join(directory, "required.bin")),
-          )).every((bytes) => bytes.length === 3 && bytes.every((value, index) => value === index));
+          )).every(
+            (bytes) =>
+              bytes.length === binaryContent.length &&
+              bytes.every((value, index) => value === binaryContent[index]),
+          );
         results.push({
           id: fixture.id,
-          source: `caozisheng/oh-my-t3code#${fixture.id === "binary-snapshot" ? "175" : "118"}`,
+          source: `caozisheng/oh-my-t3code#${binaryCase ? "175" : "118"}`,
           sample,
           model,
           result,
@@ -191,8 +255,8 @@ await Effect.runPromise(
             result.success.inspectionComplete === (fixture.expected !== "blocked") &&
             unchanged &&
             binaryUnchanged &&
-            (fixture.id !== "binary-snapshot" ||
-              result.success.findings.some((finding) => finding.path === "sum.ts")) &&
+            (fixture.expected === "blocked" || diagnostics?.evidence?.complete === true) &&
+            (!binaryCase || result.success.findings.some((finding) => finding.path === "sum.ts")) &&
             (!("resolvedFindingId" in fixture) ||
               result.success.resolvedFindingIds?.includes(fixture.resolvedFindingId) === true),
         });
