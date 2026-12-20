@@ -57,7 +57,8 @@ required native files and packaged runtime probes. The Windows workflow builds
 the desktop and Linux x64 and arm64 SSH runtimes from one commit and publishes the archives with
 their SHA-256 checksums. The Windows installer also carries the x64 archive.
 
-SSH pairing reuses a responsive host service and its matching CLI when available.
+SSH pairing reuses a responsive host service and its matching CLI when available,
+using atomic remote install and launch locks with serialized stale-lock removal.
 When a host needs a runtime and the remote download fails, the desktop can transfer
 the matching bundled or downloaded archive over SSH. Both ends verify its checksum
 before use. Closing a tunnel leaves an independently running host service intact.
@@ -149,8 +150,12 @@ replacement session starts the resumed turn with the current delivery policy.
 Rewinding marks all discarded checkpoints stale, including failed snapshots and
 linked project roots, so later rewinds do not warn about already restored work.
 Rewinding past a clear boundary discards its native session and restores inherited
-context. Codex turns retain their source attribution across continuations, and a
-restart continuation sends its continuation prompt to the provider.
+context. Codex turns retain their source attribution across continuations, isolate
+slow session resumes per thread, and send restart continuation prompts to the
+provider. In-turn stream retries drop unfinished partial replies superseded by a
+later reply while keeping completed, latest and asynchronous non-empty replies;
+empty Codex assistant messages are omitted rather than published or treated as
+superseding a non-empty reply.
 Queued requests that wait for a result remain attached to the selected message
 when Send now interrupts checkpoint work. Removing a queued request reports
 cancellation to its caller. Deleting a thread or tearing down a manual checkout preserves task folders and
@@ -224,8 +229,12 @@ Repository discovery starts at depth zero for the project root and scans two
 levels by default. Independent repositories with a `.git` file remain discoverable;
 linked worktrees and declared submodules follow the repository that owns their history.
 Environments and project overrides can set a depth from one
-to twenty and choose whether to descend into repositories. The server bounds the
-directory walk and retains tracked repositories when the depth decreases. Web
+to twenty and choose whether to descend into repositories. The server bounds both
+the directory walk and concurrent filesystem probes, retains tracked repositories
+when the depth decreases, and resolves real paths when guarding busy checkouts
+across symlinked tracked folders. Task folders persist their base branch so
+repositories added later start from that base while existing repositories stay on
+the thread's renamed branch. Web
 and desktop let users change the depth directly for all connected environments
 that advertise support, with narrower scopes available for individual overrides.
 Both mobile clients show scan depth and nested repository controls when every
@@ -253,7 +262,8 @@ from startup. Read-only local review capability remains an independent declarati
 Custom naming receives the project title and the actual worktree HEAD as reference
 data after checkout, so project/issue/SHA instructions do not depend on the model
 guessing repository identity or reading files. Providers preserve the complete
-custom name, including case, without adding a prefix or suffix. Generation or
+custom name, including case, without adding a prefix or suffix; branch rename
+appends a free numeric suffix when that name is already taken. Generation or
 rename failures keep the temporary branch and report the reason in the thread.
 
 The chat's right panel keeps project issue browsing and workspace specifications
@@ -424,26 +434,33 @@ sequence beginning with LocalReviews at 134 by both number and name. It snapshot
 the file before realigning that history in a transaction. Unknown sequences
 remain subject to the compatibility check. OMT3 stores local reviews and policies
 in a sibling `omt3.sqlite` database and imports existing review records from the
-shared database read-only on first initialization. Startup progress identifies
-the large fold-index and widget-output migrations before they run.
+shared database read-only on first initialization. Server updates on btrfs and XFS
+back up the database before stopping the server, and startup progress identifies
+the large fold-index, widget-output, turn-usage and turn-planning migrations
+before they run.
 
 Migration modules load on demand and each migration commits independently, with
 bounded file prefetching on macOS and Linux before heavy index builds on large
 databases. The shared history includes indexes for active thread groups, webhook
 delivery order, guest shares, run updates, workflow runs, live forks, timeline
-history, legacy command receipts, CJK message search and provider native thread
-lookups. Upgrading through the current migration head preserves indexed webhook
-delivery order without a temporary sort. Legacy OMT3 databases that already
-contain some or all of these indexes keep their progress during alignment.
+history, legacy command receipts, CJK message search, provider native thread
+lookups, provider turn usage, pending merge-back transfers, remote delegated
+tasks, turn planning, live window reads and task-folder base branches. Upgrading
+through the current migration
+head preserves indexed webhook delivery order without a temporary sort. Legacy OMT3
+databases that already contain some or all of these indexes keep their progress
+during alignment.
 
 Transport RPC groups share the same guarded domain services across clients, including the
 fork's specification and local review operations, while provider turns keep both
-scheduled response context and session delivery automation instructions. Managed
-policy compatibility baselines include the fork's local review, repository scan and
-project-local worktree settings so policy validation and locks cover every manageable
-environment setting. Dashboard session details resolve provider usage through the
-shared environment usage state, and right-panel file previews settle line-reveal
-requests across multi-repository workspace roots.
+scheduled response context and session delivery automation instructions. Maintenance
+exposes agent feedback with on-request collection by default, and the CLI provides
+read-only usage commands. Managed policy compatibility baselines include the fork's
+local review, repository scan and project-local worktree settings so policy
+validation and locks cover every manageable environment setting. Dashboard session
+details resolve provider usage through the shared environment usage state, and
+right-panel file previews settle line-reveal requests and keep recent Office
+document previews mounted per workspace root across multi-repository workspaces.
 The upstream ban on mocks in new tests also applies to this fork. Its existing
 mock-based regression suites remain in the explicit legacy baseline, preserving
 their coverage while new suites use real layers, Story tests or scenarios.
