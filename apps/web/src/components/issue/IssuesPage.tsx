@@ -637,6 +637,7 @@ function IssuesView({
   const issuesAvailable = issuesSupported && (!projectContext || capableEnvironments.length > 0);
   const listBody: ReactNode = !issuesAvailable ? (
     <PullRequestsUnavailableState
+      icon={<IssueGlyph.issue />}
       title={gt`Issues unavailable`}
       error={gt`Update this environment's T3 Code server to browse issues.`}
     />
@@ -644,6 +645,8 @@ function IssuesView({
     <PullRequestListGhost ariaLabel={gt`Loading issues`} />
   ) : noneAnswered && list.error ? (
     <PullRequestsUnavailableState
+      icon={<IssueGlyph.issue />}
+      title={gt`Could not load issues`}
       error={list.error}
       onRetry={list.retry}
       refreshing={list.isPending}
