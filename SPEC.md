@@ -153,7 +153,9 @@ Rewinding past a clear boundary discards its native session and restores inherit
 context. Codex turns retain their source attribution across continuations, isolate
 slow session resumes per thread, and send restart continuation prompts to the
 provider. In-turn stream retries drop unfinished partial replies superseded by a
-later reply while keeping completed, latest and asynchronous replies.
+later reply while keeping completed, latest and asynchronous non-empty replies;
+empty Codex assistant messages are omitted rather than published or treated as
+superseding a non-empty reply.
 Queued requests that wait for a result remain attached to the selected message
 when Send now interrupts checkpoint work. Removing a queued request reports
 cancellation to its caller. Deleting a thread or tearing down a manual checkout preserves task folders and
