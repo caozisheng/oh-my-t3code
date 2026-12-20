@@ -57,7 +57,8 @@ required native files and packaged runtime probes. The Windows workflow builds
 the desktop and Linux x64 and arm64 SSH runtimes from one commit and publishes the archives with
 their SHA-256 checksums. The Windows installer also carries the x64 archive.
 
-SSH pairing reuses a responsive host service and its matching CLI when available.
+SSH pairing reuses a responsive host service and its matching CLI when available,
+using atomic remote install and launch locks with serialized stale-lock removal.
 When a host needs a runtime and the remote download fails, the desktop can transfer
 the matching bundled or downloaded archive over SSH. Both ends verify its checksum
 before use. Closing a tunnel leaves an independently running host service intact.
@@ -226,8 +227,12 @@ Repository discovery starts at depth zero for the project root and scans two
 levels by default. Independent repositories with a `.git` file remain discoverable;
 linked worktrees and declared submodules follow the repository that owns their history.
 Environments and project overrides can set a depth from one
-to twenty and choose whether to descend into repositories. The server bounds the
-directory walk and retains tracked repositories when the depth decreases. Web
+to twenty and choose whether to descend into repositories. The server bounds both
+the directory walk and concurrent filesystem probes, retains tracked repositories
+when the depth decreases, and resolves real paths when guarding busy checkouts
+across symlinked tracked folders. Task folders persist their base branch so
+repositories added later start from that base while existing repositories stay on
+the thread's renamed branch. Web
 and desktop let users change the depth directly for all connected environments
 that advertise support, with narrower scopes available for individual overrides.
 Both mobile clients show scan depth and nested repository controls when every
@@ -438,7 +443,8 @@ databases. The shared history includes indexes for active thread groups, webhook
 delivery order, guest shares, run updates, workflow runs, live forks, timeline
 history, legacy command receipts, CJK message search, provider native thread
 lookups, provider turn usage, pending merge-back transfers, remote delegated
-tasks, turn planning and live window reads. Upgrading through the current migration
+tasks, turn planning, live window reads and task-folder base branches. Upgrading
+through the current migration
 head preserves indexed webhook delivery order without a temporary sort. Legacy OMT3
 databases that already contain some or all of these indexes keep their progress
 during alignment.
