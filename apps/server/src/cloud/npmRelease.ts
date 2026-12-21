@@ -14,6 +14,7 @@ import * as Cache from "effect/Cache";
 import * as Context from "effect/Context";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
+import * as Exit from "effect/Exit";
 import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";
 import { HttpClient } from "effect/http";
@@ -40,10 +41,8 @@ export class NpmRelease extends Context.Service<
 
 export const make = Effect.fn("NpmRelease.make")(function* () {
   const http = yield* HttpClient.HttpClient;
-  const cache = yield* Cache.make({
-    capacity: 32,
-    timeToLive: Duration.minutes(1),
-    lookup: Effect.fn("NpmRelease.lookup")(
+  const cache = yield* Cache.makeWith(
+    Effect.fn("NpmRelease.lookup")(
       function* (spec: string) {
         const identity = parseForkReleaseVersion(spec)?.identity ?? spec;
         const endpoint = spec === "latest" ? "latest" : `tags/v${identity}`;
@@ -102,7 +101,11 @@ export const make = Effect.fn("NpmRelease.make")(function* () {
             }),
       ),
     ),
-  });
+    {
+      capacity: 32,
+      timeToLive: (exit) => (Exit.isSuccess(exit) ? Duration.minutes(1) : Duration.zero),
+    },
+  );
   return NpmRelease.of({
     get: Effect.fn("NpmRelease.get")(function* (input) {
       const { spec } = yield* decodeInput(input).pipe(

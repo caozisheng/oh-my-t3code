@@ -123,6 +123,11 @@ track and compares core versions across tracks, so a cached build below the
 requested target cannot be reported ready to install. Linux URL handlers preserve
 the launching installation's T3CODE_HOME alongside the fork's display name.
 
+Server release discovery keeps OMT3's stable GitHub release source and validates
+its compatibility metadata. Successful lookups, including an absent release,
+are cached briefly; failed requests expire immediately so a retry can recover
+without waiting for the successful-result cache lifetime.
+
 Android APK releases identify builds by mobile application version and source commit.
 Different commits publish to distinct tags even when the app version is unchanged.
 Retries reuse the matching release and replace its APK asset; new releases remain
@@ -445,7 +450,8 @@ databases. The shared history includes indexes for active thread groups, webhook
 delivery order, guest shares, run updates, workflow runs, live forks, timeline
 history, legacy command receipts, CJK message search, provider native thread
 lookups, provider turn usage, pending merge-back transfers, remote delegated
-tasks, turn planning, live window reads and task-folder base branches. Upgrading
+tasks, turn planning, live window reads, task-folder base branches, deleted
+worktrees, pull request watch candidates and remote results. Upgrading
 through the current migration
 head preserves indexed webhook delivery order without a temporary sort. Legacy OMT3
 databases that already contain some or all of these indexes keep their progress
