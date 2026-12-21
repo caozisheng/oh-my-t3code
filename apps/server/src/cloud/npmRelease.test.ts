@@ -75,12 +75,16 @@ it.effect.each([404, 403, 500])("handles GitHub HTTP %s without falling back to 
         return Effect.succeed(HttpClientResponse.fromWeb(request, new Response("", { status })));
       }),
     );
-    if (status === 404) expect(yield* service.get({ spec: "latest" })).toBeNull();
-    else
-      expect(yield* service.get({ spec: "latest" }).pipe(Effect.flip)).toBeInstanceOf(
-        ServerNpmReleaseError,
-      );
-    expect(requests).toEqual([`${releaseUrl}/latest`]);
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      if (status === 404) expect(yield* service.get({ spec: "latest" })).toBeNull();
+      else
+        expect(yield* service.get({ spec: "latest" }).pipe(Effect.flip)).toBeInstanceOf(
+          ServerNpmReleaseError,
+        );
+    }
+    expect(requests).toEqual(
+      status === 404 ? [`${releaseUrl}/latest`] : [`${releaseUrl}/latest`, `${releaseUrl}/latest`],
+    );
   }),
 );
 
