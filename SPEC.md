@@ -67,9 +67,13 @@ Windows standalone CLI distributions are built manually from the selected Git re
 on a Windows x64 runner. The ZIP includes the embedded Node runtime, web client,
 resource monitor and native runtime dependencies so the target machine needs no
 Node.js or npm installation. Provider CLIs and their authentication remain external.
-Before artifact upload, the extracted package must report the expected version and
-serve its web client with an empty `PATH`. These unsigned builds are retained as
-Actions artifacts for 30 days and do not publish releases or desktop updater feeds.
+Before publication, the extracted package must report the expected version and
+serve its web client with an empty `PATH`. Windows CLI release publishes the
+unsigned ZIP under `cli-windows-v<version>.<sha8>`, bound to the full source commit.
+New releases remain drafts until upload succeeds; retries replace the matching
+release's ZIP and reject a mismatched tag. CLI releases never replace the repository's
+latest release or its desktop updater feed. Actions artifacts remain available for
+30 days alongside the published release.
 
 GitHub Release identities combine the corresponding upstream application version
 and exactly eight source commit characters with a dot, such as `0.1.15.01234567`.
@@ -582,6 +586,11 @@ Automatic review and automatic repair are opt-in through Local review settings. 
 ### Review boundaries
 
 Transport handlers decode, authorize and call domain service methods. Review execution, snapshots, findings and repair coordination stay on the owning environment; remote clients and relay connections use the same RPC and subscriptions. Coding providers and reviewer providers are independent. A reviewer must actually support read-only investigation; unsupported selections fail rather than silently selecting a different provider.
+
+Manual review controls show the pending start request and display a rejected request
+in the review panel even when no review record was created. Shared client error
+messages explain missing checkpoint history and offer explicit alternative review
+ranges; a failed start remains retryable without implying that inspection began.
 
 Environment and project Local review settings select the session reviewer and automation policy; project settings override environment defaults. Retired thread overrides no longer affect this policy, and legacy attempts to save an override fail explicitly while resetting one remains supported. The review policy is persisted as one complete settings value so sparse default removal cannot discard fields required to reload it. Reviewer fallback models use the same project scope as the policy. Changes retains its AI review entry, manual model and range selection, and explicit start action. Automation switches and repair limits live in Settings instead of the review panel. Web and desktop session details, command palette and the configurable review.open keyboard command open that same review panel. Results show progress, verdict and failure states, outstanding findings by severity, file locations and finding actions; cancellation, repair and re-review remain available. Review history keeps earlier attempts inspectable. Design cards retain explicit read-only review with a per-invocation reviewer choice. Mobile keeps manual change review controls and displays the same result distinctions; Nitro UI consumes the shared server policy without a new configuration surface. Mobile findings open the owning repository's file and line through the existing file viewer.
 

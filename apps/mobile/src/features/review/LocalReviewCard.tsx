@@ -1,4 +1,9 @@
 import { useAtomValue } from "@effect/atom-react";
+import { localReviewErrorMessage } from "@t3tools/client-runtime/errors";
+import {
+  atomCommandFailureMessage,
+  squashAtomCommandFailure,
+} from "@t3tools/client-runtime/state/runtime";
 import {
   AuthFilesystemReadScope,
   type ScopedThreadRef,
@@ -36,6 +41,8 @@ export function LocalReviewCard({
   const m = useMessages();
   const navigation = useNavigation();
   const [expanded, setExpanded] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [startError, setStartError] = useState<string | null>(null);
   const [modelOverride, setModelOverride] = useState<{
     context: string;
     inherited: ModelSelection;
@@ -95,9 +102,11 @@ export function LocalReviewCard({
   if (modelOverride && !hasOverride) setModelOverride(null);
   const selection = hasOverride ? modelOverride.value : inherited;
   const running = latest?.status === "queued" || latest?.status === "running";
-  const submit = (rereview = false) => {
-    if (!selection || !thread) return;
-    void start({
+  const submit = async (rereview = false) => {
+    if (!selection || !thread || busy) return;
+    setStartError(null);
+    setBusy(true);
+    const result = await start({
       environmentId: threadRef.environmentId,
       input: {
         threadId: threadRef.threadId,
@@ -114,6 +123,12 @@ export function LocalReviewCard({
               : { kind: "changes", sourceKind: source },
       },
     });
+    setBusy(false);
+    if (result._tag === "Failure")
+      setStartError(
+        localReviewErrorMessage(squashAtomCommandFailure(result), m) ??
+          atomCommandFailureMessage(result, m),
+      );
   };
   return (
     <View className="gap-2 border-b border-border px-4 py-3">
@@ -188,10 +203,12 @@ export function LocalReviewCard({
           ) : null}
           <Button
             size="compact"
-            label={gt`Start review`}
+            label={busy ? gt`Starting review…` : gt`Start review`}
+            loading={busy}
             disabled={!allowed || !selection || running}
-            onPress={() => submit()}
+            onPress={() => void submit()}
           />
+          {startError ? <Text accessibilityRole="alert">{startError}</Text> : null}
           {running && latest ? (
             <Button
               size="compact"
@@ -375,8 +392,9 @@ export function LocalReviewCard({
             <Button
               size="compact"
               label={gt`Review again`}
+              loading={busy}
               disabled={!allowed}
-              onPress={() => submit(true)}
+              onPress={() => void submit(true)}
             />
           ) : null}
           {latest?.verdict === "request_changes" && !running ? (
