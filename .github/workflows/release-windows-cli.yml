@@ -1,18 +1,18 @@
-name: Windows CLI build
+name: Windows CLI release
 
 on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
-  group: windows-cli-build-${{ github.ref }}
+  group: windows-cli-release
   cancel-in-progress: false
 
 jobs:
   build:
-    name: Build standalone Windows x64 CLI
+    name: Release standalone Windows x64 CLI
     runs-on: windows-2022
     timeout-minutes: 90
     defaults:
@@ -36,8 +36,11 @@ jobs:
           $upstreamVersion = (Get-Content apps/server/package.json -Raw | ConvertFrom-Json).version
           if ($upstreamVersion -notmatch '^\d+\.\d+\.\d+$') { throw 'Expected a stable upstream version' }
           $version = "$upstreamVersion-g$($commit.Substring(0, 8))"
+          $releaseVersion = "$upstreamVersion.$($commit.Substring(0, 8))"
           $name = "t3-$version-win32-x64"
           "version=$version" >> $env:GITHUB_OUTPUT
+          "release-version=$releaseVersion" >> $env:GITHUB_OUTPUT
+          "tag=cli-windows-v$releaseVersion" >> $env:GITHUB_OUTPUT
           "commit=$commit" >> $env:GITHUB_OUTPUT
           "name=$name" >> $env:GITHUB_OUTPUT
           "archive=release/windows-cli/$name.zip" >> $env:GITHUB_OUTPUT
@@ -93,7 +96,41 @@ jobs:
           compression-level: 0
           retention-days: 30
 
-      - name: Summarize build
+      - name: Publish CLI distribution to GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BUILD_COMMIT: ${{ steps.build.outputs.commit }}
+          CLI_ARCHIVE: ${{ steps.build.outputs.archive }}
+          RELEASE_TAG: ${{ steps.build.outputs.tag }}
+          RELEASE_VERSION: ${{ steps.build.outputs.release-version }}
+        run: |
+          if (-not (Test-Path -LiteralPath $env:CLI_ARCHIVE -PathType Leaf)) { throw 'CLI archive was not generated' }
+          $tag = $env:RELEASE_TAG
+          $title = "Oh-My-T3code Windows CLI $env:RELEASE_VERSION"
+          $releaseId = gh api --paginate "repos/$env:GITHUB_REPOSITORY/releases?per_page=100" --jq ".[] | select(.tag_name == `"$tag`") | .id"
+          if ($LASTEXITCODE -ne 0) { throw 'Could not check existing CLI releases' }
+          if (-not $releaseId) {
+            gh release create $tag --repo $env:GITHUB_REPOSITORY --target $env:BUILD_COMMIT --title $title --notes 'Unsigned standalone Windows x64 CLI. Extract the ZIP and keep t3.exe beside client/, resource-monitor/ and node_modules/, then run .\t3.exe serve. Node.js and npm are not required. Install and sign in to your coding provider separately.' --draft --latest=false
+            if ($LASTEXITCODE -ne 0) { throw "Could not create draft CLI release $tag" }
+          } else {
+            $release = gh api "repos/$env:GITHUB_REPOSITORY/releases/$releaseId" | ConvertFrom-Json
+            if ($LASTEXITCODE -ne 0) { throw 'Could not read the existing CLI release' }
+            if ($release.draft) {
+              if ($release.target_commitish -ne $env:BUILD_COMMIT) { throw 'CLI release draft does not match the full source commit' }
+            } else {
+              $tagCommit = gh api "repos/$env:GITHUB_REPOSITORY/commits/$tag" --jq .sha
+              if ($LASTEXITCODE -ne 0 -or $tagCommit -ne $env:BUILD_COMMIT) { throw 'CLI release tag does not match the full source commit' }
+            }
+          }
+          gh release upload $tag "$env:CLI_ARCHIVE" --repo $env:GITHUB_REPOSITORY --clobber
+          if ($LASTEXITCODE -ne 0) { throw "Could not upload CLI archive to $tag" }
+          gh release edit $tag --repo $env:GITHUB_REPOSITORY --draft=false --prerelease=false --latest=false
+          if ($LASTEXITCODE -ne 0) { throw "Could not publish CLI release $tag" }
+          $releaseUrl = gh release view $tag --repo $env:GITHUB_REPOSITORY --json url --jq .url
+          if ($LASTEXITCODE -ne 0) { throw "Could not resolve CLI release URL for $tag" }
+          "Release: $releaseUrl" >> $env:GITHUB_STEP_SUMMARY
+
+      - name: Summarize release
         env:
           BUILD_VERSION: ${{ steps.build.outputs.version }}
           BUILD_COMMIT: ${{ steps.build.outputs.commit }}
@@ -102,4 +139,4 @@ jobs:
           "Version: $env:BUILD_VERSION" >> $env:GITHUB_STEP_SUMMARY
           "Commit: $env:BUILD_COMMIT" >> $env:GITHUB_STEP_SUMMARY
           "Archive: $env:CLI_ARCHIVE" >> $env:GITHUB_STEP_SUMMARY
-          'Download the artifact and extract the CLI ZIP. Keep t3.exe beside client/, resource-monitor/ and node_modules/, then run .\t3.exe serve. Node.js and npm are not required on the target machine. Install and sign in to your coding provider separately.' >> $env:GITHUB_STEP_SUMMARY
+          'Download the CLI ZIP from GitHub Releases and extract it. Keep t3.exe beside client/, resource-monitor/ and node_modules/, then run .\t3.exe serve. Node.js and npm are not required on the target machine. Install and sign in to your coding provider separately.' >> $env:GITHUB_STEP_SUMMARY
