@@ -79,6 +79,20 @@ Security**. New releases remain drafts until both files upload successfully and
 are published with `--latest=false`, preserving the Windows stable update release.
 This workflow provides manual downloads; it does not promote a macOS updater feed.
 
+## Windows standalone CLI builds (this fork)
+
+Run **Actions → Windows CLI build → Run workflow** and select the source branch.
+The workflow builds an unsigned Windows x64 distribution with the pinned Node
+runtime, web client, resource monitor and native runtime dependencies. It extracts
+the ZIP and checks the version and server startup with an empty `PATH` before
+uploading the package as an Actions artifact, retained for 30 days.
+
+Download the artifact, then extract the enclosed `t3-<version>-win32-x64.zip`.
+Keep `t3.exe`, `client/`, `resource-monitor/` and `node_modules/` together and run
+`.\t3.exe serve` in PowerShell. The target machine does not need Node.js or npm;
+coding providers still need to be installed and signed in separately. This workflow
+does not publish a GitHub Release or change the desktop update feed.
+
 ## Windows payload topology and update validation
 
 This fork's `.github/workflows/release-windows.yml` publishes stable releases to `caozisheng/oh-my-t3code`; nightly updates and the update-channel selector are disabled. Its release title and `v<identity>` tag use the checked-out upstream desktop version and eight source commit characters, for example `0.1.15.01234567`. Dispatch it on `main`; the internal app version is the corresponding legal SemVer `0.1.15-g01234567`. A leading `g` keeps all-numeric SHAs with leading zeroes valid. Publication requires a fast-forward from the previous stable release. Retries retain the exact version and full commit and replace the same release's assets.
