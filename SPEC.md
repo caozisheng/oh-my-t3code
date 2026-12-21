@@ -67,9 +67,13 @@ Windows standalone CLI distributions are built manually from the selected Git re
 on a Windows x64 runner. The ZIP includes the embedded Node runtime, web client,
 resource monitor and native runtime dependencies so the target machine needs no
 Node.js or npm installation. Provider CLIs and their authentication remain external.
-Before artifact upload, the extracted package must report the expected version and
-serve its web client with an empty `PATH`. These unsigned builds are retained as
-Actions artifacts for 30 days and do not publish releases or desktop updater feeds.
+Before publication, the extracted package must report the expected version and
+serve its web client with an empty `PATH`. Windows CLI release publishes the
+unsigned ZIP under `cli-windows-v<version>.<sha8>`, bound to the full source commit.
+New releases remain drafts until upload succeeds; retries replace the matching
+release's ZIP and reject a mismatched tag. CLI releases never replace the repository's
+latest release or its desktop updater feed. Actions artifacts remain available for
+30 days alongside the published release.
 
 GitHub Release identities combine the corresponding upstream application version
 and exactly eight source commit characters with a dot, such as `0.1.15.01234567`.
