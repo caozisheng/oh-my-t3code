@@ -1,4 +1,9 @@
 import { useAtom, useAtomValue } from "@effect/atom-react";
+import { localReviewErrorMessage } from "@t3tools/client-runtime/errors";
+import {
+  atomCommandFailureMessage,
+  squashAtomCommandFailure,
+} from "@t3tools/client-runtime/state/runtime";
 import {
   AuthFilesystemReadScope,
   DEFAULT_SERVER_SETTINGS,
@@ -77,6 +82,7 @@ export function LocalReviewPanel({
   );
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [startError, setStartError] = useState<string | null>(null);
   const config = useAtomValue(serverEnvironment.configValueAtom(threadRef.environmentId));
   const canStart = useAtomValue(
     reviewEnvironment.startReview.permissionAtom(threadRef.environmentId),
@@ -166,6 +172,7 @@ export function LocalReviewPanel({
     runs.data?.some((run) => run.status === "queued" || run.status === "running") ?? false;
   const submit = async (target?: LocalReviewTarget) => {
     if (!selected || busy || !instructions.trim()) return;
+    setStartError(null);
     setBusy(true);
     const result = await start({
       environmentId: threadRef.environmentId,
@@ -195,6 +202,11 @@ export function LocalReviewPanel({
     });
     setBusy(false);
     if (result._tag === "Success") setSelectedId(result.value.id);
+    else
+      setStartError(
+        localReviewErrorMessage(squashAtomCommandFailure(result), m) ??
+          atomCommandFailureMessage(result, m),
+      );
   };
   const reviewForm = (
     <div className="flex flex-col gap-3">
@@ -289,6 +301,7 @@ export function LocalReviewPanel({
       <div className="flex flex-wrap gap-2">
         <Button
           size="xs"
+          aria-busy={busy}
           disabled={
             !canStart ||
             busy ||
@@ -299,7 +312,9 @@ export function LocalReviewPanel({
             (!design && source === "commit" && !/^[0-9a-f]{40,64}$/.test(baseRef))
           }
           onClick={() => void submit()}
-        >{gt`Start review`}</Button>
+        >
+          {busy ? gt`Starting review…` : gt`Start review`}
+        </Button>
       </div>
     </div>
   );
@@ -352,6 +367,12 @@ export function LocalReviewPanel({
             <p role="alert" className="text-xs text-destructive">
               {runs.error ?? details.error}
             </p>
+          ) : null}
+          {startError ? (
+            <Alert size="compact" variant="error" role="alert">
+              <AlertTitle>{gt`Review failed`}</AlertTitle>
+              <AlertDescription>{startError}</AlertDescription>
+            </Alert>
           ) : null}
           {latest ? (
             <div className="flex flex-col gap-2 text-xs">
@@ -568,8 +589,11 @@ export function LocalReviewPanel({
                   size="xs"
                   variant="outline"
                   disabled={!canStart || busy}
+                  aria-busy={busy}
                   onClick={() => void submit(details.data?.target)}
-                >{gt`Review again`}</Button>
+                >
+                  {busy ? gt`Starting review…` : gt`Review again`}
+                </Button>
               ) : null}
             </div>
           ) : null}
