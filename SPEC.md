@@ -182,8 +182,9 @@ later reply while keeping completed, latest and asynchronous non-empty replies;
 empty Codex assistant messages are omitted rather than published or treated as
 superseding a non-empty reply.
 Queued requests that wait for a result remain attached to the selected message
-when Send now interrupts checkpoint work. Removing a queued request reports
-cancellation to its caller. Deleting a thread or tearing down a manual checkout preserves task folders and
+when Send now interrupts checkpoint work. Editing a queued message preserves its
+existing context mentions when the run starts and the edit returns to the composer.
+Removing a queued request reports cancellation to its caller. Deleting a thread or tearing down a manual checkout preserves task folders and
 nested worktrees still used by another thread, including archived threads, until
 those threads are deleted. Worktree handoffs resume automatically on the next turn,
 and environment moves interrupted by a restart resume once an archived thread is
