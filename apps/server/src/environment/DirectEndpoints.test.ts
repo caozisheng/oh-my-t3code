@@ -422,58 +422,63 @@ describe("DirectEndpoints Tailscale Serve", () => {
 });
 
 describe("DirectEndpoints over T3 Connect", () => {
-  effectIt.effect("opens a loopback server to private networks only while T3 Connect is on", () =>
-    Effect.gen(function* () {
-      const tunnelWanted = yield* Queue.unbounded<boolean>();
-      const listened = yield* Queue.unbounded<ReadonlyArray<string>>();
-      const service = yield* DirectEndpoints.make.pipe(
-        Effect.provide(
-          Layer.mergeAll(
-            Layer.effect(
-              ServerConfig.ServerConfig,
-              Effect.map(ServerConfig.ServerConfig, (config) => ({
-                ...config,
-                host: undefined,
-                loopbackByDefault: true,
-                tailscaleServeEnabled: false,
-              })),
-            ).pipe(Layer.provide(layerServeConfig("127.0.0.1"))),
-            Layer.succeed(ServerEnvironment.ServerEnvironment, {
-              getEnvironmentId: Effect.succeed(EnvironmentId.make("connect-test")),
-              getDescriptor: Effect.die("unused"),
-            }),
-            // Another process holds the port on the tailnet address.
-            layerConnect(Stream.fromQueue(tunnelWanted), (addresses) =>
-              Queue.offer(listened, addresses).pipe(
-                Effect.as(new Set(addresses.filter((address) => address === "192.168.1.10"))),
+  effectIt.effect.each([false, true])(
+    "opens private listeners only with T3 Connect (cloud VM: %s)",
+    (onCloudVm) =>
+      Effect.gen(function* () {
+        const tunnelWanted = yield* Queue.unbounded<boolean>();
+        const listened = yield* Queue.unbounded<ReadonlyArray<string>>();
+        const service = yield* DirectEndpoints.make.pipe(
+          Effect.provide(
+            Layer.mergeAll(
+              Layer.effect(
+                ServerConfig.ServerConfig,
+                Effect.map(ServerConfig.ServerConfig, (config) => ({
+                  ...config,
+                  host: undefined,
+                  loopbackByDefault: true,
+                  tailscaleServeEnabled: false,
+                })),
+              ).pipe(Layer.provide(layerServeConfig("127.0.0.1"))),
+              Layer.succeed(ServerEnvironment.ServerEnvironment, {
+                getEnvironmentId: Effect.succeed(EnvironmentId.make("connect-test")),
+                getDescriptor: Effect.die("unused"),
+              }),
+              // Another process holds the port on the tailnet address.
+              layerConnect(Stream.fromQueue(tunnelWanted), (addresses) =>
+                Queue.offer(listened, addresses).pipe(
+                  Effect.as(new Set(addresses.filter((address) => address === "192.168.1.10"))),
+                ),
+              ),
+              Layer.succeed(HostProcess.Platform, "darwin"),
+              Layer.succeed(HostProcess.NetworkInterfaces, () => INTERFACES),
+              Layer.succeed(DirectEndpoints.CloudMetadataProbe, Effect.succeed(onCloudVm)),
+              FileSystem.layerNoop({}),
+              layerTailscaleUp,
+              Layer.succeed(
+                HttpClient.HttpClient,
+                HttpClient.make((request) => Effect.succeed(serveProbeResponse(request, 200))),
               ),
             ),
-            Layer.succeed(HostProcess.Platform, "darwin"),
-            Layer.succeed(HostProcess.NetworkInterfaces, () => INTERFACES),
-            FileSystem.layerNoop({}),
-            layerTailscaleUp,
-            Layer.succeed(
-              HttpClient.HttpClient,
-              HttpClient.make((request) => Effect.succeed(serveProbeResponse(request, 200))),
-            ),
           ),
-        ),
-      );
-      expect(yield* service.resolve()).toEqual([]);
-      expect(yield* Queue.take(listened)).toEqual([]);
+        );
+        expect(yield* service.resolve()).toEqual([]);
+        expect(yield* Queue.take(listened)).toEqual([]);
 
-      // The listeners open with the link, before any device asks for an address.
-      yield* Queue.offer(tunnelWanted, true);
-      expect(yield* Queue.take(listened)).toEqual(["192.168.1.10", "100.101.102.103"]);
-      expect(yield* service.resolve()).toEqual([
-        { kind: "lan", httpBaseUrl: "http://192.168.1.10:3773/" },
-      ]);
-      yield* Queue.take(listened);
+        // The listeners open with the link, before any device asks for an address.
+        yield* Queue.offer(tunnelWanted, true);
+        expect(yield* Queue.take(listened)).toEqual(
+          onCloudVm ? ["100.101.102.103"] : ["192.168.1.10", "100.101.102.103"],
+        );
+        expect(yield* service.resolve()).toEqual(
+          onCloudVm ? [] : [{ kind: "lan", httpBaseUrl: "http://192.168.1.10:3773/" }],
+        );
+        yield* Queue.take(listened);
 
-      yield* Queue.offer(tunnelWanted, false);
-      expect(yield* Queue.take(listened)).toEqual([]);
-      expect(yield* service.resolve()).toEqual([]);
-    }),
+        yield* Queue.offer(tunnelWanted, false);
+        expect(yield* Queue.take(listened)).toEqual([]);
+        expect(yield* service.resolve()).toEqual([]);
+      }),
   );
 });
 

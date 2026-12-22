@@ -196,6 +196,11 @@ The Nitro client also provides its thread's activity view and title actions.
 Direct pairing of a route discovered through T3 Connect creates a renewable host
 pairing bound to the device's session key, so the route can survive relay outages.
 Signing out or switching Connect accounts removes these routes from the client.
+Loopback hosts linked through T3 Connect expose listeners on available private
+interfaces only while the link is enabled. Cloud metadata detection excludes the
+cloud provider's private LAN from discovery while retaining tailnet addresses;
+only addresses with a successful listener are advertised. Metadata probing is a
+host dependency so listener tests can cover both cloud and local environments.
 
 OMT3 builds use the public T3 Connect settings from the example configuration
 when no custom Clerk or relay settings are present. Builders can disable these
