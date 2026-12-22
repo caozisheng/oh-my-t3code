@@ -583,6 +583,7 @@ export const WS_METHODS = {
   projectsCreateNew: "projects.createNew",
   projectsCreateFromThread: "projects.createFromThread",
   threadsMoveWorkspace: "threads.moveWorkspace",
+  threadsIsolateWorktree: "threads.isolateWorktree",
 
   shellOpenInEditor: "shell.openInEditor",
 
@@ -1980,6 +1981,15 @@ const WsThreadsMoveWorkspaceRpc = Rpc.make(WS_METHODS.threadsMoveWorkspace, {
   error: Schema.Union([OrchestrationDispatchCommandError, EnvironmentAuthorizationError]),
 });
 
+const WsThreadsIsolateWorktreeRpc = Rpc.make(WS_METHODS.threadsIsolateWorktree, {
+  payload: Schema.Struct({ threadId: ThreadId }),
+  success: Schema.Struct({
+    worktreePath: TrimmedNonEmptyString,
+    setupError: Schema.NullOr(Schema.String),
+  }),
+  error: Schema.Union([OrchestrationDispatchCommandError, EnvironmentAuthorizationError]),
+});
+
 const WsShellOpenInEditorRpc = Rpc.make(WS_METHODS.shellOpenInEditor, {
   payload: LaunchEditorInput,
   error: Schema.Union([ExternalLauncherError, EnvironmentAuthorizationError]),
@@ -3092,6 +3102,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsProjectsCreateNewRpc,
   WsProjectsCreateFromThreadRpc,
   WsThreadsMoveWorkspaceRpc,
+  WsThreadsIsolateWorktreeRpc,
   WsProjectsWriteFileRpc,
   WsProjectsMutateRpc,
   WsShellOpenInEditorRpc,

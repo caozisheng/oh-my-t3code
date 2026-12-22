@@ -3919,6 +3919,7 @@
   "771498d98b72af60": "This thread will continue in an empty folder. Its conversation stays here.",
   "c2998382ff71411f": "The conversation stays with the thread. Files stay in their current folder.",
   "e9500a8df9584e76": "Current folder",
+  "53496a0f11cd1bf8": "Uncommitted and untracked files stay in the current checkout.",
   "6984eaf8ef935d1e": "Move thread",
   "db44555e00604086": ["Working for ", ["duration"]],
   "946012c2d263ccd3": "Thinking",

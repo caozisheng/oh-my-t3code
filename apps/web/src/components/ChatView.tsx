@@ -72,7 +72,10 @@ import {
 import { subagentRequest } from "@t3tools/client-runtime/state/threads";
 import { usePendingThreadRequests } from "./chat/usePendingThreadRequests";
 import { isScratchProject } from "@t3tools/client-runtime/state/projects";
-import { resolveWorktreeRepositorySelection } from "@t3tools/client-runtime/state/thread-repositories";
+import {
+  resolveWorktreeRepositorySelection,
+  threadCanIsolateWorktree,
+} from "@t3tools/client-runtime/state/thread-repositories";
 import { visibleThreadPullRequests } from "@t3tools/shared/threadPullRequests";
 import type { UsageLimitSourceSnapshots } from "@t3tools/contracts";
 import { feedbackBannerItem } from "./chat/ComposerFeedback";
@@ -89,7 +92,11 @@ import { useUsageLimitsPanel } from "./chat/useUsageLimitsPanel";
 import { useWorktreeSetup } from "./chat/useWorktreeSetup";
 import { useChatShortcuts } from "./chat/useChatShortcuts";
 import { threadCanStartHandoff } from "@t3tools/client-runtime/state/peerLinks";
-import { canMoveThreadWorkspaceAtom } from "../state/threadWorkspace";
+import {
+  canIsolateThreadWorktreeAtom,
+  canMoveThreadWorkspaceAtom,
+  openThreadWorkspaceDialog,
+} from "../state/threadWorkspace";
 import { MissingWorkspaceWarning } from "./chat/ThreadWorkspaceDialog";
 import { ChatBannerLane } from "./chat/ChatBannerLane";
 import * as Option from "effect/Option";
@@ -1445,6 +1452,7 @@ export default function ChatView(props: ChatViewProps) {
       : null;
   const activeProject = useProject(activeProjectRef);
   const canMoveWorkspace = useAtomValue(canMoveThreadWorkspaceAtom(environmentId));
+  const canIsolateWorktree = useAtomValue(canIsolateThreadWorktreeAtom(environmentId));
   const workspacePath = activeThread?.worktreePath ?? activeProject?.workspaceRoot;
   const missingPath = missingWorkspacePath(serverRuntime?.lastError);
   const workspaceError =
@@ -3599,6 +3607,9 @@ export default function ChatView(props: ChatViewProps) {
     if (compactDisabled) return;
     void sendStandaloneCommand("/compact", gt`Failed to compact context.`);
   };
+  const onCreateWorktreeStable = useStableCallback(() => {
+    if (activeThreadRef !== null) openThreadWorkspaceDialog(activeThreadRef, "new-worktree");
+  });
 
   const {
     getModelDisabledReason,
@@ -4834,6 +4845,17 @@ export default function ChatView(props: ChatViewProps) {
                     ? { onEnvironmentChange: onEnvironmentChangeStable }
                     : {})}
                   onEnvModeChange={onEnvModeChangeStable}
+                  onCreateWorktree={
+                    isServerThread &&
+                    workspaceLocked &&
+                    threadCanIsolateWorktree(activeThreadShell) &&
+                    canIsolateWorktree &&
+                    !activeEnvironmentUnavailable &&
+                    missingWorkspace === null
+                      ? onCreateWorktreeStable
+                      : undefined
+                  }
+                  createWorktreeBlocked={isWorking || isSendBusy || isPreparingWorktree}
                   envMode={envMode}
                   {...(canOverrideServerThreadEnvMode
                     ? {

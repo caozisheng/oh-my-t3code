@@ -3964,6 +3964,7 @@
   "771498d98b72af60": "Este hilo continuará en una carpeta vacía. La conversación se queda aquí.",
   "c2998382ff71411f": "La conversación sigue en el hilo. Los archivos se quedan en su carpeta actual.",
   "e9500a8df9584e76": "Carpeta actual",
+  "53496a0f11cd1bf8": "Los archivos sin confirmar y sin seguimiento permanecen en la copia de trabajo actual.",
   "6984eaf8ef935d1e": "Mover hilo",
   "db44555e00604086": ["Trabajando durante ", ["duration"]],
   "946012c2d263ccd3": "Pensando",
