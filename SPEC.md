@@ -12,6 +12,12 @@ files belong to the connected environment. Remote clients, relays and tunnels
 carry authenticated commands and state; they do not substitute their own local
 filesystem or credentials.
 
+Workspace editor saves compare the revisions the client read with the current file
+under a per-file lock, preserving a newer disk edit instead of overwriting it. A
+repeated save of the same content succeeds, and existing UTF-8 byte-order marks
+survive. Specification mutations keep their version checks and atomic replacement
+through the same workspace path boundaries.
+
 ## Application identity
 
 Desktop, web, and both mobile clients use `Oh-My-T3code` as the application display
@@ -125,8 +131,10 @@ update from the fork's releases page instead of invoking the installer. The Linu
 which selects x64; the workflow supplies version and output settings without
 repeating the command's architecture option.
 
-Desktop updates prepare downloads before asking to restart and bound automatic
-retries for repeated failed offers across restarts, persisting pending install
+Desktop updates offer available releases without automatically downloading them on
+metered connections; an explicit download remains available. They prepare downloads
+before asking to restart and bound automatic retries for repeated failed offers
+across restarts, persisting pending install
 and restart markers alongside packaged feed metadata. Installation consumes
 the prepared version without refreshing it to a newer release during confirmation;
 if its cached file is missing, recovery downloads a compatible version again.
@@ -174,8 +182,9 @@ later reply while keeping completed, latest and asynchronous non-empty replies;
 empty Codex assistant messages are omitted rather than published or treated as
 superseding a non-empty reply.
 Queued requests that wait for a result remain attached to the selected message
-when Send now interrupts checkpoint work. Removing a queued request reports
-cancellation to its caller. Deleting a thread or tearing down a manual checkout preserves task folders and
+when Send now interrupts checkpoint work. Editing a queued message preserves its
+existing context mentions when the run starts and the edit returns to the composer.
+Removing a queued request reports cancellation to its caller. Deleting a thread or tearing down a manual checkout preserves task folders and
 nested worktrees still used by another thread, including archived threads, until
 those threads are deleted. Worktree handoffs resume automatically on the next turn,
 and environment moves interrupted by a restart resume once an archived thread is
@@ -188,6 +197,11 @@ The Nitro client also provides its thread's activity view and title actions.
 Direct pairing of a route discovered through T3 Connect creates a renewable host
 pairing bound to the device's session key, so the route can survive relay outages.
 Signing out or switching Connect accounts removes these routes from the client.
+Loopback hosts linked through T3 Connect expose listeners on available private
+interfaces only while the link is enabled. Cloud metadata detection excludes the
+cloud provider's private LAN from discovery while retaining tailnet addresses;
+only addresses with a successful listener are advertised. Metadata probing is a
+host dependency so listener tests can cover both cloud and local environments.
 
 OMT3 builds use the public T3 Connect settings from the example configuration
 when no custom Clerk or relay settings are present. Builders can disable these
@@ -245,6 +259,8 @@ continually consuming background Git capacity.
 Repository discovery starts at depth zero for the project root and scans two
 levels by default. Independent repositories with a `.git` file remain discoverable;
 linked worktrees and declared submodules follow the repository that owns their history.
+Default discovery prunes ignored folders when their symlinks cannot change which
+repository is retained, and shares submodule declarations within each discovery.
 Environments and project overrides can set a depth from one
 to twenty and choose whether to descend into repositories. The server bounds both
 the directory walk and concurrent filesystem probes, retains tracked repositories
