@@ -14,6 +14,7 @@ import { HttpClient, HttpClientResponse } from "effect/http";
 import * as DesktopBackendPool from "../backend/DesktopBackendPool.ts";
 import * as DesktopConfig from "../app/DesktopConfig.ts";
 import * as DesktopEnvironment from "../app/DesktopEnvironment.ts";
+import * as DesktopNetworkCost from "../app/DesktopNetworkCost.ts";
 import * as ElectronPowerMonitor from "../electron/ElectronPowerMonitor.ts";
 import * as ElectronUpdater from "../electron/ElectronUpdater.ts";
 import * as ElectronWindow from "../electron/ElectronWindow.ts";
@@ -54,6 +55,7 @@ export interface UpdatesHarnessOptions {
   readonly wslBackend?: boolean;
   /** Public latest-release response for the stable Windows discovery path. */
   readonly latestRelease?: unknown;
+  readonly metered?: boolean;
 }
 
 export function makeHarness(options: UpdatesHarnessOptions = {}) {
@@ -367,6 +369,13 @@ export function makeHarness(options: UpdatesHarnessOptions = {}) {
       DesktopUpdatePolicy.layerTest(
         options.policy ?? { ...DesktopUpdatePolicy.unmanagedUpdatePolicy, allowNightly: true },
       ),
+    ),
+    Layer.provide(
+      Layer.succeed(DesktopNetworkCost.DesktopNetworkCost, {
+        isMetered: Effect.fn("DesktopNetworkCost.isMetered")(function* () {
+          return yield* Effect.succeed(options.metered === true);
+        }),
+      }),
     ),
     Layer.provideMerge(layerUpdater),
     Layer.provideMerge(layerPowerMonitor),

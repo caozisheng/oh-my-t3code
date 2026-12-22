@@ -12,6 +12,12 @@ files belong to the connected environment. Remote clients, relays and tunnels
 carry authenticated commands and state; they do not substitute their own local
 filesystem or credentials.
 
+Workspace editor saves compare the revisions the client read with the current file
+under a per-file lock, preserving a newer disk edit instead of overwriting it. A
+repeated save of the same content succeeds, and existing UTF-8 byte-order marks
+survive. Specification mutations keep their version checks and atomic replacement
+through the same workspace path boundaries.
+
 ## Application identity
 
 Desktop, web, and both mobile clients use `Oh-My-T3code` as the application display
@@ -125,8 +131,10 @@ update from the fork's releases page instead of invoking the installer. The Linu
 which selects x64; the workflow supplies version and output settings without
 repeating the command's architecture option.
 
-Desktop updates prepare downloads before asking to restart and bound automatic
-retries for repeated failed offers across restarts, persisting pending install
+Desktop updates offer available releases without automatically downloading them on
+metered connections; an explicit download remains available. They prepare downloads
+before asking to restart and bound automatic retries for repeated failed offers
+across restarts, persisting pending install
 and restart markers alongside packaged feed metadata. Installation consumes
 the prepared version without refreshing it to a newer release during confirmation;
 if its cached file is missing, recovery downloads a compatible version again.
@@ -245,6 +253,8 @@ continually consuming background Git capacity.
 Repository discovery starts at depth zero for the project root and scans two
 levels by default. Independent repositories with a `.git` file remain discoverable;
 linked worktrees and declared submodules follow the repository that owns their history.
+Default discovery prunes ignored folders when their symlinks cannot change which
+repository is retained, and shares submodule declarations within each discovery.
 Environments and project overrides can set a depth from one
 to twenty and choose whether to descend into repositories. The server bounds both
 the directory walk and concurrent filesystem probes, retains tracked repositories

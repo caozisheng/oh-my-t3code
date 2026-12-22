@@ -1,4 +1,5 @@
 import * as Dialog from "../../components/ui/Dialog";
+import { projectPanelPath } from "@t3tools/client-runtime/project-entry-path";
 import { type EnvironmentConnectionPhase } from "@t3tools/client-runtime/connection";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import { useRememberThreadProject } from "./useRememberThreadProject";
@@ -1014,7 +1015,7 @@ function ThreadRouteContent(
     const params = {
       environmentId: String(selectedThread.environmentId),
       threadId: String(selectedThread.id),
-      path: fileRoutePathSegments(path),
+      path: fileRoutePathSegments(projectPanelPath(path)),
     };
     navigation.navigate("ThreadFile", params);
   };
