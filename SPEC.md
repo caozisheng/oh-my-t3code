@@ -132,7 +132,8 @@ which selects x64; the workflow supplies version and output settings without
 repeating the command's architecture option.
 
 Desktop updates offer available releases without automatically downloading them on
-metered connections; an explicit download remains available. They prepare downloads
+metered connections or machines that the backend has not measured as always on; an explicit
+download remains available. They prepare downloads
 before asking to restart and bound automatic retries for repeated failed offers
 across restarts, persisting pending install
 and restart markers alongside packaged feed metadata. Installation consumes

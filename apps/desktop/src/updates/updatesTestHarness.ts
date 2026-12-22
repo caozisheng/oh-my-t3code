@@ -11,6 +11,7 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import { HttpClient, HttpClientResponse } from "effect/http";
 
+import * as DesktopAlwaysOn from "../backend/DesktopAlwaysOn.ts";
 import * as DesktopBackendPool from "../backend/DesktopBackendPool.ts";
 import * as DesktopConfig from "../app/DesktopConfig.ts";
 import * as DesktopEnvironment from "../app/DesktopEnvironment.ts";
@@ -56,6 +57,7 @@ export interface UpdatesHarnessOptions {
   /** Public latest-release response for the stable Windows discovery path. */
   readonly latestRelease?: unknown;
   readonly metered?: boolean;
+  readonly alwaysOn?: boolean;
 }
 
 export function makeHarness(options: UpdatesHarnessOptions = {}) {
@@ -369,6 +371,13 @@ export function makeHarness(options: UpdatesHarnessOptions = {}) {
       DesktopUpdatePolicy.layerTest(
         options.policy ?? { ...DesktopUpdatePolicy.unmanagedUpdatePolicy, allowNightly: true },
       ),
+    ),
+    Layer.provide(
+      Layer.succeed(DesktopAlwaysOn.DesktopAlwaysOn, {
+        isAlwaysOn: Effect.fn("DesktopAlwaysOn.isAlwaysOn")(function* () {
+          return yield* Effect.succeed(options.alwaysOn !== false);
+        }),
+      }),
     ),
     Layer.provide(
       Layer.succeed(DesktopNetworkCost.DesktopNetworkCost, {
