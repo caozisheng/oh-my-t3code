@@ -1,6 +1,7 @@
 import { useAtomValue } from "@effect/atom-react";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import { threadCanStartHandoff } from "@t3tools/client-runtime/state/peerLinks";
+import { threadCanIsolateWorktree } from "@t3tools/client-runtime/state/thread-repositories";
 import {
   isAtomCommandInterrupted,
   runAtomCommand,
@@ -8,6 +9,7 @@ import {
 } from "@t3tools/client-runtime/state/runtime";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
 import type { ProjectId } from "@t3tools/contracts";
+import { AsyncResult } from "effect/reactivity";
 import { msg } from "gt-i18n";
 import { useState } from "react";
 import { type StackNavigationProp, useNavigation, useRoute } from "nitro-ui-navigation";
@@ -15,13 +17,16 @@ import { Text, View } from "nitro-ui-renderer";
 
 import { m as mNow, useMessages } from "../../i18n/messages.ts";
 import type { DetailRoutes } from "../../routes.ts";
+import { useOptionalAtomValue } from "../../state/optionalAtom.ts";
 import { projectEnvironment } from "../../state/projects.ts";
 import { appAtomRegistry } from "../../state/registry.ts";
+import { serverEnvironment } from "../../state/server.ts";
 import {
   environmentProjects,
   environmentThreadShells,
   projectAtomOrNone,
 } from "../../state/threads.ts";
+import { vcsEnvironment } from "../../state/vcs.ts";
 import { Button } from "../../ui/Button.tsx";
 import { GroupedSection } from "../../ui/Grouped.tsx";
 import { Icon } from "../../ui/Icon.tsx";
@@ -29,7 +34,7 @@ import { Pressable } from "../../ui/Pressable.tsx";
 import { ProjectFavicon } from "../../ui/ProjectFavicon.tsx";
 import { ScrollPage } from "../../ui/ScrollPage.tsx";
 import { useTheme } from "../../ui/theme.ts";
-import { impactHaptic } from "../../ui/uikit.ts";
+import { impactHaptic, showAlert } from "../../ui/uikit.ts";
 import { type MissingWorkspaceState, useCanMoveThreadWorkspace } from "./useThreadWorkspace.ts";
 
 export function MissingWorkspaceCard(props: {
@@ -109,9 +114,7 @@ export function ThreadWorkspaceSheet() {
   const navigation = useNavigation<StackNavigationProp<DetailRoutes>>();
   const params = useRoute().params as DetailRoutes["ThreadWorkspace"];
   const { environmentId, threadId, mode } = params;
-  const thread = useAtomValue(
-    environmentThreadShells.threadWorkspaceAtom({ environmentId, threadId }),
-  );
+  const thread = useAtomValue(environmentThreadShells.threadShellAtom({ environmentId, threadId }));
   const current = useAtomValue(projectAtomOrNone(environmentId, thread?.projectId));
   const allProjects = useAtomValue(environmentProjects.projectsAtom);
   const projects = allProjects.filter(
@@ -121,7 +124,35 @@ export function ThreadWorkspaceSheet() {
       !project.isScratch &&
       (project.id !== thread?.projectId || thread.worktreePath !== null),
   );
-  const [selection, setSelection] = useState<ProjectId | "scratch" | null>(null);
+  const canIsolate = useAtomValue(
+    projectEnvironment.isolateThreadWorktree.permissionAtom(environmentId),
+  );
+  const supportsIsolation = useAtomValue(
+    serverEnvironment.configValueAtom(environmentId),
+    (config) => config?.environment.capabilities.threadWorktreeIsolation === true,
+  );
+  const isolationProject =
+    mode === "project" &&
+    canIsolate &&
+    supportsIsolation &&
+    threadCanIsolateWorktree(thread) &&
+    current &&
+    !current.isScratch
+      ? current
+      : null;
+  const checkout = useOptionalAtomValue(
+    isolationProject
+      ? vcsEnvironment.status({
+          environmentId,
+          input: { cwd: isolationProject.workspaceRoot, omitWorkingTreeFiles: true },
+        })
+      : null,
+  );
+  const showNewWorktree =
+    isolationProject !== null &&
+    ((checkout !== null && AsyncResult.getOrElse(checkout, () => null)?.isRepo === true) ||
+      (isolationProject.trackedFolders?.length ?? 0) > 0);
+  const [selection, setSelection] = useState<ProjectId | "scratch" | "new-worktree" | null>(null);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const source = thread?.worktreePath ?? current?.workspaceRoot;
@@ -130,19 +161,28 @@ export function ThreadWorkspaceSheet() {
     const target =
       mode === "scratch" || selection === "scratch"
         ? ({ type: "scratch" } as const)
-        : selection === null
+        : selection === null || selection === "new-worktree"
           ? null
           : ({ type: "project", projectId: selection } as const);
-    if (target === null || pending) return;
+    const createWorktree = selection === "new-worktree" && showNewWorktree;
+    if ((target === null && !createWorktree) || pending) return;
     impactHaptic();
     setPending(true);
     setError(null);
-    const result = await runAtomCommand(
-      appAtomRegistry,
-      projectEnvironment.moveThreadWorkspace,
-      { environmentId, input: { threadId, target } },
-      { reportFailure: false },
-    );
+    const result =
+      target === null
+        ? await runAtomCommand(
+            appAtomRegistry,
+            projectEnvironment.isolateThreadWorktree,
+            { environmentId, input: { threadId } },
+            { reportFailure: false },
+          )
+        : await runAtomCommand(
+            appAtomRegistry,
+            projectEnvironment.moveThreadWorkspace,
+            { environmentId, input: { threadId, target } },
+            { reportFailure: false },
+          );
     setPending(false);
     if (result._tag === "Failure") {
       if (isAtomCommandInterrupted(result)) return;
@@ -152,7 +192,12 @@ export function ThreadWorkspaceSheet() {
       );
       return;
     }
-    if (navigation.isFocused()) navigation.goBack();
+    if (navigation.isFocused()) {
+      navigation.goBack();
+      if ("setupError" in result.value && result.value.setupError !== null) {
+        void showAlert(m(msg("Worktree ready, setup script failed")), result.value.setupError);
+      }
+    }
   };
 
   return (
@@ -180,6 +225,37 @@ export function ThreadWorkspaceSheet() {
       ) : null}
       {mode === "project" ? (
         <GroupedSection key="choices">
+          {showNewWorktree ? (
+            <Pressable
+              key="new-worktree"
+              onPress={() => {
+                if (!pending) setSelection("new-worktree");
+              }}
+              layout={{
+                flexDirection: "row",
+                alignItems: "center",
+                gap: 12,
+                paddingLeft: 14,
+                paddingRight: 14,
+                paddingTop: 12,
+                paddingBottom: 12,
+              }}
+            >
+              <View layout={{ flex: 1, gap: 4 }}>
+                <Text fontSize={15} fontWeight="medium" color={theme.foreground}>
+                  {m(msg("New worktree"))}
+                </Text>
+                <Text fontSize={12} color={theme.secondary} numberOfLines={0}>
+                  {m(msg("Uncommitted and untracked files stay in the current checkout."))}
+                </Text>
+              </View>
+              <Icon
+                name={selection === "new-worktree" ? "checkmark.circle.fill" : "circle"}
+                size={20}
+                color={selection === "new-worktree" ? theme.primary : theme.iconMuted}
+              />
+            </Pressable>
+          ) : null}
           {projects.map((project) => {
             const selected = selection === project.id;
             return (
@@ -278,11 +354,17 @@ export function ThreadWorkspaceSheet() {
             ? m(msg("Working…"))
             : mode === "scratch"
               ? m(msg("Continue"))
-              : m(msg("Move thread"))
+              : selection === "new-worktree"
+                ? m(msg("Create worktree"))
+                : m(msg("Move thread"))
         }
         tone="primary"
         fullWidth
-        disabled={pending || (mode === "project" && selection === null)}
+        disabled={
+          pending ||
+          (mode === "project" &&
+            (selection === null || (selection === "new-worktree" && !showNewWorktree)))
+        }
         onPress={() => void submit()}
       />
     </ScrollPage>

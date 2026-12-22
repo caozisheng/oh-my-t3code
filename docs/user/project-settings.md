@@ -25,6 +25,13 @@ Use the **"Applying settings for …"** selector at the top of Settings (web/des
 
 ## Worktree settings
 
+To move an existing conversation into a fresh worktree on web or desktop, wait
+for its current turn to finish. In the details panel, open **Local checkout**
+and choose **New worktree**. On mobile, choose **Move to project** from the
+thread menu and select **New worktree**. Your next message runs in the new worktree, and
+your uncommitted and untracked files stay in the original checkout. To return,
+use **Move to project** in the thread menu and select the same project.
+
 Configure worktrees in **Settings → Worktrees** (environment default or project override):
 
 - **Projects inside another repository**: A project folder that sits inside a repository without being committed to it can't start a worktree; T3 Code names that repository's root instead of checking out the whole parent tree. Add the repository root as the project, or run `git init` in the folder and create an initial commit.

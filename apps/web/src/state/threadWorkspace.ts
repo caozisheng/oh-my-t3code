@@ -28,10 +28,19 @@ export const canMoveThreadWorkspaceAtom = Atom.family((environmentId: Environmen
   ),
 );
 
+export const canIsolateThreadWorktreeAtom = Atom.family((environmentId: EnvironmentId) =>
+  Atom.make(
+    (get) =>
+      get(serverEnvironment.configValueAtom(environmentId))?.environment.capabilities
+        .threadWorktreeIsolation === true &&
+      get(projectEnvironment.isolateThreadWorktree.permissionAtom(environmentId)),
+  ),
+);
+
 export interface ThreadWorkspaceDialogRequest {
   readonly id: number;
   readonly thread: ScopedThreadRef;
-  readonly mode: "project" | "scratch";
+  readonly mode: "project" | "scratch" | "new-worktree";
   /** Preselected destination, set when the thread was dropped on a project folder. */
   readonly projectId?: ProjectId;
 }
@@ -59,7 +68,7 @@ let nextRequestId = 0;
 
 export function openThreadWorkspaceDialog(
   thread: ScopedThreadRef,
-  mode: ThreadWorkspaceDestination["type"],
+  mode: ThreadWorkspaceDestination["type"] | "new-worktree",
   projectId?: ProjectId,
 ) {
   if (mode === "directory" || mode === "project-directory") {

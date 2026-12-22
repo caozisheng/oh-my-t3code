@@ -6311,7 +6311,9 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
             ...thread,
             projectId: command.projectId,
             worktreePath: command.worktreePath,
-            ...(workspaceChanged ? { branch: null, branchPullRequest: null, updatedAt: now } : {}),
+            ...(workspaceChanged
+              ? { branch: command.branch ?? null, branchPullRequest: null, updatedAt: now }
+              : {}),
           };
         case "thread.metadata.update": {
           const previousRecovery =

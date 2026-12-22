@@ -3,12 +3,13 @@ import { StackActions, useNavigation, type StaticScreenProps } from "@react-navi
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import { scopeProjectRef } from "@t3tools/client-runtime/environment";
 import { threadCanStartHandoff } from "@t3tools/client-runtime/state/peerLinks";
+import { threadCanIsolateWorktree } from "@t3tools/client-runtime/state/thread-repositories";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
 import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
 import type { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts";
-import { T, useGT, useMessages } from "gt-react-native";
+import { msg, T, useGT, useMessages } from "gt-react-native";
 import { useState } from "react";
-import { Platform, Pressable, ScrollView, View } from "react-native";
+import { Alert, Platform, Pressable, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { ProjectFavicon } from "../../components/ProjectFavicon";
@@ -21,8 +22,11 @@ import { SheetHeader } from "../../components/ui/SheetHeader";
 import { cn } from "../../lib/cn";
 import { useProject, useProjects } from "../../state/entities";
 import { projectEnvironment } from "../../state/projects";
+import { useEnvironmentQuery } from "../../state/query";
+import { environmentServerConfigsAtom } from "../../state/server";
 import { environmentThreadShells } from "../../state/threads";
 import { useAtomCommand } from "../../state/use-atom-command";
+import { vcsEnvironment } from "../../state/vcs";
 import { useCanMoveThreadWorkspace, type useMissingWorkspace } from "./useThreadWorkspace";
 
 type WorkspaceTarget = {
@@ -94,9 +98,7 @@ export function ThreadWorkspaceSheet({ route }: StaticScreenProps<WorkspaceTarge
   const m = useMessages();
   const navigation = useNavigation();
   const insets = useSafeAreaInsets();
-  const thread = useAtomValue(
-    environmentThreadShells.threadWorkspaceAtom({ environmentId, threadId }),
-  );
+  const thread = useAtomValue(environmentThreadShells.threadShellAtom({ environmentId, threadId }));
   const current = useProject(thread ? scopeProjectRef(environmentId, thread.projectId) : null);
   const projects = useProjects().filter(
     (project) =>
@@ -106,7 +108,38 @@ export function ThreadWorkspaceSheet({ route }: StaticScreenProps<WorkspaceTarge
       (project.id !== thread?.projectId || thread.worktreePath !== null),
   );
   const move = useAtomCommand(projectEnvironment.moveThreadWorkspace, { reportFailure: false });
-  const [selection, setSelection] = useState<ProjectId | "scratch" | null>(null);
+  const isolate = useAtomCommand(projectEnvironment.isolateThreadWorktree, {
+    reportFailure: false,
+  });
+  const canIsolate = useAtomValue(
+    projectEnvironment.isolateThreadWorktree.permissionAtom(environmentId),
+  );
+  const supportsIsolation = useAtomValue(
+    environmentServerConfigsAtom,
+    (configs) =>
+      configs.get(environmentId)?.environment.capabilities.threadWorktreeIsolation === true,
+  );
+  const isolationProject =
+    mode === "project" &&
+    canIsolate &&
+    supportsIsolation &&
+    threadCanIsolateWorktree(thread) &&
+    current &&
+    !current.isScratch
+      ? current
+      : null;
+  const checkout = useEnvironmentQuery(
+    isolationProject
+      ? vcsEnvironment.status({
+          environmentId,
+          input: { cwd: isolationProject.workspaceRoot, omitWorkingTreeFiles: true },
+        })
+      : null,
+  );
+  const showNewWorktree =
+    isolationProject !== null &&
+    (checkout.data?.isRepo === true || (isolationProject.trackedFolders?.length ?? 0) > 0);
+  const [selection, setSelection] = useState<ProjectId | "scratch" | "new-worktree" | null>(null);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const source = thread?.worktreePath ?? current?.workspaceRoot;
@@ -116,13 +149,17 @@ export function ThreadWorkspaceSheet({ route }: StaticScreenProps<WorkspaceTarge
     const target =
       mode === "scratch" || selection === "scratch"
         ? ({ type: "scratch" } as const)
-        : selection === null
+        : selection === null || selection === "new-worktree"
           ? null
           : ({ type: "project", projectId: selection } as const);
-    if (target === null || pending) return;
+    const createWorktree = selection === "new-worktree" && showNewWorktree;
+    if ((target === null && !createWorktree) || pending) return;
     setPending(true);
     setError(null);
-    const result = await move({ environmentId, input: { threadId, target } });
+    const result =
+      target === null
+        ? await isolate({ environmentId, input: { threadId } })
+        : await move({ environmentId, input: { threadId, target } });
     setPending(false);
     if (result._tag === "Failure") {
       setError(
@@ -131,6 +168,9 @@ export function ThreadWorkspaceSheet({ route }: StaticScreenProps<WorkspaceTarge
       );
     } else if (navigation.isFocused()) {
       close();
+      if ("setupError" in result.value && result.value.setupError !== null) {
+        Alert.alert(gt`Worktree ready, setup script failed`, result.value.setupError);
+      }
     }
   };
   const content = (
@@ -158,6 +198,24 @@ export function ThreadWorkspaceSheet({ route }: StaticScreenProps<WorkspaceTarge
       ) : null}
       {mode === "project" ? (
         <View className="gap-2">
+          {showNewWorktree ? (
+            <Pressable
+              accessibilityRole="radio"
+              accessibilityLabel={m(msg("New worktree"))}
+              accessibilityState={{ checked: selection === "new-worktree" }}
+              disabled={pending}
+              onPress={() => setSelection("new-worktree")}
+              className={cn(
+                "gap-1 rounded-xl border p-3",
+                selection === "new-worktree" ? "border-primary bg-subtle" : "border-subtle-strong",
+              )}
+            >
+              <Text className="font-t3-medium">{m(msg("New worktree"))}</Text>
+              <Text className="text-xs text-foreground-secondary">
+                {m(msg("Uncommitted and untracked files stay in the current checkout."))}
+              </Text>
+            </Pressable>
+          ) : null}
           {projects.map((project) => (
             <Pressable
               key={project.id}
@@ -218,11 +276,20 @@ export function ThreadWorkspaceSheet({ route }: StaticScreenProps<WorkspaceTarge
         </Text>
       ) : null}
       <Button
-        label={mode === "scratch" ? gt`Continue` : gt`Move thread`}
+        label={
+          mode === "scratch"
+            ? gt`Continue`
+            : selection === "new-worktree"
+              ? m(msg("Create worktree"))
+              : gt`Move thread`
+        }
         tone="primary"
         onPress={() => void submit()}
         loading={pending}
-        disabled={mode === "project" && selection === null}
+        disabled={
+          mode === "project" &&
+          (selection === null || (selection === "new-worktree" && !showNewWorktree))
+        }
         fullWidth
       />
     </ScrollView>

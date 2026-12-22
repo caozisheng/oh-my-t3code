@@ -16,6 +16,7 @@ import * as Context from "effect/Context";
 import * as NodeHttpServerRequest from "@effect/platform-node/NodeHttpServerRequest";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as AgentMcpServers from "./mcp/AgentMcpServers.ts";
+import * as WorktreeMcpService from "./mcp/WorktreeMcpService.ts";
 import { listAgentTools } from "./mcp/resolveAgentTools.ts";
 import * as Orchestrator from "./orchestration-v2/Orchestrator.ts";
 import { CanRememberProjectApproval } from "./orchestration-v2/CommandPolicy.ts";
@@ -3385,6 +3386,7 @@ const layerWsRpc = (
         const projectService = yield* ProjectService.ProjectService;
         const managedFolders = yield* ManagedProjectFolders.ManagedProjectFolders;
         const threadWorkspace = yield* ThreadWorkspaceService.ThreadWorkspaceService;
+        const worktreeHandoff = yield* WorktreeMcpService.WorktreeMcpService;
         const threadSearch = yield* ThreadSearch.ThreadSearch;
 
         const providerSessionsV2 = yield* ProviderSessionManager.ProviderSessionManagerV2;
@@ -4616,6 +4618,16 @@ const layerWsRpc = (
                     new OrchestrationDispatchCommandError({ message: cause.message, cause }),
                 ),
               ),
+          [WS_METHODS.threadsIsolateWorktree]: ({ threadId }) =>
+            worktreeHandoff.isolate(threadId).pipe(
+              Effect.map(({ worktreePath, setupScript }) => ({
+                worktreePath,
+                setupError: setupScript.status === "failed" ? setupScript.detail : null,
+              })),
+              Effect.mapError(
+                (cause) => new OrchestrationDispatchCommandError({ message: cause.message, cause }),
+              ),
+            ),
           [WS_METHODS.projectsCreateFromThread]: (input) =>
             threadWorkspace
               .promote(input)
@@ -5254,6 +5266,7 @@ export const layer = Layer.unwrap(
     const peerThreadRelay = yield* PeerThreadRelay.PeerThreadRelay;
     const peerClientPairing = yield* PeerClientPairing.PeerClientPairing;
     const threadHandoff = yield* ThreadHandoff.ThreadHandoff;
+    const worktreeHandoff = yield* WorktreeMcpService.WorktreeMcpService;
     const sql = yield* SqlClient.SqlClient;
     return makeWsRoute((connection) =>
       RpcServer.make(ServerWsRpcGroup, WS_RPC_SERVER_OPTIONS).pipe(
@@ -5305,6 +5318,7 @@ export const layer = Layer.unwrap(
               Layer.provide(Layer.succeed(PeerThreadRelay.PeerThreadRelay, peerThreadRelay)),
               Layer.provide(Layer.succeed(PeerClientPairing.PeerClientPairing, peerClientPairing)),
               Layer.provide(Layer.succeed(ThreadHandoff.ThreadHandoff, threadHandoff)),
+              Layer.provide(Layer.succeed(WorktreeMcpService.WorktreeMcpService, worktreeHandoff)),
               Layer.provide(
                 SourceControlDiscovery.layer.pipe(
                   Layer.provide(

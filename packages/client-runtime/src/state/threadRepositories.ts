@@ -18,6 +18,22 @@ import type {
 } from "@t3tools/contracts";
 import { quoteGitPatchPath, unquoteGitPatchPath } from "@t3tools/shared/gitPatchPath";
 import { fileBasename, isAbsolutePath } from "@t3tools/shared/path";
+import type { EnvironmentThreadShell } from "./models.ts";
+import { threadCanStartHandoff } from "./peerLinks.ts";
+
+export function threadCanIsolateWorktree(
+  thread: Pick<
+    EnvironmentThreadShell,
+    "worktreePath" | "archivedAt" | "lineage" | "handoff"
+  > | null,
+): boolean {
+  return (
+    thread?.worktreePath === null &&
+    thread.archivedAt === null &&
+    thread.lineage.relationshipToParent !== "subagent" &&
+    threadCanStartHandoff(thread.handoff)
+  );
+}
 
 type ChangedFiles = OrchestrationV2Checkpoint["files"];
 

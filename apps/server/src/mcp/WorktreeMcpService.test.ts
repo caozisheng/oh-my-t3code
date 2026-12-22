@@ -399,6 +399,19 @@ const runHandoff = (
 
 const decodeHandoffInput = Schema.decodeUnknownEffect(WorktreeMcpHandoffInput);
 
+it.effect("keeps a client-initiated worktree move from interrupting an active turn", () => {
+  const harness = makeHarness();
+  return Effect.gen(function* () {
+    const service = yield* WorktreeMcpService.WorktreeMcpService;
+    const exit = yield* Effect.exit(service.isolate(threadId));
+    expectTypedFailure(exit, {
+      code: "invalid_request",
+      message: "Finish or stop the thread's current work before moving it.",
+    });
+    expect(harness.createWorktree).not.toHaveBeenCalled();
+  }).pipe(Effect.provide(harness.layer));
+});
+
 describe("t3_worktree_handoff", () => {
   it.effect("rolls back a late handoff when another run has taken over the thread", () => {
     const harness = makeHarness();

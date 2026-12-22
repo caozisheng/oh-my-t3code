@@ -98,6 +98,8 @@ interface ThreadDetailsPanelProps extends Pick<
   onAutoEnvironment?: (() => void) | undefined;
   onEnvironmentChange?: (environmentId: EnvironmentId) => void;
   onEnvModeChange: (mode: EnvMode) => void;
+  onCreateWorktree?: (() => void) | undefined;
+  createWorktreeBlocked?: boolean | undefined;
   envMode: EnvMode;
   activeThreadBranchOverride?: string | null;
   onActiveThreadBranchOverrideChange?: (branch: string | null) => void;
@@ -315,6 +317,8 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
               {...runContextProps}
               panelSection="workspace"
               machineRowHidden={!show.environment}
+              onCreateWorktree={props.onCreateWorktree}
+              createWorktreeBlocked={props.createWorktreeBlocked}
             />
           ) : null,
           openIn: show.openIn ? (

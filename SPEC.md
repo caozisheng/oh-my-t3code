@@ -288,6 +288,15 @@ the current workspace control and menu. When the branch is unknown, the
 worktree folder identifies the selection. The full path remains available on
 hover, and the details panel can copy it without changing the selection.
 
+Between turns, a conversation using its project's local checkout can create and
+switch to a fresh worktree on the same environment. Web and desktop offer the
+action in session details, and both mobile clients offer it when moving a thread.
+Creation uses the project's configured start-from-origin policy
+and leaves uncommitted and untracked files in the checkout. The server checks
+for unfinished work and pending checkpoint capture before binding the new
+workspace. The same thread retains its conversation, and subsequent turns open
+their provider session in the new directory.
+
 Generated branch names have a bounded response wait so a stalled naming request
 cannot block an agent from starting on its temporary branch. Shared text-generation
 runners enforce that wait unless the provider times its own response separately

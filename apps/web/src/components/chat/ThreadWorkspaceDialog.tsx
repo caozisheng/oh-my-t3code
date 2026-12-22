@@ -128,6 +128,10 @@ function ThreadWorkspaceDialog({ request }: { readonly request: ThreadWorkspaceD
         foldSearchText(project.workspaceRoot).includes(query)),
   );
   const move = useAtomCommand(projectEnvironment.moveThreadWorkspace, { reportFailure: false });
+  const isolate = useAtomCommand(projectEnvironment.isolateThreadWorktree, {
+    reportFailure: false,
+  });
+  const creatingWorktree = mode === "new-worktree";
   const [selection, setSelection] = useState<ProjectId | "scratch" | null>(
     request.projectId ?? null,
   );
@@ -136,8 +140,9 @@ function ThreadWorkspaceDialog({ request }: { readonly request: ThreadWorkspaceD
   const source = shell?.worktreePath ?? current?.workspaceRoot;
   const showScratch = query === "" && !current?.isScratch;
   const selectedProject = projects.find((project) => project.id === selection);
-  const target =
-    mode === "scratch" || (showScratch && selection === "scratch")
+  const target = creatingWorktree
+    ? ({ type: "new-worktree" } as const)
+    : mode === "scratch" || (showScratch && selection === "scratch")
       ? ({ type: "scratch" } as const)
       : selectedProject
         ? ({ type: "project", projectId: selectedProject.id } as const)
@@ -145,13 +150,19 @@ function ThreadWorkspaceDialog({ request }: { readonly request: ThreadWorkspaceD
   const searchLabel = gt`Search projects`;
   const close = () => closeThreadWorkspaceDialog(request);
   const submit = async () => {
-    if (!target || pending) return;
+    if (pending || target === null) return;
     setPending(true);
     setError(null);
-    const result = await move({
-      environmentId: thread.environmentId,
-      input: { threadId: thread.threadId, target },
-    });
+    const result =
+      target.type === "new-worktree"
+        ? await isolate({
+            environmentId: thread.environmentId,
+            input: { threadId: thread.threadId },
+          })
+        : await move({
+            environmentId: thread.environmentId,
+            input: { threadId: thread.threadId, target },
+          });
     setPending(false);
     if (result._tag === "Failure") {
       setError(
@@ -160,10 +171,16 @@ function ThreadWorkspaceDialog({ request }: { readonly request: ThreadWorkspaceD
       );
       return;
     }
-    toastManager.add({
-      type: "success",
-      title: gt`Thread workspace updated`,
-    });
+    const setupError = "setupError" in result.value ? result.value.setupError : null;
+    toastManager.add(
+      setupError === null
+        ? { type: "success", title: gt`Thread workspace updated` }
+        : {
+            type: "warning",
+            title: gt`Worktree ready, setup script failed`,
+            description: setupError,
+          },
+    );
     close();
   };
 
@@ -183,10 +200,21 @@ function ThreadWorkspaceDialog({ request }: { readonly request: ThreadWorkspaceD
       >
         <DialogHeader className="shrink-0">
           <DialogTitle>
-            {mode === "scratch" ? <T>Continue without project</T> : <T>Move thread to project</T>}
+            {creatingWorktree ? (
+              <T>Create worktree</T>
+            ) : mode === "scratch" ? (
+              <T>Continue without project</T>
+            ) : (
+              <T>Move thread to project</T>
+            )}
           </DialogTitle>
           <DialogDescription>
-            {mode === "scratch" ? (
+            {creatingWorktree ? (
+              <T>
+                This thread keeps its conversation and continues in a new worktree. Uncommitted and
+                untracked files stay in the current checkout.
+              </T>
+            ) : mode === "scratch" ? (
               <T>This thread will continue in an empty folder. Its conversation stays here.</T>
             ) : (
               <T>The conversation stays with the thread. Files stay in their current folder.</T>
@@ -294,7 +322,15 @@ function ThreadWorkspaceDialog({ request }: { readonly request: ThreadWorkspaceD
             <T>Cancel</T>
           </Button>
           <Button type="submit" form="thread-workspace-form" disabled={pending || target === null}>
-            {pending ? <T>Saving…</T> : mode === "scratch" ? <T>Continue</T> : <T>Move thread</T>}
+            {pending ? (
+              <T>Saving…</T>
+            ) : creatingWorktree ? (
+              <T>Create worktree</T>
+            ) : mode === "scratch" ? (
+              <T>Continue</T>
+            ) : (
+              <T>Move thread</T>
+            )}
           </Button>
         </DialogFooter>
       </DialogPopup>
