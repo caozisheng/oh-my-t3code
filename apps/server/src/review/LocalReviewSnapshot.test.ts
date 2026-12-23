@@ -21,6 +21,11 @@ import { readLocalReviewInventory } from "./LocalReviewInventory.ts";
 const decodePage = Schema.decodeSync(
   Schema.fromJsonString(Schema.Struct({ nextOffset: Schema.NullOr(Schema.Number) })),
 );
+const decodeContextPage = Schema.decodeSync(
+  Schema.fromJsonString(
+    Schema.Struct({ nextOffset: Schema.NullOr(Schema.Number), text: Schema.String }),
+  ),
+);
 
 const processLayer = VcsProcess.layer.pipe(
   Layer.provide(Layer.merge(NodeServices.layer, NodeCrypto.layer)),
@@ -170,6 +175,7 @@ it.live("provides pinned metadata for large binary changes without buffering blo
       cwd,
       id: "binary-metadata",
       target: { kind: "changes", sourceKind: "working-tree" },
+      taskContext: "需求：保留旧文档。\n".repeat(4_000),
     });
     const metadataPath = snapshot.context.match(/Binary metadata: (.+)/)?.[1];
     assert.isDefined(snapshot.evidence);
@@ -192,6 +198,17 @@ it.live("provides pinned metadata for large binary changes without buffering blo
     for (const binaryPath of ["added.bin", "deleted.bin", "font.woff2"]) {
       yield* evidence.call({ operation: "binary", repository: "root", path: binaryPath });
     }
+    assert.isTrue(Exit.isFailure(yield* Effect.exit(evidence.assertComplete)));
+    let contextOffset: number | null = 0;
+    let taskContext = "";
+    while (contextOffset !== null) {
+      const page = decodeContextPage(
+        yield* evidence.call({ operation: "context", offset: contextOffset, limit: 65_536 }),
+      );
+      taskContext += page.text;
+      contextOffset = page.nextOffset;
+    }
+    assert.strictEqual(taskContext, "需求：保留旧文档。\n".repeat(4_000));
     yield* evidence.assertComplete;
     const firstPage = JSON.parse(
       yield* evidence.call({ operation: "file", path: "unicode.txt", limit: 4 }),

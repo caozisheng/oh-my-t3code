@@ -182,6 +182,7 @@ export const LocalReview = Schema.Struct({
   createdAt: Schema.String,
   updatedAt: Schema.String,
   version: Schema.String,
+  taskContextVersion: Schema.optionalKey(Schema.String),
   verdict: Schema.NullOr(Schema.Literals(["approve", "request_changes"])),
   summary: Schema.String,
   findings: Schema.Array(LocalReviewFinding),

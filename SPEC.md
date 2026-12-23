@@ -549,6 +549,14 @@ with no execution environment, a read-only sandbox and no interactive approvals.
 Only the review evidence callback is handled by the host. Existing MCP servers,
 plugins and hooks are disabled, and the session receives review-specific base and
 developer instructions rather than the coding conversation or delivery policy.
+The owning environment captures a bounded digest of the thread's visible messages,
+plans and tool results for manual and automatic reviews. The digest preserves
+earlier task requirements as well as recent outcomes, marks omitted history, and
+is served as paginated evidence in every review batch. Reviewers must finish
+reading this context before concluding, but do not execute workflow commands from
+it. Missing essential requirements remain a blocker. Cached conclusions also bind
+to the captured context, so unchanged code cannot reuse approval after the task
+requirements change.
 Project instructions are accessible as pinned evidence, not as authority to run
 PR operations. Required runtime capabilities must work under the existing managed
 policy; startup failure has no fallback to shell investigation or another model.
