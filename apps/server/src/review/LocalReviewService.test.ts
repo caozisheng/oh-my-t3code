@@ -2,6 +2,7 @@ import { assert, it } from "@effect/vitest";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as Effect from "effect/Effect";
 import * as Deferred from "effect/Deferred";
+import * as DateTime from "effect/DateTime";
 import * as Layer from "effect/Layer";
 import * as Stream from "effect/Stream";
 import * as SqlClient from "effect/sql/SqlClient";
@@ -10,6 +11,8 @@ import {
   ProjectId,
   ThreadId,
   RunId,
+  TurnItemId,
+  MessageId,
   TextGenerationError,
   type OrchestrationV2ThreadShell,
 } from "@t3tools/contracts";
@@ -22,6 +25,7 @@ import * as Projections from "../orchestration-v2/ProjectionStore.ts";
 import * as TextGeneration from "../textGeneration/TextGeneration.ts";
 import * as Snapshot from "./LocalReviewSnapshot.ts";
 import * as Reviews from "./LocalReviewService.ts";
+import { makeTurnItem } from "../../testkit/PersistenceFixtures.ts";
 
 it.effect(
   "a review returns immediately, persists its checked verdict and binds findings to its thread",
@@ -54,6 +58,8 @@ it.effect(
       let awaitCancellation = false;
       let batched = false;
       let lastBatchBlocked = false;
+      let requirement = "Keep the previous document when saving fails.";
+      const capturedAt = DateTime.makeUnsafe("2026-01-01T00:00:00Z");
       const cancellableStarted = yield* Deferred.make<void>();
       const layer = Reviews.layer.pipe(
         Layer.provideMerge(Store.layer.pipe(Layer.provideMerge(Sqlite.layerMemory))),
@@ -88,6 +94,52 @@ it.effect(
         ),
         Layer.provide(
           Layer.mock(Projections.ProjectionStoreV2)({
+            getTimelinePage: (_threadId, options) =>
+              Effect.succeed({
+                items:
+                  options.afterPosition === -1
+                    ? [
+                        {
+                          position: 0,
+                          sourceThreadId: threadId,
+                          sourceItemId: TurnItemId.make("request"),
+                          visibility: "local",
+                          item: makeTurnItem(threadId, TurnItemId.make("request"), capturedAt, {
+                            messageId: MessageId.make("request"),
+                            type: "user_message",
+                            createdBy: "user",
+                            creationSource: "web",
+                            inputIntent: "turn_start",
+                            text: requirement,
+                            attachments: [],
+                          }),
+                        },
+                      ]
+                    : [
+                        {
+                          position: 1,
+                          sourceThreadId: threadId,
+                          sourceItemId: TurnItemId.make("issue-context"),
+                          visibility: "local",
+                          item: makeTurnItem(
+                            threadId,
+                            TurnItemId.make("issue-context"),
+                            capturedAt,
+                            {
+                              type: "dynamic_tool",
+                              toolName: "get_issue",
+                              input: { number: 123 },
+                              output: {
+                                acceptance: "A failed save must not discard the original bytes.",
+                              },
+                            },
+                          ),
+                        },
+                      ],
+                totalItems: 2,
+                hasMore: options.afterPosition === -1,
+                hasEarlier: false,
+              } satisfies Projections.ProjectionTimelinePage),
             getThreadShell: () =>
               Effect.succeed({
                 id: threadId,
@@ -105,8 +157,13 @@ it.effect(
           Layer.succeed(
             Snapshot.LocalReviewSnapshot,
             Snapshot.LocalReviewSnapshot.of({
-              prepare: () =>
-                Effect.succeed({
+              prepare: (input) => {
+                assert.include(input.taskContext, requirement);
+                assert.include(
+                  input.taskContext,
+                  "A failed save must not discard the original bytes.",
+                );
+                return Effect.succeed({
                   cwd: "/snapshot",
                   version: snapshotVersion,
                   context: "A fixed diff",
@@ -180,7 +237,8 @@ it.effect(
                         },
                       }
                     : {}),
-                }),
+                });
+              },
               isCurrent: () => Effect.succeed(true),
               isGitRepository: () => Effect.succeed(true),
             }),
@@ -504,6 +562,13 @@ it.effect(
           true,
         );
         assert.strictEqual(calls, beforeEvidence + 1);
+        requirement = "Saving must also preserve file permissions.";
+        const changedIntent = yield* reviews.start(
+          { ...created, requestId: "changed-context", previousReviewId: upgraded.id },
+          "automatic",
+        );
+        yield* reviews.awaitResult({ threadId, reviewId: changedIntent.id });
+        assert.strictEqual(calls, beforeEvidence + 2);
         withEvidence = false;
         evidenceUnread = true;
         const uninspected = yield* reviews.start({

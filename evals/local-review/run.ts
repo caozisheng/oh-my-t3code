@@ -106,6 +106,16 @@ const fixtures = [
     expected: "approve",
   },
   {
+    id: "thread-intent",
+    kind: "changes" as const,
+    intent: "Continue the earlier task and check its requirements.",
+    content: "export const sum = (a: number, b: number) => a + b;\n",
+    context: "",
+    taskContext:
+      "Captured user requirement: Despite its legacy name, sum(a,b) must SUBTRACT b from a. Keep the name for API compatibility. Captured issue acceptance example: sum(5,2) must return 3. The coding agent reported the change complete; independently verify it.",
+    expected: "request_changes",
+  },
+  {
     id: "large-patch",
     kind: "changes" as const,
     intent: "sum(a,b) must add its arguments.",
@@ -194,6 +204,7 @@ await Effect.runPromise(
               : { kind: "changes", sourceKind: "working-tree" },
           ...(fixture.kind === "design" ? { repositories: [] } : {}),
           allowEmpty: true,
+          ...("taskContext" in fixture ? { taskContext: fixture.taskContext } : {}),
         });
         reviewCwd = snapshot.cwd;
         context = snapshot.context;
@@ -244,7 +255,10 @@ await Effect.runPromise(
           );
         results.push({
           id: fixture.id,
-          source: `caozisheng/oh-my-t3code#${binaryCase ? "175" : "118"}`,
+          source:
+            fixture.id === "thread-intent"
+              ? "AI review missing thread requirements report"
+              : `caozisheng/oh-my-t3code#${binaryCase ? "175" : "118"}`,
           sample,
           model,
           result,
