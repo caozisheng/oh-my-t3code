@@ -17,6 +17,7 @@ import * as VcsRegistry from "../vcs/VcsDriverRegistry.ts";
 import * as Checkpoints from "../checkpointing/CheckpointStore.ts";
 import * as Config from "../config.ts";
 import * as Snapshot from "./LocalReviewSnapshot.ts";
+import { readLocalReviewInventory } from "./LocalReviewInventory.ts";
 const decodePage = Schema.decodeSync(
   Schema.fromJsonString(Schema.Struct({ nextOffset: Schema.NullOr(Schema.Number) })),
 );
@@ -30,6 +31,30 @@ const layer = Snapshot.layer.pipe(
   Layer.provideMerge(Git.layer.pipe(Layer.provide(processLayer))),
   Layer.provide(Config.ServerConfig.layerTest(process.cwd(), { prefix: "review-snapshots-" })),
   Layer.provideMerge(Layer.merge(NodeServices.layer, NodeCrypto.layer)),
+);
+
+it.effect("streams the issue 175 inventory without dropping its final path", () =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const file = yield* fs.makeTempFileScoped();
+    const paths = Array.from(
+      { length: 52_234 },
+      (_, index) => `.repos/reference/${"x".repeat(60)}/${index}.ts`,
+    );
+    const stats = paths.map((filePath) => `1\t0\t${filePath}\0`).join("");
+    assert.isAbove(new TextEncoder().encode(stats).length, 4_000_000);
+    yield* fs.writeFileString(file, stats);
+    const entries = yield* readLocalReviewInventory(file, {
+      paths: paths.length,
+      excluded: 0,
+      inventoryBytes: 0,
+      batches: 0,
+      completedBatches: 0,
+      directories: [],
+    });
+    assert.lengthOf(entries, paths.length);
+    assert.strictEqual(entries.at(-1), `1\t0\t${paths.at(-1)}`);
+  }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );
 
 it.effect.each(["complete", "cancel"] as const)("handles a slow snapshot checkout: %s", (mode) =>
@@ -518,5 +543,25 @@ it.live("reviews a frozen working tree without changing HEAD, index or user file
     });
     assert.lengthOf(inventory.paths, inventoryFiles.length);
     assert.include(inventory.paths, `file-2499-${"x".repeat(100)}.txt`);
+    assert.isAbove(inventory.batches!.length, 1);
+    assert.deepStrictEqual(
+      inventory.batches!.flatMap((batch) => batch.paths),
+      inventory.paths,
+    );
+    const last = yield* inventory.batches!.at(-1)!.prepare;
+    assert.include(yield* last.evidence.call({ operation: "manifest" }), inventory.paths.at(-1)!);
+    assert.include(yield* last.evidence.call({ operation: "patch" }), "+changed");
+    const narrowed = yield* snapshots.prepare({
+      cwd: inventoryCwd,
+      id: "excluded",
+      target: { ...target, excludePaths: [inventory.paths[0]!] },
+    });
+    assert.strictEqual(narrowed.scope?.excluded, 1);
+    assert.notInclude(narrowed.paths, inventory.paths[0]!);
+    const narrowedEvidence = yield* narrowed.batches![0]!.prepare;
+    assert.notInclude(
+      yield* narrowedEvidence.evidence.call({ operation: "patch" }),
+      inventory.paths[0]!,
+    );
   }).pipe(Effect.scoped, Effect.provide(layer)),
 );

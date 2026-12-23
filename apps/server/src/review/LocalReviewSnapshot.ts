@@ -7,12 +7,32 @@ import * as Schema from "effect/Schema";
 import * as Digest from "effect/crypto/Digest";
 import type * as Scope from "effect/Scope";
 import { ChildProcessSpawner } from "effect/process";
-import { CheckpointRef, LocalReviewError, type LocalReviewTarget } from "@t3tools/contracts";
+import {
+  CheckpointRef,
+  LocalReviewError,
+  type LocalReviewTarget,
+  type LocalReviewScope,
+} from "@t3tools/contracts";
 import * as Checkpoints from "../checkpointing/CheckpointStore.ts";
 import * as Git from "../vcs/GitVcsDriver.ts";
 import * as Config from "../config.ts";
 import type { ReviewEvidence } from "@t3tools/provider-core/server/reviewEvidence";
-import { makeLocalReviewEvidence } from "./LocalReviewEvidence.ts";
+import { makeLocalReviewEvidence, type EvidenceRepository } from "./LocalReviewEvidence.ts";
+import { readLocalReviewInventory } from "./LocalReviewInventory.ts";
+
+interface ReviewBatch {
+  readonly repository: string;
+  readonly paths: ReadonlyArray<string>;
+  readonly prepare: Effect.Effect<
+    {
+      readonly cwd: string;
+      readonly context: string;
+      readonly evidence: ReviewEvidence;
+    },
+    LocalReviewError,
+    Scope.Scope
+  >;
+}
 
 interface Snapshot {
   readonly cwd: string;
@@ -20,6 +40,8 @@ interface Snapshot {
   readonly context: string;
   readonly paths: ReadonlyArray<string>;
   readonly evidence?: ReviewEvidence;
+  readonly batches?: ReadonlyArray<ReviewBatch>;
+  readonly scope?: LocalReviewScope;
   readonly repositories?: ReadonlyArray<{
     readonly key: string;
     readonly cwd: string;
@@ -45,7 +67,9 @@ const encodeBinaryMetadata = Schema.encodeEffect(
     ),
   ),
 );
-const MAX_INVENTORY_BYTES = 4_000_000;
+const MAX_BATCH_PATHS = 128;
+const MAX_BATCH_PATCH_BYTES = 1_000_000;
+const isLocalReviewError = Schema.is(LocalReviewError);
 
 export interface ReviewRepositoryTarget {
   readonly key: string;
@@ -62,6 +86,7 @@ export class LocalReviewSnapshot extends Context.Service<
       readonly target: LocalReviewTarget;
       readonly repositories?: ReadonlyArray<ReviewRepositoryTarget>;
       readonly allowEmpty?: boolean;
+      readonly onScope?: (scope: LocalReviewScope) => Effect.Effect<void, LocalReviewError>;
     }) => Effect.Effect<Snapshot, LocalReviewError, Scope.Scope>;
     readonly isCurrent: (input: {
       readonly cwd: string;
@@ -86,6 +111,107 @@ const make = Effect.gen(function* () {
       Effect.provideService(Git.GitVcsDriver, git),
       Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner),
     );
+  const makeBatches = Effect.fn("LocalReviewSnapshot.makeBatches")(
+    function* (
+      sources: ReadonlyArray<EvidenceRepository>,
+      scope: LocalReviewScope,
+      version: string,
+    ) {
+      const sizes = yield* Effect.forEach(sources, (source) => fs.stat(source.patchPath));
+      if (
+        scope.paths <= MAX_BATCH_PATHS &&
+        sizes.reduce((sum, info) => sum + info.size, 0n) <= BigInt(MAX_BATCH_PATCH_BYTES)
+      )
+        return [];
+      const directory = yield* fs.makeTempDirectoryScoped({
+        directory: config.worktreesDir,
+        prefix: "local-review-batches-",
+      });
+      const emptyPatch = path.join(directory, "empty.patch");
+      yield* fs.writeFileString(emptyPatch, "");
+      const batches: ReviewBatch[] = [];
+      let next = 0;
+      for (const source of sources) {
+        const pending: string[][] = [];
+        let selected: string[] = [];
+        let argumentBytes = 0;
+        for (const file of source.paths) {
+          if (selected.length >= MAX_BATCH_PATHS || argumentBytes + file.length * 2 + 4 > 12_000) {
+            pending.push(selected);
+            selected = [];
+            argumentBytes = 0;
+          }
+          selected.push(file);
+          argumentBytes += file.length * 2 + 4;
+        }
+        if (selected.length > 0) pending.push(selected);
+        while (pending.length > 0) {
+          const paths = pending.shift()!;
+          const patchPath = path.join(directory, `${next++}.patch`);
+          yield* git.execute({
+            operation: "LocalReviewSnapshot.batch",
+            cwd: source.checkout,
+            args: [
+              "--literal-pathspecs",
+              "diff",
+              "--no-ext-diff",
+              "--no-textconv",
+              "--no-renames",
+              `--output=${patchPath}`,
+              source.base,
+              source.head,
+              "--",
+              ...paths,
+            ],
+            env: { GIT_NO_REPLACE_OBJECTS: "1" },
+            maxOutputBytes: 4096,
+          });
+          const size = Number((yield* fs.stat(patchPath)).size);
+          if (size > MAX_BATCH_PATCH_BYTES) {
+            if (paths.length === 1)
+              return yield* new LocalReviewError({
+                reason: "scope_limit",
+                scope: {
+                  ...scope,
+                  limit: { kind: "patch_bytes", actual: size, maximum: MAX_BATCH_PATCH_BYTES },
+                },
+              });
+            const middle = Math.ceil(paths.length / 2);
+            pending.unshift(paths.slice(0, middle), paths.slice(middle));
+            yield* fs.remove(patchPath);
+            continue;
+          }
+          const selectedPaths = new Set(paths);
+          const batchSources = sources.map((repo) => ({
+            ...repo,
+            paths: repo === source ? paths : [],
+            binaryPaths:
+              repo === source ? repo.binaryPaths.filter((file) => selectedPaths.has(file)) : [],
+            patchPath: repo === source ? patchPath : emptyPatch,
+          }));
+          batches.push({
+            repository: source.key,
+            paths,
+            prepare: Effect.gen(function* () {
+              const context =
+                size <= 64_000 ? yield* fs.readFileString(patchPath) : `Full patch: ${patchPath}`;
+              return {
+                cwd: source.checkout,
+                context: `Repository key: ${source.key}\nPinned range ${source.base}..${source.head}\nChanged paths: ${yield* encodePaths(paths)}\n${context}`,
+                evidence: yield* prepareEvidence({ version, repositories: batchSources }),
+              };
+            }).pipe(
+              Effect.mapError((cause) => new LocalReviewError({ reason: "snapshot", cause })),
+            ),
+          });
+        }
+      }
+      return batches;
+    },
+    Effect.mapError((cause) =>
+      isLocalReviewError(cause) ? cause : new LocalReviewError({ reason: "snapshot", cause }),
+    ),
+  );
   const boundContext = Effect.fn("LocalReviewSnapshot.boundContext")(function* (context: string) {
     if (new TextEncoder().encode(context).byteLength <= 256_000) return context;
     const contextPath = yield* fs.makeTempFileScoped({
@@ -93,18 +219,20 @@ const make = Effect.gen(function* () {
       prefix: "local-review-context-",
     });
     yield* fs.writeFileString(contextPath, context);
-    return `Full review context: ${contextPath}\nThe combined review context is too large to inline. Read this complete file in chunks to obtain every repository's pinned checkout, range and patch before reaching a verdict. No repository or changed path is excluded from this review.`;
+    return `Full review context: ${contextPath}\nThe combined review context is too large to inline. Read this complete file in chunks to obtain every repository's pinned checkout, selected range and patch before reaching a verdict. The complete selected scope is retained.`;
   });
   const prepareOne = Effect.fn("LocalReviewSnapshot.prepareOne")(function* ({
     cwd,
     id,
     target,
     includeUnchanged,
+    onScope,
   }: {
     cwd: string;
     id: string;
     target: LocalReviewTarget;
     includeUnchanged?: boolean;
+    onScope?: (scope: LocalReviewScope) => Effect.Effect<void, LocalReviewError>;
   }) {
     if (!/^[\w-]+$/.test(id)) return yield* new LocalReviewError({ reason: "snapshot" });
     const execute = (
@@ -178,7 +306,16 @@ const make = Effect.gen(function* () {
     const inventoryPath = path.join(directory, "paths.list");
     const statsPath = path.join(directory, "stats.list");
     if (target.kind === "changes") {
-      yield* execute(["diff", "--name-only", "-z", `--output=${inventoryPath}`, base, head, "--"]);
+      yield* execute([
+        "diff",
+        "--no-renames",
+        "--name-only",
+        "-z",
+        `--output=${inventoryPath}`,
+        base,
+        head,
+        "--",
+      ]);
       yield* execute([
         "diff",
         "--no-ext-diff",
@@ -192,26 +329,70 @@ const make = Effect.gen(function* () {
         "--",
       ]);
     }
+    let scope: LocalReviewScope = {
+      paths: 0,
+      excluded: 0,
+      inventoryBytes: 0,
+      batches: 0,
+      completedBatches: 0,
+      directories: [],
+    };
     const readInventory = (filePath: string) =>
-      fs.stat(filePath).pipe(
-        Effect.mapError((cause) => new LocalReviewError({ reason: "snapshot", cause })),
-        Effect.flatMap((info) =>
-          info.size > BigInt(MAX_INVENTORY_BYTES)
-            ? Effect.fail(new LocalReviewError({ reason: "incomplete" }))
-            : fs
-                .readFileString(filePath)
+      readLocalReviewInventory(filePath, scope).pipe(
+        Effect.provideService(FileSystem.FileSystem, fs),
+      );
+    const files = target.kind === "design" ? [] : yield* readInventory(inventoryPath);
+    const excluded =
+      target.kind === "changes"
+        ? (target.excludePaths ?? []).map((entry) => entry.replace(/\/+$/, ""))
+        : [];
+    const paths = files.filter(
+      (file) => !excluded.some((prefix) => file === prefix || file.startsWith(`${prefix}/`)),
+    );
+    const selectedPaths = new Set(paths);
+    const directories = new Map<string, number>();
+    for (const file of paths) {
+      const directory = file.includes("/")
+        ? file
+            .split("/")
+            .slice(0, file.startsWith(".repos/") ? 2 : 1)
+            .join("/")
+        : ".";
+      directories.set(directory, (directories.get(directory) ?? 0) + 1);
+    }
+    scope = {
+      ...scope,
+      paths: paths.length,
+      excluded: files.length - paths.length,
+      inventoryBytes:
+        target.kind === "design"
+          ? 0
+          : Number(
+              (yield* fs
+                .stat(inventoryPath)
                 .pipe(
                   Effect.mapError((cause) => new LocalReviewError({ reason: "snapshot", cause })),
-                ),
-        ),
-      );
-    const files = target.kind === "design" ? "" : yield* readInventory(inventoryPath);
-    const stats = target.kind === "design" ? "" : yield* readInventory(statsPath);
-    const paths = files.split("\0").filter(Boolean);
+                )).size,
+            ) +
+            Number(
+              (yield* fs
+                .stat(statsPath)
+                .pipe(
+                  Effect.mapError((cause) => new LocalReviewError({ reason: "snapshot", cause })),
+                )).size,
+            ),
+      directories: [...directories]
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, 16)
+        .map(([directory, paths]) => ({ directory, paths })),
+    };
+    yield* onScope?.(scope) ?? Effect.void;
+    const stats = target.kind === "design" ? [] : yield* readInventory(statsPath);
     const binaryPaths = stats
-      .split("\0")
       .filter((entry) => entry.startsWith("-\t-\t"))
-      .map((entry) => entry.slice(4));
+      .map((entry) => entry.slice(4))
+      .filter((file) => selectedPaths.has(file));
+    const pathspecs = [".", ...excluded.map((prefix) => `:(top,exclude,literal)${prefix}`)];
     if (target.kind === "changes" && paths.length === 0 && !includeUnchanged)
       return yield* new LocalReviewError({ reason: "empty" });
     const checkout = path.join(directory, "checkout");
@@ -222,10 +403,12 @@ const make = Effect.gen(function* () {
         "diff",
         "--no-ext-diff",
         "--no-textconv",
+        "--no-renames",
         `--output=${patchPath}`,
         base,
         head,
         "--",
+        ...pathspecs,
       ]);
       const patch = yield* fs
         .stat(patchPath)
@@ -251,7 +434,7 @@ const make = Effect.gen(function* () {
           head,
           "--",
         ]);
-        const raw = (yield* readInventory(rawPath)).split("\0");
+        const raw = yield* readInventory(rawPath);
         const selected = new Set(binaryPaths);
         const entries: Array<{
           path: string;
@@ -330,6 +513,7 @@ const make = Effect.gen(function* () {
       context:
         target.kind === "design" ? target.text : `Pinned range ${base}..${head}\n\n${patchContext}`,
       paths,
+      scope,
       source: { key: "root", checkout, base, head, paths, binaryPaths, patchPath },
     };
   });
@@ -377,8 +561,16 @@ const make = Effect.gen(function* () {
     }
     if (!input.repositories) {
       const snapshot = yield* prepareOne({ ...input, includeUnchanged: input.allowEmpty === true });
+      const batches =
+        input.target.kind === "design"
+          ? []
+          : yield* makeBatches([snapshot.source], snapshot.scope, snapshot.version);
+      const scope = { ...snapshot.scope, batches: batches.length || 1 };
+      yield* input.onScope?.(scope) ?? Effect.void;
       return {
         ...snapshot,
+        scope,
+        ...(batches.length > 0 ? { batches } : {}),
         evidence: yield* prepareEvidence({
           version: snapshot.version,
           repositories: [snapshot.source],
@@ -397,6 +589,7 @@ const make = Effect.gen(function* () {
         id: `${input.id}-${index}`,
         target: repository.target,
         includeUnchanged: true,
+        ...(input.onScope ? { onScope: input.onScope } : {}),
       }).pipe(
         Effect.map((snapshot) => ({ repository, snapshot })),
         Effect.catchTags({
@@ -411,6 +604,34 @@ const make = Effect.gen(function* () {
     );
     const first = nonempty[0] ?? (input.allowEmpty ? all[0] : undefined);
     if (!first) return yield* new LocalReviewError({ reason: "empty" });
+    const directoryCounts = new Map<string, number>();
+    for (const { snapshot } of all)
+      for (const entry of snapshot.scope.directories)
+        directoryCounts.set(
+          entry.directory,
+          (directoryCounts.get(entry.directory) ?? 0) + entry.paths,
+        );
+    let scope: LocalReviewScope = {
+      paths: all.reduce((sum, entry) => sum + entry.snapshot.scope.paths, 0),
+      excluded: all.reduce((sum, entry) => sum + entry.snapshot.scope.excluded, 0),
+      inventoryBytes: all.reduce((sum, entry) => sum + entry.snapshot.scope.inventoryBytes, 0),
+      batches: 1,
+      completedBatches: 0,
+      directories: [...directoryCounts]
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, 16)
+        .map(([directory, paths]) => ({ directory, paths })),
+    };
+    const sources = all.map(({ repository, snapshot }) => ({
+      ...snapshot.source,
+      key: repository.key,
+    }));
+    const batches =
+      input.target.kind === "design"
+        ? []
+        : yield* makeBatches(sources, scope, first.snapshot.version);
+    scope = { ...scope, batches: batches.length || 1 };
+    yield* input.onScope?.(scope) ?? Effect.void;
     const context =
       input.target.kind === "design"
         ? `${input.target.text}\n\n${nonempty.map(({ repository, snapshot }) => `Repository key: ${repository.key}\nPinned checkout: ${snapshot.cwd}`).join("\n\n")}`
@@ -422,6 +643,8 @@ const make = Effect.gen(function* () {
             .join("\n\n");
     return {
       ...first.snapshot,
+      scope,
+      ...(batches.length > 0 ? { batches } : {}),
       evidence: yield* prepareEvidence({
         version: first.snapshot.version,
         repositories: all.map(({ repository, snapshot }) => ({

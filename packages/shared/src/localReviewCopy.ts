@@ -13,4 +13,7 @@ export const localReviewFailureMessages = {
     "The review could not prepare a fixed version of the changes. Check the repository and selected revisions, or choose a smaller range.",
   ),
   invalid_output: msg("The reviewer returned an invalid result. Retry the review."),
+  scope_limit: msg(
+    "The review range exceeds a safety limit. Exclude directories or choose a smaller range. No approval was granted.",
+  ),
 } satisfies Record<NonNullable<LocalReview["failure"]>, string>;

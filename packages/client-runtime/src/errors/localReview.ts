@@ -8,6 +8,9 @@ const messages = {
   incomplete: msg(
     "This thread's checkpoints are incomplete. Choose uncommitted changes, branch changes, or a local commit to review instead.",
   ),
+  scope_limit: msg(
+    "The review range exceeds a safety limit. Exclude directories or choose a smaller range. No approval was granted.",
+  ),
   empty: msg("There are no changes in the selected review range. Choose another range."),
   busy: msg("A review is already queued or running in this thread. Wait for it or cancel it."),
   unsupported: msg(

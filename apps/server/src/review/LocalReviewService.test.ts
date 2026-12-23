@@ -52,6 +52,8 @@ it.effect(
       let withEvidence = false;
       let documentFinding = false;
       let awaitCancellation = false;
+      let batched = false;
+      let lastBatchBlocked = false;
       const cancellableStarted = yield* Deferred.make<void>();
       const layer = Reviews.layer.pipe(
         Layer.provideMerge(Store.layer.pipe(Layer.provideMerge(Sqlite.layerMemory))),
@@ -109,6 +111,37 @@ it.effect(
                   version: snapshotVersion,
                   context: "A fixed diff",
                   paths: ["a.ts"],
+                  ...(batched
+                    ? {
+                        scope: {
+                          paths: 3,
+                          excluded: 0,
+                          inventoryBytes: 100,
+                          batches: 3,
+                          completedBatches: 0,
+                          directories: [],
+                        },
+                        batches: [0, 1, 2].map((index) => ({
+                          repository: "root",
+                          paths: [`${index}.ts`],
+                          prepare: Effect.succeed({
+                            cwd: "/snapshot",
+                            context: `batch-${index}`,
+                            evidence: {
+                              version: snapshotVersion,
+                              tool: {
+                                name: "review_evidence",
+                                description: "Read evidence",
+                                inputSchema: {},
+                              },
+                              call: () => Effect.succeed("{}"),
+                              statistics: Effect.succeed({ reads: 1, bytes: 1, complete: true }),
+                              assertComplete: Effect.void,
+                            },
+                          }),
+                        })),
+                      }
+                    : {}),
                   ...(documentFinding
                     ? {
                         repositories: [
@@ -192,6 +225,38 @@ it.effect(
                         }) ?? Effect.void,
                     ),
                   );
+                }
+                if (batched) {
+                  calls++;
+                  if (lastBatchBlocked && input.context === "batch-2")
+                    return {
+                      verdict: "blocked",
+                      inspectionComplete: false,
+                      summary: "Last batch blocked",
+                      findings: [],
+                    };
+                  return input.context === "batch-0" || input.context === "batch-2"
+                    ? {
+                        verdict: "request_changes",
+                        inspectionComplete: true,
+                        summary: "Defect in first batch",
+                        findings: [
+                          {
+                            severity: "bug",
+                            path: "0.ts",
+                            body:
+                              input.context === "batch-0"
+                                ? "First batch defect"
+                                : "Same defect found through related source",
+                          },
+                        ],
+                      }
+                    : {
+                        verdict: "approve",
+                        inspectionComplete: true,
+                        summary: "Batch complete",
+                        findings: [],
+                      };
                 }
                 return yield* ++calls === 1
                   ? Deferred.succeed(received, undefined).pipe(
@@ -470,6 +535,26 @@ it.effect(
         const reloaded = yield* reviews.get({ threadId, reviewId: denied.id });
         assert.deepStrictEqual(reloaded.diagnostics, incomplete.diagnostics);
         assert.isString(reloaded.diagnostics?.serverVersion);
+        inspectionBlocked = false;
+        batched = true;
+        const batchReview = yield* reviews.start({ ...created, requestId: "batches" });
+        const batchResult = yield* reviews.awaitResult({ threadId, reviewId: batchReview.id });
+        assert.strictEqual(batchResult.verdict, "request_changes");
+        assert.strictEqual(batchResult.findings[0]?.body, "First batch defect");
+        assert.lengthOf(batchResult.findings, 1);
+        assert.strictEqual(batchResult.diagnostics?.scope?.completedBatches, 3);
+        lastBatchBlocked = true;
+        const blockedBatches = yield* reviews.start({
+          ...created,
+          requestId: "last-batch-blocked",
+          previousReviewId: batchReview.id,
+        });
+        const blockedResult = yield* reviews.awaitResult({ threadId, reviewId: blockedBatches.id });
+        assert.strictEqual(blockedResult.status, "failed");
+        assert.strictEqual(blockedResult.verdict, null);
+        assert.strictEqual(blockedResult.diagnostics?.scope?.completedBatches, 2);
+        assert.strictEqual(blockedResult.findings[0]?.id, batchResult.findings[0]?.id);
+        batched = false;
         awaitCancellation = true;
         inspectionBlocked = false;
         const cancellable = yield* reviews.start({ ...created, requestId: "cancel-diagnostics" });
