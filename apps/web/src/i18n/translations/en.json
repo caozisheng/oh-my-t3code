@@ -12385,5 +12385,21 @@
   "0631cf814c090341": ["Refusal hint: ", ["_gt_1"], " (", ["_gt_2"], ")"],
   "abe96fece2ec2518": ["Runner failure: ", ["_gt_1"]],
   "8fda33d75a30158d": "Some event details were unavailable or exceeded the diagnostic capture limit.",
-  "97b5b4427266411f": "Review diagnostics"
+  "97b5b4427266411f": "Review diagnostics",
+  "e63b7fac6a9f9c4f": "The review range exceeds a safety limit. Exclude directories or choose a smaller range. No approval was granted.",
+  "153c5aaaa999a020": ["Review scope: ", ["_gt_1"], " paths; ", ["_gt_2"], " excluded."],
+  "ddf462e4a4c98ed8": ["Inventory size: ", ["_gt_1"], " bytes."],
+  "773c1cea4d5bbeff": ["Batches completed: ", ["_gt_1"], " / ", ["_gt_2"], "."],
+  "f78963164ec77549": "Largest directories in the selected scope:",
+  "e09b20c4138bf4a7": [["_gt_1"], ": ", ["_gt_2"], " paths"],
+  "7614c917db673f54": ["Inventory limit exceeded: ", ["_gt_1"], " bytes; maximum ", ["_gt_2"], " bytes."],
+  "e1480b58b98753e1": ["A single file's patch exceeds the batch limit: ", ["_gt_1"], " bytes; maximum ", ["_gt_2"], " bytes."],
+  "ebfb371573f269b5": ["Finding limit exceeded: ", ["_gt_1"], "; maximum ", ["_gt_2"], "."],
+  "d36ec09f5e2a95eb": ["Path limit exceeded: ", ["_gt_1"], "; maximum ", ["_gt_2"], "."],
+  "b024707f3773d68b": "Exclude directories or choose a smaller range. No approval was granted.",
+  "eb3dd8682d62816c": "Excluded review paths",
+  "fa8a553ecc5d662d": "Optional: paths to exclude, one per line (e.g. .repos)",
+  "7f8964ea495f6423": "All changed paths are included unless explicitly excluded. Large ranges use separate model calls in batches; approval requires every batch to complete.",
+  "6f3393b6e97b4d55": "Review scope",
+  "374ab38f97eaa586": ["Excluded paths: ", ["paths"]]
 }

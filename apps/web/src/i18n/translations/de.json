@@ -13165,5 +13165,21 @@
   "0631cf814c090341": ["Ablehnungshinweis: ", ["_gt_1"], " (", ["_gt_2"], ")"],
   "abe96fece2ec2518": ["Ausführungsfehler: ", ["_gt_1"]],
   "8fda33d75a30158d": "Einige Ereignisdetails waren nicht verfügbar oder überschritten das Erfassungslimit.",
-  "97b5b4427266411f": "Prüfungsdiagnose"
+  "97b5b4427266411f": "Prüfungsdiagnose",
+  "e63b7fac6a9f9c4f": "Der Prüfbereich überschreitet eine Sicherheitsgrenze. Schließe Verzeichnisse aus oder wähle einen kleineren Bereich. Es wurde keine Freigabe erteilt.",
+  "153c5aaaa999a020": ["Prüfbereich: ", ["_gt_1"], " Pfade; ", ["_gt_2"], " ausgeschlossen."],
+  "ddf462e4a4c98ed8": ["Größe der Dateiliste: ", ["_gt_1"], " Byte."],
+  "773c1cea4d5bbeff": ["Abgeschlossene Stapel: ", ["_gt_1"], " / ", ["_gt_2"], "."],
+  "f78963164ec77549": "Größte Verzeichnisse im gewählten Bereich:",
+  "e09b20c4138bf4a7": [["_gt_1"], ": ", ["_gt_2"], " Pfade"],
+  "7614c917db673f54": ["Dateiliste zu groß: ", ["_gt_1"], " Byte; maximal ", ["_gt_2"], " Byte."],
+  "e1480b58b98753e1": ["Der Patch einer einzelnen Datei überschreitet die Stapelgrenze: ", ["_gt_1"], " Byte; maximal ", ["_gt_2"], " Byte."],
+  "ebfb371573f269b5": ["Zu viele Befunde: ", ["_gt_1"], "; maximal ", ["_gt_2"], "."],
+  "d36ec09f5e2a95eb": ["Zu viele Pfade: ", ["_gt_1"], "; maximal ", ["_gt_2"], "."],
+  "b024707f3773d68b": "Schließe Verzeichnisse aus oder wähle einen kleineren Bereich. Es wurde keine Freigabe erteilt.",
+  "eb3dd8682d62816c": "Ausgeschlossene Prüfpfade",
+  "fa8a553ecc5d662d": "Optional: auszuschließende Pfade, einer pro Zeile (z. B. .repos)",
+  "7f8964ea495f6423": "Alle geänderten Pfade werden berücksichtigt, sofern sie nicht ausdrücklich ausgeschlossen sind. Große Bereiche werden in separaten Modellaufrufen stapelweise geprüft; für eine Freigabe müssen alle Stapel abgeschlossen sein.",
+  "6f3393b6e97b4d55": "Prüfbereich",
+  "374ab38f97eaa586": ["Ausgeschlossene Pfade: ", ["paths"]]
 }

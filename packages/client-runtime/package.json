@@ -267,7 +267,8 @@
     "./spec-graph": {
       "types": "./src/specGraph.ts",
       "default": "./src/specGraph.ts"
-    }
+    },
+    "./local-review-scope": "./src/localReviewScope.ts"
   },
   "scripts": {
     "test": "vp test run"

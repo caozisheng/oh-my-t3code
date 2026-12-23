@@ -1,5 +1,6 @@
 import { useAtom, useAtomValue } from "@effect/atom-react";
 import { localReviewErrorMessage } from "@t3tools/client-runtime/errors";
+import { parseLocalReviewExcludedPaths } from "@t3tools/client-runtime/local-review-scope";
 import {
   atomCommandFailureMessage,
   squashAtomCommandFailure,
@@ -14,7 +15,10 @@ import {
 } from "@t3tools/contracts";
 import { T, useGT, useMessages } from "gt-react";
 import { localReviewFailureMessages } from "@t3tools/shared/localReviewCopy";
-import { localReviewDiagnosticsCopy } from "@t3tools/shared/localReviewDiagnosticsCopy";
+import {
+  localReviewDiagnosticsCopy,
+  localReviewScopeCopy,
+} from "@t3tools/shared/localReviewDiagnosticsCopy";
 import * as Equal from "effect/Equal";
 import {
   resolveLocalReviewModelSelection,
@@ -77,6 +81,7 @@ export function LocalReviewPanel({
   } | null>(null);
   const [instructions, setInstructions] = useState(intent);
   const [baseRef, setBaseRef] = useState("");
+  const [excludedPaths, setExcludedPaths] = useState("");
   const [source, setSource] = useState<"working-tree" | "branch-range" | "thread" | "commit">(
     "thread",
   );
@@ -192,6 +197,7 @@ export function LocalReviewPanel({
           : (target ?? {
               kind: "changes",
               sourceKind: source,
+              excludePaths: parseLocalReviewExcludedPaths(excludedPaths),
               ...(source === "branch-range"
                 ? { baseRef }
                 : source === "commit"
@@ -296,6 +302,18 @@ export function LocalReviewPanel({
               placeholder={gt`Base branch or commit`}
             />
           ) : null}
+          <Textarea
+            aria-label={gt`Excluded review paths`}
+            value={excludedPaths}
+            onChange={(event) => setExcludedPaths(event.target.value)}
+            placeholder={gt`Optional: paths to exclude, one per line (e.g. .repos)`}
+          />
+          <p className="text-xs text-muted-foreground">
+            <T>
+              All changed paths are included unless explicitly excluded. Large ranges use separate
+              model calls in batches; approval requires every batch to complete.
+            </T>
+          </p>
         </div>
       ) : null}
       <div className="flex flex-wrap gap-2">
@@ -454,6 +472,20 @@ export function LocalReviewPanel({
                     ) : null}
                   </AlertDescription>
                 </Alert>
+              ) : null}
+              {details.data?.diagnostics?.scope ? (
+                <div
+                  className="flex flex-col gap-1 rounded-lg border border-border p-3 text-xs"
+                  aria-label={gt`Review scope`}
+                >
+                  {localReviewScopeCopy(details.data.diagnostics.scope).map((message) => (
+                    <p key={m(message)}>{m(message)}</p>
+                  ))}
+                  {details.data.target.kind === "changes" &&
+                  details.data.target.excludePaths?.length ? (
+                    <p className="break-all">{gt`Excluded paths: ${{ paths: details.data.target.excludePaths.join(", ") }}`}</p>
+                  ) : null}
+                </div>
               ) : null}
               {details.data ? (
                 <p className="text-muted-foreground">{gt`Reviewer model: ${{ model: details.data.modelSelection.model }}`}</p>

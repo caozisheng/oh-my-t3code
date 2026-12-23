@@ -12876,5 +12876,21 @@
   "0631cf814c090341": ["Indício de recusa: ", ["_gt_1"], " (", ["_gt_2"], ")"],
   "abe96fece2ec2518": ["Falha de execução: ", ["_gt_1"]],
   "8fda33d75a30158d": "Alguns detalhes dos eventos estavam indisponíveis ou excederam o limite de captura de diagnóstico.",
-  "97b5b4427266411f": "Diagnóstico da revisão"
+  "97b5b4427266411f": "Diagnóstico da revisão",
+  "e63b7fac6a9f9c4f": "O escopo da revisão excede um limite de segurança. Exclua diretórios ou escolha um escopo menor. Nenhuma aprovação foi concedida.",
+  "153c5aaaa999a020": ["Escopo da revisão: ", ["_gt_1"], " caminhos; ", ["_gt_2"], " excluídos."],
+  "ddf462e4a4c98ed8": ["Tamanho do inventário: ", ["_gt_1"], " bytes."],
+  "773c1cea4d5bbeff": ["Lotes concluídos: ", ["_gt_1"], " / ", ["_gt_2"], "."],
+  "f78963164ec77549": "Maiores diretórios no escopo selecionado:",
+  "e09b20c4138bf4a7": [["_gt_1"], ": ", ["_gt_2"], " caminhos"],
+  "7614c917db673f54": ["Limite do inventário excedido: ", ["_gt_1"], " bytes; máximo de ", ["_gt_2"], " bytes."],
+  "e1480b58b98753e1": ["O patch de um único arquivo excede o limite por lote: ", ["_gt_1"], " bytes; máximo de ", ["_gt_2"], " bytes."],
+  "ebfb371573f269b5": ["Limite de achados excedido: ", ["_gt_1"], "; máximo de ", ["_gt_2"], "."],
+  "d36ec09f5e2a95eb": ["Limite de caminhos excedido: ", ["_gt_1"], "; máximo de ", ["_gt_2"], "."],
+  "b024707f3773d68b": "Exclua diretórios ou escolha um escopo menor. Nenhuma aprovação foi concedida.",
+  "eb3dd8682d62816c": "Caminhos excluídos da revisão",
+  "fa8a553ecc5d662d": "Opcional: caminhos a excluir, um por linha (ex.: .repos)",
+  "7f8964ea495f6423": "Todos os caminhos alterados são incluídos, salvo exclusão explícita. Escopos grandes usam chamadas separadas ao modelo por lote; a aprovação exige a conclusão de todos os lotes.",
+  "6f3393b6e97b4d55": "Escopo da revisão",
+  "374ab38f97eaa586": ["Caminhos excluídos: ", ["paths"]]
 }

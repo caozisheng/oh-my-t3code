@@ -50,13 +50,14 @@ export const makeLocalReviewEvidence = Effect.fn("LocalReviewEvidence.make")(fun
       detail,
       ...(cause === undefined ? {} : { cause }),
     });
-  const changes = input.repositories.flatMap((repo) =>
-    repo.paths.map((path) => ({
+  const changes = input.repositories.flatMap((repo) => {
+    const binaryPaths = new Set(repo.binaryPaths);
+    return repo.paths.map((path) => ({
       repository: repo.key,
       path,
-      binary: repo.binaryPaths.includes(path),
-    })),
-  );
+      binary: binaryPaths.has(path),
+    }));
+  });
   const covered = new Map<string, Array<readonly [number, number]>>();
   const binaryRead = new Set<string>();
   const patchSizes = new Map<string, number>();

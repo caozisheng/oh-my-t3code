@@ -8320,5 +8320,20 @@
   "0631cf814c090341": ["Wskazówka odmowy: ", ["_gt_1"], " (", ["_gt_2"], ")"],
   "abe96fece2ec2518": ["Błąd wykonania: ", ["_gt_1"]],
   "8fda33d75a30158d": "Niektóre szczegóły zdarzeń były niedostępne lub przekroczyły limit zbierania danych diagnostycznych.",
-  "97b5b4427266411f": "Diagnostyka przeglądu"
+  "97b5b4427266411f": "Diagnostyka przeglądu",
+  "e63b7fac6a9f9c4f": "Zakres przeglądu przekracza limit bezpieczeństwa. Wyklucz katalogi lub wybierz mniejszy zakres. Nie udzielono zatwierdzenia.",
+  "153c5aaaa999a020": ["Zakres przeglądu: ", ["_gt_1"], " ścieżek; wykluczono ", ["_gt_2"], "."],
+  "ddf462e4a4c98ed8": ["Rozmiar listy: ", ["_gt_1"], " bajtów."],
+  "773c1cea4d5bbeff": ["Ukończone partie: ", ["_gt_1"], " / ", ["_gt_2"], "."],
+  "f78963164ec77549": "Największe katalogi w wybranym zakresie:",
+  "e09b20c4138bf4a7": [["_gt_1"], ": ", ["_gt_2"], " ścieżek"],
+  "7614c917db673f54": ["Przekroczono limit listy: ", ["_gt_1"], " bajtów; maksymalnie ", ["_gt_2"], " bajtów."],
+  "e1480b58b98753e1": ["Łatka pojedynczego pliku przekracza limit partii: ", ["_gt_1"], " bajtów; maksymalnie ", ["_gt_2"], " bajtów."],
+  "ebfb371573f269b5": ["Przekroczono limit ustaleń: ", ["_gt_1"], "; maksymalnie ", ["_gt_2"], "."],
+  "d36ec09f5e2a95eb": ["Przekroczono limit ścieżek: ", ["_gt_1"], "; maksymalnie ", ["_gt_2"], "."],
+  "b024707f3773d68b": "Wyklucz katalogi lub wybierz mniejszy zakres. Nie udzielono zatwierdzenia.",
+  "eb3dd8682d62816c": "Ścieżki wykluczone z przeglądu",
+  "fa8a553ecc5d662d": "Opcjonalnie: ścieżki do wykluczenia, po jednej w wierszu (np. .repos)",
+  "374ab38f97eaa586": ["Wykluczone ścieżki: ", ["paths"]],
+  "7f8964ea495f6423": "Wszystkie zmienione ścieżki są uwzględniane, chyba że zostaną jawnie wykluczone. Duże zakresy są sprawdzane partiami w osobnych wywołaniach modelu; zatwierdzenie wymaga ukończenia każdej partii."
 }

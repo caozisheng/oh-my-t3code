@@ -1,5 +1,25 @@
-import type { LocalReviewDiagnostics } from "@t3tools/contracts";
+import type { LocalReviewDiagnostics, LocalReviewScope } from "@t3tools/contracts";
 import { msg, type Msg } from "gt-i18n";
+
+export const localReviewScopeCopy = (scope: LocalReviewScope): ReadonlyArray<string | Msg> => [
+  msg`Review scope: ${scope.paths} paths; ${scope.excluded} excluded.`,
+  msg`Inventory size: ${scope.inventoryBytes} bytes.`,
+  msg`Batches completed: ${scope.completedBatches} / ${scope.batches}.`,
+  msg("Largest directories in the selected scope:"),
+  ...scope.directories.map((entry) => msg`${entry.directory}: ${entry.paths} paths`),
+  ...(scope.limit
+    ? [
+        scope.limit.kind === "inventory_bytes"
+          ? msg`Inventory limit exceeded: ${scope.limit.actual} bytes; maximum ${scope.limit.maximum} bytes.`
+          : scope.limit.kind === "patch_bytes"
+            ? msg`A single file's patch exceeds the batch limit: ${scope.limit.actual} bytes; maximum ${scope.limit.maximum} bytes.`
+            : scope.limit.kind === "findings"
+              ? msg`Finding limit exceeded: ${scope.limit.actual}; maximum ${scope.limit.maximum}.`
+              : msg`Path limit exceeded: ${scope.limit.actual}; maximum ${scope.limit.maximum}.`,
+        msg("Exclude directories or choose a smaller range. No approval was granted."),
+      ]
+    : []),
+];
 
 /** @public */
 export const localReviewDiagnosticsCopy = (

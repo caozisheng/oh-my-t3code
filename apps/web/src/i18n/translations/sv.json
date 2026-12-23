@@ -12659,5 +12659,21 @@
   "0631cf814c090341": ["Avvisningsindikation: ", ["_gt_1"], " (", ["_gt_2"], ")"],
   "abe96fece2ec2518": ["Körningsfel: ", ["_gt_1"]],
   "8fda33d75a30158d": "Vissa händelsedetaljer var inte tillgängliga eller överskred gränsen för diagnostikinsamling.",
-  "97b5b4427266411f": "Granskningsdiagnostik"
+  "97b5b4427266411f": "Granskningsdiagnostik",
+  "e63b7fac6a9f9c4f": "Granskningsomfånget överskrider en säkerhetsgräns. Uteslut kataloger eller välj ett mindre omfång. Inget godkännande har getts.",
+  "153c5aaaa999a020": ["Granskningsomfång: ", ["_gt_1"], " sökvägar; ", ["_gt_2"], " uteslutna."],
+  "ddf462e4a4c98ed8": ["Listans storlek: ", ["_gt_1"], " byte."],
+  "773c1cea4d5bbeff": ["Slutförda omgångar: ", ["_gt_1"], " / ", ["_gt_2"], "."],
+  "f78963164ec77549": "Största katalogerna i det valda omfånget:",
+  "e09b20c4138bf4a7": [["_gt_1"], ": ", ["_gt_2"], " sökvägar"],
+  "7614c917db673f54": ["Listans gräns har överskridits: ", ["_gt_1"], " byte; högst ", ["_gt_2"], " byte."],
+  "e1480b58b98753e1": ["En enskild fils patch överskrider omgångens gräns: ", ["_gt_1"], " byte; högst ", ["_gt_2"], " byte."],
+  "ebfb371573f269b5": ["För många anmärkningar: ", ["_gt_1"], "; högst ", ["_gt_2"], "."],
+  "d36ec09f5e2a95eb": ["För många sökvägar: ", ["_gt_1"], "; högst ", ["_gt_2"], "."],
+  "b024707f3773d68b": "Uteslut kataloger eller välj ett mindre omfång. Inget godkännande har getts.",
+  "eb3dd8682d62816c": "Uteslutna granskningssökvägar",
+  "fa8a553ecc5d662d": "Valfritt: sökvägar att utesluta, en per rad (t.ex. .repos)",
+  "7f8964ea495f6423": "Alla ändrade sökvägar ingår om de inte uttryckligen utesluts. Stora omfång använder separata modellanrop i omgångar; alla omgångar måste slutföras för ett godkännande.",
+  "6f3393b6e97b4d55": "Granskningsomfång",
+  "374ab38f97eaa586": ["Uteslutna sökvägar: ", ["paths"]]
 }

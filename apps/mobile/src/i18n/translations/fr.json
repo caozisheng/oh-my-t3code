@@ -7723,5 +7723,20 @@
   "0631cf814c090341": ["Indice de refus : ", ["_gt_1"], " (", ["_gt_2"], ")"],
   "abe96fece2ec2518": ["Échec d’exécution : ", ["_gt_1"]],
   "8fda33d75a30158d": "Certains détails des événements étaient indisponibles ou dépassaient la limite de collecte des diagnostics.",
-  "97b5b4427266411f": "Diagnostic de la revue"
+  "97b5b4427266411f": "Diagnostic de la revue",
+  "e63b7fac6a9f9c4f": "Le périmètre de la revue dépasse une limite de sécurité. Excluez des répertoires ou réduisez le périmètre. Aucune approbation n’a été accordée.",
+  "153c5aaaa999a020": ["Périmètre de la revue : ", ["_gt_1"], " chemins ; ", ["_gt_2"], " exclus."],
+  "ddf462e4a4c98ed8": ["Taille de l’inventaire : ", ["_gt_1"], " octets."],
+  "773c1cea4d5bbeff": ["Lots terminés : ", ["_gt_1"], " / ", ["_gt_2"], "."],
+  "f78963164ec77549": "Plus grands répertoires du périmètre sélectionné :",
+  "e09b20c4138bf4a7": [["_gt_1"], " : ", ["_gt_2"], " chemins"],
+  "7614c917db673f54": ["Inventaire trop volumineux : ", ["_gt_1"], " octets ; maximum ", ["_gt_2"], " octets."],
+  "e1480b58b98753e1": ["Le correctif d’un seul fichier dépasse la limite par lot : ", ["_gt_1"], " octets ; maximum ", ["_gt_2"], " octets."],
+  "ebfb371573f269b5": ["Trop de constats : ", ["_gt_1"], " ; maximum ", ["_gt_2"], "."],
+  "d36ec09f5e2a95eb": ["Trop de chemins : ", ["_gt_1"], " ; maximum ", ["_gt_2"], "."],
+  "b024707f3773d68b": "Excluez des répertoires ou réduisez le périmètre. Aucune approbation n’a été accordée.",
+  "eb3dd8682d62816c": "Chemins exclus de la revue",
+  "fa8a553ecc5d662d": "Facultatif : chemins à exclure, un par ligne (p. ex. .repos)",
+  "374ab38f97eaa586": ["Chemins exclus : ", ["paths"]],
+  "7f8964ea495f6423": "Tous les chemins modifiés sont inclus sauf exclusion explicite. Les grands périmètres utilisent des appels au modèle distincts par lot ; tous les lots doivent être terminés pour obtenir une approbation."
 }
