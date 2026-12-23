@@ -8,6 +8,7 @@ import * as Option from "effect/Option";
 import * as PubSub from "effect/PubSub";
 import * as Schema from "effect/Schema";
 import * as SecureRandom from "effect/crypto/SecureRandom";
+import * as Digest from "effect/crypto/Digest";
 import * as Semaphore from "effect/Semaphore";
 import * as Stream from "effect/Stream";
 import {
@@ -27,6 +28,11 @@ import {
   type ThreadId,
 } from "@t3tools/contracts";
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
+import {
+  historicalMessage,
+  renderHistory,
+  selectHistory,
+} from "@t3tools/provider-core/server/handoffBudget";
 import * as LocalReviews from "../persistence/LocalReviews.ts";
 import * as Projections from "../orchestration-v2/ProjectionStore.ts";
 import * as Projects from "../orchestration-v2/ProjectStore.ts";
@@ -69,6 +75,7 @@ const now = DateTime.now.pipe(Effect.map(DateTime.formatIso));
 const encodeFindings = Schema.encodeEffect(Schema.fromJsonString(Schema.Array(LocalReviewFinding)));
 const encodeFindingKey = Schema.encodeEffect(Schema.fromJsonString(Schema.Array(Schema.Unknown)));
 const decodeOutput = Schema.decodeEffect(LocalReviewOutput);
+const encodeContext = Schema.encodeEffect(Schema.fromJsonString(Schema.Unknown));
 const terminal = (status: LocalReview["status"]) => status !== "queued" && status !== "running";
 const checkedReview = (review: LocalReview): LocalReview =>
   review.status === "completed" &&
@@ -111,6 +118,7 @@ const make = Effect.gen(function* () {
   const threads = yield* ThreadManagement.ThreadManagementService;
   const settings = yield* Settings.ServerSettingsService;
   const random = yield* SecureRandom.SecureRandom;
+  const digest = yield* Digest.Digest;
   const fibers = yield* FiberMap.make<string, void, never>();
   const changes = yield* PubSub.unbounded<ThreadId>();
   const lock = yield* Semaphore.make(1);
@@ -197,6 +205,56 @@ const make = Effect.gen(function* () {
       }),
     );
   });
+  const captureTaskContext = Effect.fn("LocalReviewService.captureTaskContext")(function* (
+    threadId: ThreadId,
+  ) {
+    const coverage =
+      "Captured review thread, oldest first. Omitted history is unavailable evidence.";
+    let selected = selectHistory({
+      messages: [],
+      coverage,
+      budget: 256_000,
+    });
+    let afterPosition = -1;
+    let throughPosition: number | undefined;
+    while (true) {
+      const page = yield* projections.getTimelinePage(threadId, {
+        afterPosition,
+        limit: 32,
+        view: "activity",
+      });
+      throughPosition ??= page.totalItems;
+      const messages = [];
+      for (const row of page.items) {
+        if (row.position >= throughPosition) break;
+        const message = historicalMessage(row.item);
+        if (!message) continue;
+        messages.push(
+          row.item.type === "dynamic_tool"
+            ? {
+                ...message,
+                text: yield* encodeContext({
+                  tool: row.item.toolName,
+                  input: row.item.input,
+                  output: row.item.output,
+                  outputExpired: row.item.outputExpired,
+                }),
+              }
+            : message,
+        );
+      }
+      selected = selectHistory({
+        messages: [...selected.messages, ...messages],
+        coverage,
+        omittedItems: selected.omittedItems,
+        budget: 256_000,
+      });
+      const last = page.items.at(-1);
+      if (!page.hasMore || !last || last.position >= throughPosition - 1) break;
+      afterPosition = last.position;
+    }
+    return renderHistory(selected.messages, selected.context);
+  });
   const execute = Effect.fn("LocalReviewService.execute")(function* (
     queued: LocalReview,
     location: {
@@ -221,10 +279,18 @@ const make = Effect.gen(function* () {
     if (!(yield* store.replace(queued, current))) return;
     yield* publish(queued.threadId);
     const work = Effect.gen(function* () {
+      const taskContext = yield* captureTaskContext(queued.threadId).pipe(
+        Effect.mapError((cause) => new LocalReviewError({ reason: "snapshot", cause })),
+      );
+      const taskContextVersion = yield* digest.digestHex(
+        Digest.sha256,
+        new TextEncoder().encode(taskContext),
+      );
       const snapshot = yield* snapshots.prepare({
         cwd: location.cwd,
         id: queued.id,
         target: queued.target,
+        taskContext,
         repositories: location.repositories,
         ...(queued.previousReviewId ? { allowEmpty: true } : {}),
         onScope: Effect.fn("LocalReviewService.recordScope")(function* (scope) {
@@ -242,6 +308,7 @@ const make = Effect.gen(function* () {
       const versioned = {
         ...current,
         version: snapshot.version,
+        taskContextVersion,
         ...(snapshot.repositories
           ? {
               repositories: snapshot.repositories.map(({ key, cwd, version }) => ({
@@ -280,6 +347,7 @@ const make = Effect.gen(function* () {
             review.version.split(":").slice(2).join(":") ===
               snapshot.version.split(":").slice(2).join(":") &&
             review.intent === queued.intent &&
+            review.taskContextVersion === taskContextVersion &&
             Equal.equals(
               review.target.kind === "changes" ? (review.target.excludePaths ?? []) : [],
               queued.target.kind === "changes" ? (queued.target.excludePaths ?? []) : [],

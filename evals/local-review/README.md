@@ -19,3 +19,9 @@ Result rows also include the runner's bounded diagnostics: CLI version when prob
 execution stage, event and command counts, refusal hints and truncation status.
 These observations help distinguish tool access failures from invalid model output
 without recording raw commands or tool output. They do not change verdict grading.
+
+The `thread-intent` case reproduces a review whose latest request refers to earlier
+requirements. Its captured conversation requires subtraction despite a legacy
+function name, so the reviewer must read task context rather than approving the
+addition from the source alone. `correct-addition` and `blocked-inspection` remain
+the controls for a valid change and genuinely unavailable required evidence.

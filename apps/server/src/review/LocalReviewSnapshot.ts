@@ -86,6 +86,7 @@ export class LocalReviewSnapshot extends Context.Service<
       readonly target: LocalReviewTarget;
       readonly repositories?: ReadonlyArray<ReviewRepositoryTarget>;
       readonly allowEmpty?: boolean;
+      readonly taskContext?: string;
       readonly onScope?: (scope: LocalReviewScope) => Effect.Effect<void, LocalReviewError>;
     }) => Effect.Effect<Snapshot, LocalReviewError, Scope.Scope>;
     readonly isCurrent: (input: {
@@ -116,6 +117,7 @@ const make = Effect.gen(function* () {
       sources: ReadonlyArray<EvidenceRepository>,
       scope: LocalReviewScope,
       version: string,
+      taskContext?: string,
     ) {
       const sizes = yield* Effect.forEach(sources, (source) => fs.stat(source.patchPath));
       if (
@@ -198,7 +200,11 @@ const make = Effect.gen(function* () {
               return {
                 cwd: source.checkout,
                 context: `Repository key: ${source.key}\nPinned range ${source.base}..${source.head}\nChanged paths: ${yield* encodePaths(paths)}\n${context}`,
-                evidence: yield* prepareEvidence({ version, repositories: batchSources }),
+                evidence: yield* prepareEvidence({
+                  version,
+                  repositories: batchSources,
+                  taskContext,
+                }),
               };
             }).pipe(
               Effect.mapError((cause) => new LocalReviewError({ reason: "snapshot", cause })),
@@ -556,6 +562,7 @@ const make = Effect.gen(function* () {
           version,
           repositories: [],
           design: input.target.text,
+          taskContext: input.taskContext,
         }).pipe(Effect.mapError((cause) => new LocalReviewError({ reason: "snapshot", cause }))),
       };
     }
@@ -564,7 +571,12 @@ const make = Effect.gen(function* () {
       const batches =
         input.target.kind === "design"
           ? []
-          : yield* makeBatches([snapshot.source], snapshot.scope, snapshot.version);
+          : yield* makeBatches(
+              [snapshot.source],
+              snapshot.scope,
+              snapshot.version,
+              input.taskContext,
+            );
       const scope = { ...snapshot.scope, batches: batches.length || 1 };
       yield* input.onScope?.(scope) ?? Effect.void;
       return {
@@ -574,6 +586,7 @@ const make = Effect.gen(function* () {
         evidence: yield* prepareEvidence({
           version: snapshot.version,
           repositories: [snapshot.source],
+          taskContext: input.taskContext,
           ...(input.target.kind === "design" ? { design: input.target.text } : {}),
         }).pipe(Effect.mapError((cause) => new LocalReviewError({ reason: "snapshot", cause }))),
         context: yield* boundContext(snapshot.context).pipe(
@@ -629,7 +642,7 @@ const make = Effect.gen(function* () {
     const batches =
       input.target.kind === "design"
         ? []
-        : yield* makeBatches(sources, scope, first.snapshot.version);
+        : yield* makeBatches(sources, scope, first.snapshot.version, input.taskContext);
     scope = { ...scope, batches: batches.length || 1 };
     yield* input.onScope?.(scope) ?? Effect.void;
     const context =
@@ -647,6 +660,7 @@ const make = Effect.gen(function* () {
       ...(batches.length > 0 ? { batches } : {}),
       evidence: yield* prepareEvidence({
         version: first.snapshot.version,
+        taskContext: input.taskContext,
         repositories: all.map(({ repository, snapshot }) => ({
           ...snapshot.source,
           key: repository.key,
