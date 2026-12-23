@@ -2511,6 +2511,7 @@
   "f58539dda26ef3a3": "Fil déplacé",
   "bec2ae5558e973aa": "depuis une autre machine",
   "50f167ba2a9765f4": "Transfert de contexte",
+  "1ab7245a1a413ac2": "Contexte fusionné. Votre prochain message l’inclura.",
   "5ba1a795e4ccbb92": "Impossible de déplacer le fil.",
   "f3ea92a83471df49": "Le fil est déplacé avec sa conversation et son code, y compris les commits non poussés et les modifications non commitées. Cette copie passe en lecture seule.",
   "1c0a01f61338cfd9": "Cette machine n’a aucune machine associée. Associez-en une dans les Paramètres de l’app de bureau ou du web.",
@@ -7738,5 +7739,9 @@
   "eb3dd8682d62816c": "Chemins exclus de la revue",
   "fa8a553ecc5d662d": "Facultatif : chemins à exclure, un par ligne (p. ex. .repos)",
   "374ab38f97eaa586": ["Chemins exclus : ", ["paths"]],
-  "7f8964ea495f6423": "Tous les chemins modifiés sont inclus sauf exclusion explicite. Les grands périmètres utilisent des appels au modèle distincts par lot ; tous les lots doivent être terminés pour obtenir une approbation."
+  "7f8964ea495f6423": "Tous les chemins modifiés sont inclus sauf exclusion explicite. Les grands périmètres utilisent des appels au modèle distincts par lot ; tous les lots doivent être terminés pour obtenir une approbation.",
+  "76d971e4bb0bb02c": "La connexion T3 Connect ne s’est pas chargée.",
+  "55253b2649fa3c7a": "La connexion T3 Connect de cet appareil ne s’est pas chargée",
+  "c2ab471c74abf17c": "Rechargez ou redémarrez T3 Code sur cet appareil.",
+  "9e2a4250338e7b0b": "Si elle ne se charge toujours pas, reconnectez-vous à T3 Connect dans les Paramètres."
 }

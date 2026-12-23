@@ -2539,6 +2539,7 @@
   "f58539dda26ef3a3": "Thread verschoben",
   "bec2ae5558e973aa": "von einem anderen Rechner",
   "50f167ba2a9765f4": "Kontextübergabe",
+  "1ab7245a1a413ac2": "Kontext zurückgeführt. Deine nächste Nachricht enthält ihn.",
   "5ba1a795e4ccbb92": "Der Thread konnte nicht verschoben werden.",
   "f3ea92a83471df49": "Der Thread zieht mit seiner Unterhaltung und seinem Code um, einschließlich nicht gepushter Commits und nicht committeter Änderungen. Diese Kopie wird schreibgeschützt.",
   "1c0a01f61338cfd9": "Dieser Rechner hat keine verknüpften Rechner. Verknüpfe einen in den Einstellungen der Desktop- oder Web-App.",
@@ -7878,5 +7879,9 @@
   "eb3dd8682d62816c": "Ausgeschlossene Prüfpfade",
   "fa8a553ecc5d662d": "Optional: auszuschließende Pfade, einer pro Zeile (z. B. .repos)",
   "374ab38f97eaa586": ["Ausgeschlossene Pfade: ", ["paths"]],
-  "7f8964ea495f6423": "Alle geänderten Pfade werden berücksichtigt, sofern sie nicht ausdrücklich ausgeschlossen sind. Große Bereiche werden in separaten Modellaufrufen stapelweise geprüft; für eine Freigabe müssen alle Stapel abgeschlossen sein."
+  "7f8964ea495f6423": "Alle geänderten Pfade werden berücksichtigt, sofern sie nicht ausdrücklich ausgeschlossen sind. Große Bereiche werden in separaten Modellaufrufen stapelweise geprüft; für eine Freigabe müssen alle Stapel abgeschlossen sein.",
+  "76d971e4bb0bb02c": "Die T3-Connect-Anmeldung wurde nicht geladen.",
+  "55253b2649fa3c7a": "Die T3-Connect-Anmeldung dieses Geräts wurde nicht geladen",
+  "c2ab471c74abf17c": "Lade T3 Code auf diesem Gerät neu oder starte es neu.",
+  "9e2a4250338e7b0b": "Wenn sie dann immer noch nicht lädt, melde dich in den Einstellungen erneut bei T3 Connect an."
 }
