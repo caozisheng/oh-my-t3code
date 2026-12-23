@@ -220,9 +220,9 @@ export function IssuesPage() {
   return (
     <IssuesView
       search={search}
-      onSearch={(next) => {
+      onSearch={(next, options) => {
         writeIssueListPreferences(issueListPreferences(next));
-        void navigate({ search: next });
+        void navigate({ search: next, ...options });
       }}
     />
   );
@@ -245,7 +245,7 @@ function IssuesView({
   projectContext,
 }: {
   readonly search: IssuesSearch;
-  readonly onSearch: (search: IssuesSearch) => void;
+  readonly onSearch: (search: IssuesSearch, options?: { readonly replace: boolean }) => void;
   readonly projectContext?: ProjectIssuesContext;
 }) {
   const gt = useGT();
@@ -434,7 +434,10 @@ function IssuesView({
     resolve,
   );
 
-  const updateSearch = (patch: { [Key in keyof IssuesSearch]?: IssuesSearch[Key] | undefined }) => {
+  const updateSearch = (
+    patch: { [Key in keyof IssuesSearch]?: IssuesSearch[Key] | undefined },
+    options?: { readonly replace: boolean },
+  ) => {
     const merged = { ...search, ...patch };
     const next: IssuesSearch = {
       who: merged.who ?? search.who,
@@ -454,8 +457,10 @@ function IssuesView({
       ...(merged.scope ? { scope: merged.scope } : {}),
       ...(merged.key ? { key: merged.key } : {}),
     };
-    onSearch(next);
+    onSearch(next, options);
   };
+  // Typing must not add a history entry per character.
+  const updateQuery = (q: string) => updateSearch({ q: q || undefined }, { replace: true });
   const clearedSelection = {
     selectedEnvironmentId: undefined,
     selectedProjectId: undefined,
@@ -658,7 +663,7 @@ function IssuesView({
       title={gt`Issues unavailable`}
       error={gt`Update this environment's T3 Code server to browse issues.`}
     />
-  ) : noneAnswered && list.isPending ? (
+  ) : noneAnswered && list.awaitingFirstAnswer ? (
     <PullRequestListGhost ariaLabel={gt`Loading issues`} />
   ) : noneAnswered && list.error ? (
     <PullRequestsUnavailableState
@@ -829,8 +834,8 @@ function IssuesView({
               busy={
                 (search.q ?? "") !== debouncedQuery || (debouncedQuery.length > 0 && list.isPending)
               }
-              onChange={(q) => updateSearch({ q: q || undefined })}
-              onSubmit={(q) => updateSearch({ q: q || undefined })}
+              onChange={updateQuery}
+              onSubmit={updateQuery}
             />
           </div>
           <PullRequestCompactFilterMenu

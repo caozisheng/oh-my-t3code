@@ -5,11 +5,11 @@ import * as Schema from "effect/Schema";
 import type { ReviewEvidence } from "@t3tools/provider-core/server/reviewEvidence";
 import { TextGenerationError } from "@t3tools/contracts";
 import { withCodexAppServerClient } from "../provider/CodexProvider.ts";
-import { V2TurnStartParams__ReasoningEffort } from "effect-codex-app-server/schema";
+import { V2ReasoningEffort } from "effect-codex-app-server/schema";
 
 const Thread = Schema.Struct({ thread: Schema.Struct({ id: Schema.String }) });
 const isTextGenerationError = Schema.is(TextGenerationError);
-const decodeEffort = Schema.decodeUnknownEffect(V2TurnStartParams__ReasoningEffort);
+const decodeEffort = Schema.decodeUnknownEffect(V2ReasoningEffort);
 
 export const runCodexReview = Effect.fn("CodexReviewRunner.run")(
   function* (input: {

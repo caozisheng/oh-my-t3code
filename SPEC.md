@@ -199,10 +199,12 @@ Direct pairing of a route discovered through T3 Connect creates a renewable host
 pairing bound to the device's session key, so the route can survive relay outages.
 Signing out or switching Connect accounts removes these routes from the client.
 Loopback hosts linked through T3 Connect expose listeners on available private
-interfaces only while the link is enabled. Cloud metadata detection excludes the
-cloud provider's private LAN from discovery while retaining tailnet addresses;
-only addresses with a successful listener are advertised. Metadata probing is a
-host dependency so listener tests can cover both cloud and local environments.
+interfaces only while the link is enabled. Linux virtual-machine detection and
+cloud metadata detection exclude virtual hosts' private LANs from automatic
+discovery while retaining tailnet addresses; an explicit LAN bind remains
+available. Only addresses with a successful listener are advertised. Metadata
+probing is a host dependency so listener tests cover cloud and local environments
+without contacting a real metadata endpoint.
 
 OMT3 builds use the public T3 Connect settings from the example configuration
 when no custom Clerk or relay settings are present. Builders can disable these
@@ -402,6 +404,9 @@ Both mobile clients expose Dashboard as a main navigation tab, immediately after
 chats in the default order. Its existing session cards open threads and Back
 returns to Dashboard. The Settings index no longer lists Dashboard as a settings
 page; navigation preferences continue to control tab order and visibility.
+Nitro Dashboard uses the shared navigator in collapsed mode, preserving its
+single-stack Back behavior while presenting detail sheets through the same
+navigation machinery as the other tabs.
 
 React Native Dashboard session cards show a gold breathing outline while their
 resolved status is working or preparing. The outline animates opacity on the

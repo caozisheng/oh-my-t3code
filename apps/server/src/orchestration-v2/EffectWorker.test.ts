@@ -43,8 +43,8 @@ import * as ProviderTurnStartService from "./ProviderTurnStartService.ts";
 import * as RunFinalizationService from "./RunFinalizationService.ts";
 import * as RuntimeRequestService from "./RuntimeRequestService.ts";
 import * as ThreadManagementService from "./ThreadManagementService.ts";
+import { makePersistenceLayers } from "../../testkit/PersistenceLayers.ts";
 import {
-  makePersistenceLayers,
   makeRun,
   makeThread,
   runEvent,
