@@ -64,6 +64,7 @@ effectIt.effect("ordinary automatic continuations retain the latest compatible r
         sourceKind: "thread",
         baseRef: "baseline",
         headRef: "old-checkpoint",
+        excludePaths: [".repos"],
       },
       intent: "Original task",
       modelSelection: { instanceId: ProviderInstanceId.make("codex"), model: "test" },
@@ -216,6 +217,9 @@ effectIt.effect("ordinary automatic continuations retain the latest compatible r
         assert.strictEqual(input.previousReviewId, base.id);
         assert.strictEqual(input.intent, base.intent);
         assert.deepStrictEqual(input.modelSelection, base.modelSelection);
+        assert.deepStrictEqual(input.target.kind === "changes" ? input.target.excludePaths : [], [
+          ".repos",
+        ]);
         assert.strictEqual(input.requestId, started[0]!.requestId);
       }
     }).pipe(Effect.provide(layer));

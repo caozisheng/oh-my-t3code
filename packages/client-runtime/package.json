@@ -3,6 +3,7 @@
   "private": true,
   "type": "module",
   "exports": {
+    "./local-review-scope": "./src/localReviewScope.ts",
     "./local-review-activity": "./src/localReviewActivity.ts",
     "./mobile-terminal-input": "./src/mobileTerminalInput.ts",
     "./mobile-thread-title": "./src/mobileThreadTitle.ts",

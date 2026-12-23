@@ -6,6 +6,25 @@ const ReviewText = TrimmedNonEmptyString.check(Schema.isMaxLength(80_000));
 const ReviewId = Schema.String.check(Schema.isPattern(/^[\w-]{1,160}$/));
 const FindingPath = Schema.String.check(Schema.isMaxLength(2048));
 
+export const LocalReviewScope = Schema.Struct({
+  paths: Schema.Int,
+  excluded: Schema.Int,
+  inventoryBytes: Schema.Number,
+  batches: Schema.Int,
+  completedBatches: Schema.Int,
+  directories: Schema.Array(Schema.Struct({ directory: Schema.String, paths: Schema.Int })).check(
+    Schema.isMaxLength(16),
+  ),
+  limit: Schema.optionalKey(
+    Schema.Struct({
+      kind: Schema.Literals(["inventory_bytes", "patch_bytes", "paths", "findings"]),
+      actual: Schema.Number,
+      maximum: Schema.Number,
+    }),
+  ),
+});
+export type LocalReviewScope = typeof LocalReviewScope.Type;
+
 export const LocalReviewDiagnostics = Schema.Struct({
   phase: Schema.Literals(["snapshot", "setup", "cli_probe", "mcp_list", "investigation", "output"]),
   cliVersion: Schema.optionalKey(
@@ -19,6 +38,7 @@ export const LocalReviewDiagnostics = Schema.Struct({
   commandsFailed: Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 1_000_000 })),
   eventsObserved: Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 1_000_000 })),
   eventsTruncated: Schema.Boolean,
+  scope: Schema.optionalKey(LocalReviewScope),
   evidence: Schema.optionalKey(
     Schema.Struct({
       protocol: Schema.Literal("v1"),
@@ -117,6 +137,14 @@ export const LocalReviewTarget = Schema.Union([
     baseRef: Schema.optionalKey(GitRefName),
     headRef: Schema.optionalKey(GitRefName),
     commitSha: Schema.optionalKey(Schema.String.check(Schema.isPattern(/^[0-9a-f]{40,64}$/))),
+    excludePaths: Schema.optionalKey(
+      Schema.Array(
+        TrimmedNonEmptyString.check(
+          Schema.isMaxLength(2048),
+          Schema.isPattern(/^(?!\/)(?!.*(?:^|\/)\.{1,2}(?:\/|$))[^\\:\x00-\x1f]+$/),
+        ),
+      ).check(Schema.isMaxLength(32)),
+    ),
   }),
 ]);
 export type LocalReviewTarget = typeof LocalReviewTarget.Type;
@@ -158,7 +186,14 @@ export const LocalReview = Schema.Struct({
   summary: Schema.String,
   findings: Schema.Array(LocalReviewFinding),
   failure: Schema.NullOr(
-    Schema.Literals(["interrupted", "provider", "snapshot", "invalid_output", "blocked"]),
+    Schema.Literals([
+      "interrupted",
+      "provider",
+      "snapshot",
+      "scope_limit",
+      "invalid_output",
+      "blocked",
+    ]),
   ),
   inspectionComplete: Schema.optionalKey(Schema.Boolean),
   diagnostics: Schema.optionalKey(LocalReviewDiagnostics),
@@ -206,12 +241,14 @@ export class LocalReviewError extends Schema.TaggedError<LocalReviewError>()("Lo
     "busy",
     "empty",
     "incomplete",
+    "scope_limit",
     "storage",
     "snapshot",
     "provider",
     "invalid_output",
     "stale",
   ]),
+  scope: Schema.optionalKey(LocalReviewScope),
   cause: Schema.optional(Schema.Defect()),
 }) {
   override get message() {

@@ -152,6 +152,12 @@ const make = Effect.gen(function* () {
         thread.projectId,
       ).settings;
       const modelSelection = fixed?.modelSelection ?? resolveLocalReviewModelSelection(defaults);
+      if (previous?.target.kind === "changes" && target.kind === "changes") {
+        target = {
+          ...target,
+          ...(previous.target.excludePaths ? { excludePaths: previous.target.excludePaths } : {}),
+        };
+      }
       const message = records.messages.find((entry) => entry.id === run.userMessageId);
       yield* reviews.start(
         {
@@ -161,6 +167,7 @@ const make = Effect.gen(function* () {
           modelSelection,
           intent: previous?.intent ?? `${thread.title}\n${message?.text ?? ""}`.slice(0, 80_000),
           ...(previous ? { previousReviewId: previous.id } : {}),
+          ...(fixed?.repository ? { repository: fixed.repository } : {}),
         },
         "automatic",
       );

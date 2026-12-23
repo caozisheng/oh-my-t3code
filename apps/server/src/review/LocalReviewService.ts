@@ -67,6 +67,7 @@ export class LocalReviewService extends Context.Service<
 
 const now = DateTime.now.pipe(Effect.map(DateTime.formatIso));
 const encodeFindings = Schema.encodeEffect(Schema.fromJsonString(Schema.Array(LocalReviewFinding)));
+const encodeFindingKey = Schema.encodeEffect(Schema.fromJsonString(Schema.Array(Schema.Unknown)));
 const decodeOutput = Schema.decodeEffect(LocalReviewOutput);
 const terminal = (status: LocalReview["status"]) => status !== "queued" && status !== "running";
 const checkedReview = (review: LocalReview): LocalReview =>
@@ -226,6 +227,17 @@ const make = Effect.gen(function* () {
         target: queued.target,
         repositories: location.repositories,
         ...(queued.previousReviewId ? { allowEmpty: true } : {}),
+        onScope: Effect.fn("LocalReviewService.recordScope")(function* (scope) {
+          const next = {
+            ...current,
+            diagnostics: { ...current.diagnostics!, scope },
+            updatedAt: yield* now,
+          };
+          if (yield* store.replace(current, next)) {
+            current = next;
+            yield* publish(queued.threadId);
+          }
+        }),
       });
       const versioned = {
         ...current,
@@ -268,6 +280,10 @@ const make = Effect.gen(function* () {
             review.version.split(":").slice(2).join(":") ===
               snapshot.version.split(":").slice(2).join(":") &&
             review.intent === queued.intent &&
+            Equal.equals(
+              review.target.kind === "changes" ? (review.target.excludePaths ?? []) : [],
+              queued.target.kind === "changes" ? (queued.target.excludePaths ?? []) : [],
+            ) &&
             Equal.equals(review.modelSelection, queued.modelSelection) &&
             Equal.equals(
               review.repositories?.map((repo) => ({
@@ -310,6 +326,7 @@ const make = Effect.gen(function* () {
           commandsFailed: 0,
           eventsObserved: 0,
           eventsTruncated: false,
+          ...(snapshot.scope ? { scope: snapshot.scope } : {}),
         },
       };
       if (!(yield* store.replace(current, invoking))) return;
@@ -318,55 +335,180 @@ const make = Effect.gen(function* () {
         ? (yield* store.get({ threadId: queued.threadId, reviewId: queued.previousReviewId }))
             .findings
         : undefined;
-      const raw = yield* generation
-        .generateLocalReview({
-          cwd: snapshot.cwd,
-          projectCwd: location.cwd,
-          projectId: location.projectId,
-          kind: queued.target.kind,
-          intent: queued.intent,
-          context: snapshot.context,
-          ...(snapshot.evidence ? { evidence: snapshot.evidence } : {}),
-          ...(previousFindings ? { previousFindings } : {}),
-          modelSelection: queued.modelSelection,
-          onDiagnostics: Effect.fn("LocalReviewService.recordDiagnostics")(
-            function* (value: LocalReviewDiagnostics) {
-              const diagnostics = yield* decodeDiagnostics(value).pipe(
-                Effect.mapError(
-                  (cause) => new LocalReviewError({ reason: "invalid_output", cause }),
-                ),
-              );
-              const next = {
-                ...current,
-                diagnostics: { ...diagnostics, serverVersion: packageJson.version.slice(0, 80) },
-              };
-              if (Equal.equals(current.diagnostics, next.diagnostics)) return;
-              if (yield* store.replace(current, next)) current = next;
-            },
-            Effect.catchTags({
-              LocalReviewError: () =>
-                Effect.logWarning("Could not persist local review diagnostics", {
-                  reviewId: queued.id,
+      const batches = snapshot.batches ?? [
+        { repository: undefined, paths: snapshot.paths, prepare: Effect.succeed(snapshot) },
+      ];
+      const outputs: LocalReviewOutput[] = [];
+      const findingsByKey = new Map<string, LocalReviewOutput["findings"][number]>();
+      const belongsToBatch = (finding: LocalReviewFinding, index: number) => {
+        if (!snapshot.batches || !finding.path) return true;
+        const repository = finding.repository ?? "root";
+        const matching = batches.findIndex(
+          (batch) => batch.repository === repository && batch.paths.includes(finding.path!),
+        );
+        const fallback = batches.findIndex((batch) => batch.repository === repository);
+        return index === (matching >= 0 ? matching : Math.max(0, fallback));
+      };
+      for (const [index, batch] of batches.entries()) {
+        const batchOutput = yield* Effect.gen(function* () {
+          const prepared = yield* batch.prepare;
+          const batchFindings = previousFindings?.filter((finding) =>
+            belongsToBatch(finding, index),
+          );
+          const raw = yield* generation
+            .generateLocalReview({
+              cwd: prepared.cwd,
+              projectCwd: location.cwd,
+              projectId: location.projectId,
+              kind: queued.target.kind,
+              intent: queued.intent,
+              context: prepared.context,
+              ...(prepared.evidence ? { evidence: prepared.evidence } : {}),
+              ...(batchFindings ? { previousFindings: batchFindings } : {}),
+              modelSelection: queued.modelSelection,
+              onDiagnostics: Effect.fn("LocalReviewService.recordDiagnostics")(
+                function* (value: LocalReviewDiagnostics) {
+                  const diagnostics = yield* decodeDiagnostics(value).pipe(
+                    Effect.mapError(
+                      (cause) => new LocalReviewError({ reason: "invalid_output", cause }),
+                    ),
+                  );
+                  const next = {
+                    ...current,
+                    diagnostics: {
+                      ...diagnostics,
+                      serverVersion: packageJson.version.slice(0, 80),
+                      ...(current.diagnostics?.scope ? { scope: current.diagnostics.scope } : {}),
+                    },
+                    updatedAt: yield* now,
+                  };
+                  if (Equal.equals(current.diagnostics, next.diagnostics)) return;
+                  if (yield* store.replace(current, next)) {
+                    current = next;
+                    yield* publish(queued.threadId);
+                  }
+                },
+                Effect.catchTags({
+                  LocalReviewError: () =>
+                    Effect.logWarning("Could not persist local review diagnostics", {
+                      reviewId: queued.id,
+                    }),
                 }),
+              ),
+            })
+            .pipe(Effect.mapError((cause) => new LocalReviewError({ reason: "provider", cause })));
+          let batchOutput = yield* decodeOutput(raw).pipe(
+            Effect.mapError((cause) => new LocalReviewError({ reason: "invalid_output", cause })),
+          );
+          if (
+            batchOutput.resolvedFindingIds?.some(
+              (id) =>
+                !batchFindings?.some(
+                  (finding) =>
+                    finding.id === id &&
+                    (finding.state === "addressed" || finding.state === "resolved"),
+                ),
+            )
+          )
+            return yield* new LocalReviewError({ reason: "invalid_output" });
+          if (prepared.evidence && batchOutput.verdict !== "blocked") {
+            const inspected = yield* prepared.evidence.assertComplete.pipe(Effect.result);
+            if (inspected._tag === "Failure")
+              batchOutput = {
+                verdict: "blocked",
+                inspectionComplete: false,
+                summary:
+                  "The reviewer did not read all required pinned evidence. This review grants no approval.",
+                findings: [],
+                resolvedFindingIds: [],
+              };
+          }
+          return batchOutput;
+        }).pipe(Effect.scoped);
+        const normalizedOutput = {
+          ...batchOutput,
+          findings: batchOutput.findings
+            .map((finding) =>
+              batch.repository && finding.path && !finding.repository
+                ? { ...finding, repository: batch.repository }
+                : finding,
+            )
+            .filter((finding) => {
+              if (!snapshot.batches || !finding.path) return true;
+              const owner = batches.findIndex(
+                (entry) =>
+                  entry.repository === finding.repository && entry.paths.includes(finding.path!),
+              );
+              return owner < 0 || owner === index;
             }),
-          ),
-        })
-        .pipe(Effect.mapError((cause) => new LocalReviewError({ reason: "provider", cause })));
-      let output = yield* decodeOutput(raw).pipe(
-        Effect.mapError((cause) => new LocalReviewError({ reason: "invalid_output", cause })),
-      );
-      if (snapshot.evidence && output.verdict !== "blocked") {
-        const inspected = yield* snapshot.evidence.assertComplete.pipe(Effect.result);
-        if (inspected._tag === "Failure")
-          output = {
-            verdict: "blocked",
-            inspectionComplete: false,
-            summary:
-              "The reviewer did not read all required pinned evidence. This review grants no approval.",
-            findings: [],
-            resolvedFindingIds: [],
+        };
+        for (const finding of normalizedOutput.findings) {
+          const key =
+            (previousFindings?.some((entry) => entry.id === finding.findingId)
+              ? finding.findingId
+              : undefined) ??
+            (yield* encodeFindingKey([
+              finding.repository,
+              finding.path,
+              finding.startLine,
+              finding.severity,
+              finding.body,
+            ]).pipe(
+              Effect.mapError((cause) => new LocalReviewError({ reason: "invalid_output", cause })),
+            ));
+          findingsByKey.set(key, finding);
+        }
+        if (findingsByKey.size > 100)
+          return yield* new LocalReviewError({
+            reason: "scope_limit",
+            ...(current.diagnostics?.scope
+              ? {
+                  scope: {
+                    ...current.diagnostics.scope,
+                    limit: { kind: "findings", actual: findingsByKey.size, maximum: 100 },
+                  },
+                }
+              : {}),
+          });
+        outputs.push(normalizedOutput);
+        if (batchOutput.verdict === "blocked") break;
+        if (current.diagnostics?.scope) {
+          const next = {
+            ...current,
+            diagnostics: {
+              ...current.diagnostics,
+              scope: { ...current.diagnostics.scope, completedBatches: outputs.length },
+            },
+            updatedAt: yield* now,
           };
+          if (!(yield* store.replace(current, next))) return;
+          current = next;
+          yield* publish(queued.threadId);
+        }
       }
+      const blocked = outputs.find((output) => output.verdict === "blocked");
+      const resolvedFindingIds = (previousFindings ?? [])
+        .filter((finding) => {
+          const relevant = outputs.filter((_, index) => belongsToBatch(finding, index));
+          return (
+            relevant.length > 0 &&
+            relevant.every((output) => output.resolvedFindingIds?.includes(finding.id))
+          );
+        })
+        .map((finding) => finding.id);
+      const output: LocalReviewOutput = blocked ?? {
+        verdict: findingsByKey.size > 0 ? "request_changes" : "approve",
+        inspectionComplete: true,
+        summary:
+          outputs.length === 1
+            ? outputs[0]!.summary
+            : `Reviewed ${outputs.length} batches.\n${outputs
+                .map((entry, index) => `${index + 1}. ${entry.summary}`)
+                .join("\n")
+                .slice(0, 7800)}`,
+        findings: [...findingsByKey.values()],
+        resolvedFindingIds,
+      };
       if (output.verdict === "blocked") {
         yield* store.replace(current, {
           ...current,
@@ -484,11 +626,16 @@ const make = Effect.gen(function* () {
                 ...current,
                 status: "failed",
                 failure:
-                  error.reason === "provider"
-                    ? "provider"
-                    : error.reason === "invalid_output"
-                      ? "invalid_output"
-                      : "snapshot",
+                  error.reason === "scope_limit"
+                    ? "scope_limit"
+                    : error.reason === "provider"
+                      ? "provider"
+                      : error.reason === "invalid_output"
+                        ? "invalid_output"
+                        : "snapshot",
+                ...(error.scope
+                  ? { diagnostics: { ...current.diagnostics!, scope: error.scope } }
+                  : {}),
                 updatedAt: current.updatedAt,
               })
               .pipe(Effect.asVoid),
@@ -597,6 +744,7 @@ const make = Effect.gen(function* () {
                 target: {
                   kind: "changes",
                   sourceKind: "thread",
+                  ...(target.excludePaths ? { excludePaths: target.excludePaths } : {}),
                   baseRef: baseline.ref,
                   headRef: end.ref,
                 },
@@ -652,6 +800,12 @@ const make = Effect.gen(function* () {
               });
               fixRounds = Math.max(fixRounds, previous.fixRounds ?? 0);
             }
+            if (
+              previous.target.kind === "changes" &&
+              input.target.kind === "changes" &&
+              !Equal.equals(previous.target.excludePaths ?? [], input.target.excludePaths ?? [])
+            )
+              return yield* new LocalReviewError({ reason: "unsupported" });
             if (previous.target.kind !== input.target.kind)
               return yield* new LocalReviewError({ reason: "unsupported" });
             previousReviewId = previous.id;

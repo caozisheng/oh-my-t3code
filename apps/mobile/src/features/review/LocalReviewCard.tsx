@@ -1,5 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
 import { localReviewErrorMessage } from "@t3tools/client-runtime/errors";
+import { parseLocalReviewExcludedPaths } from "@t3tools/client-runtime/local-review-scope";
 import {
   atomCommandFailureMessage,
   squashAtomCommandFailure,
@@ -17,8 +18,11 @@ import { View } from "react-native";
 import { LocalReviewModelPicker } from "./LocalReviewModelPicker";
 import { T, useGT, useMessages } from "gt-react-native";
 import { localReviewFailureMessages } from "@t3tools/shared/localReviewCopy";
-import { localReviewDiagnosticsCopy } from "@t3tools/shared/localReviewDiagnosticsCopy";
-import { AppText as Text } from "../../components/ui/AppText";
+import {
+  localReviewDiagnosticsCopy,
+  localReviewScopeCopy,
+} from "@t3tools/shared/localReviewDiagnosticsCopy";
+import { AppText as Text, AppTextInput } from "../../components/ui/AppText";
 import { Button } from "../../components/ui/Button";
 import * as Dialog from "../../components/ui/Dialog";
 import { reviewEnvironment } from "../../state/review";
@@ -49,6 +53,7 @@ export function LocalReviewCard({
     value: ModelSelection;
   } | null>(null);
   const [baseRef, setBaseRef] = useState("");
+  const [excludedPaths, setExcludedPaths] = useState("");
   const [source, setSource] = useState<"thread" | "working-tree" | "branch-range" | "commit">(
     "thread",
   );
@@ -116,11 +121,28 @@ export function LocalReviewCard({
         ...(rereview && latest ? { previousReviewId: latest.id } : {}),
         target: design
           ? { kind: "design", text: design }
-          : source === "branch-range"
-            ? { kind: "changes", sourceKind: source, baseRef }
-            : source === "commit"
-              ? { kind: "changes", sourceKind: source, commitSha: baseRef }
-              : { kind: "changes", sourceKind: source },
+          : rereview && details.data
+            ? details.data.target
+            : source === "branch-range"
+              ? {
+                  kind: "changes",
+                  sourceKind: source,
+                  baseRef,
+                  excludePaths: parseLocalReviewExcludedPaths(excludedPaths),
+                }
+              : source === "commit"
+                ? {
+                    kind: "changes",
+                    sourceKind: source,
+                    commitSha: baseRef,
+                    excludePaths: parseLocalReviewExcludedPaths(excludedPaths),
+                  }
+                : {
+                    kind: "changes",
+                    sourceKind: source,
+                    excludePaths: parseLocalReviewExcludedPaths(excludedPaths),
+                  },
+        ...(rereview && details.data?.repository ? { repository: details.data.repository } : {}),
       },
     });
     setBusy(false);
@@ -201,6 +223,26 @@ export function LocalReviewCard({
               }
             />
           ) : null}
+          {!design ? (
+            <>
+              <AppTextInput
+                accessibilityLabel={gt`Excluded review paths`}
+                placeholder={gt`Optional: paths to exclude, one per line (e.g. .repos)`}
+                value={excludedPaths}
+                onChangeText={setExcludedPaths}
+                multiline
+                autoCapitalize="none"
+                autoCorrect={false}
+                editable={allowed && !running && !busy}
+              />
+              <Text className="text-xs text-muted-foreground">
+                <T>
+                  All changed paths are included unless explicitly excluded. Large ranges use
+                  separate model calls in batches; approval requires every batch to complete.
+                </T>
+              </Text>
+            </>
+          ) : null}
           <Button
             size="compact"
             label={busy ? gt`Starting review…` : gt`Start review`}
@@ -262,6 +304,19 @@ export function LocalReviewCard({
                     </Text>
                   ))}
                 </View>
+              ) : null}
+            </View>
+          ) : null}
+          {details.data?.diagnostics?.scope ? (
+            <View className="gap-1 rounded-lg border border-border bg-card p-3">
+              {localReviewScopeCopy(details.data.diagnostics.scope).map((message) => (
+                <Text key={m(message)} className="text-xs text-muted-foreground">
+                  {m(message)}
+                </Text>
+              ))}
+              {details.data.target.kind === "changes" &&
+              details.data.target.excludePaths?.length ? (
+                <Text>{gt`Excluded paths: ${{ paths: details.data.target.excludePaths.join(", ") }}`}</Text>
               ) : null}
             </View>
           ) : null}
