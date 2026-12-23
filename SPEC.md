@@ -15,8 +15,9 @@ filesystem or credentials.
 Workspace editor saves compare the revisions the client read with the current file
 under a per-file lock, preserving a newer disk edit instead of overwriting it. A
 repeated save of the same content succeeds, and existing UTF-8 byte-order marks
-survive. Specification mutations keep their version checks and atomic replacement
-through the same workspace path boundaries.
+survive. Saves through hard-linked paths also serialize on the shared inode,
+always acquiring the path lock first. Specification mutations keep their version
+checks and atomic replacement through the same workspace path boundaries.
 
 ## Application identity
 
@@ -498,7 +499,9 @@ worktrees, pull request watch candidates and remote results. Upgrading
 through the current migration
 head preserves indexed webhook delivery order without a temporary sort. Legacy OMT3
 databases that already contain some or all of these indexes keep their progress
-during alignment.
+during alignment. CLI access to a current database leaves WAL checkpointing and
+maintenance to its running server. Schema upgrades, including legacy fork
+alignment, require the server ownership lock before they change the database.
 
 Transport RPC groups share the same guarded domain services across clients, including the
 fork's specification and local review operations, while provider turns keep both
