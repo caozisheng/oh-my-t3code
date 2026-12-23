@@ -56,6 +56,7 @@ interface FakeCodexInput {
   requireInstructions?: string;
   requireCanonicalOutputPath?: boolean;
   requireDaybreakOff?: boolean;
+  requireNonInteractive?: boolean;
   cliProbeVersion?: string | null | undefined;
 }
 
@@ -68,6 +69,7 @@ function makeFakeCodexBinary(dir: string, input: FakeCodexInput) {
     requireInstructions: input.requireInstructions ?? null,
     requireCanonicalOutputPath: input.requireCanonicalOutputPath ?? false,
     requireDaybreakOff: input.requireDaybreakOff ?? false,
+    requireNonInteractive: input.requireNonInteractive ?? false,
     cliProbeVersion: input.cliProbeVersion === undefined ? "0.174.0" : input.cliProbeVersion,
     output: input.output,
     stdout: input.stdout ?? "",
@@ -103,12 +105,14 @@ function makeFakeCodexBinary(dir: string, input: FakeCodexInput) {
         'const originalArgs = ` ${args.join(" ")} `;',
         "let outputPath = null;",
         "let daybreak = true;",
+        'let approvalPolicy = "on-request";',
         'let instructions = "";',
         "for (let index = 0; index < args.length; index += 1) {",
-        '  if (args[index] === "--config") {',
+        '  if (args[index] === "--config" || args[index] === "-c") {',
         "    index += 1;",
         '    const value = args[index] ?? "";',
         '    if (value.startsWith("daybreak=")) daybreak = JSON.parse(value.slice("daybreak=".length));',
+        '    if (value.startsWith("approval_policy=")) approvalPolicy = JSON.parse(value.slice("approval_policy=".length));',
         '    if (value.startsWith("developer_instructions=")) instructions = JSON.parse(value.slice("developer_instructions=".length));',
         '  } else if (args[index] === "--output-last-message") {',
         "    index += 1;",
@@ -143,6 +147,7 @@ function makeFakeCodexBinary(dir: string, input: FakeCodexInput) {
         '  if (!hasTransport) fail("Error loading config.toml: invalid transport in `mcp_servers." + name + "`", 12);',
         "}",
         'if (check.requireDaybreakOff && daybreak) fail("Daybreak is unavailable for this model", 15);',
+        'if (check.requireNonInteractive && approvalPolicy !== "never") fail("non-interactive exec cannot request human approval", 17);',
         'if (check.requiredCwd !== null && process.cwd() !== check.requiredCwd) fail("cannot inspect checkout", 10);',
         "if (check.requireCanonicalOutputPath && outputPath !== null && NodeFS.realpathSync(outputPath) !== outputPath) {",
         '  fail("output path is not canonical: " + outputPath, 16);',
@@ -501,6 +506,31 @@ it.layer(layerCodexTextGenerationTest)("CodexTextGeneration", (it) => {
           stagedSummary: "M README.md",
           stagedPatch: "diff --git a/README.md b/README.md",
           modelSelection: DEFAULT_TEST_MODEL_SELECTION,
+        }),
+    ),
+  );
+
+  it.effect("generates custom branch names without an interactive approval channel", () =>
+    withFakeCodexEnv(
+      {
+        output: JSON.stringify({ branch: "t3/issue-42-fix-startup" }),
+        launchArgs: `--config 'approval_policy="on-request"'`,
+        requireNonInteractive: true,
+        requireArg: "-s read-only",
+      },
+      (textGeneration) =>
+        Effect.gen(function* () {
+          const result = yield* textGeneration.generateBranchName({
+            cwd: process.cwd(),
+            message: "Fix startup in issue-42",
+            naming: {
+              mode: "custom",
+              prefix: "",
+              instructions: "Use t3/, issue ID and English description",
+            },
+            modelSelection: DEFAULT_TEST_MODEL_SELECTION,
+          });
+          expect(result.branch).toBe("t3/issue-42-fix-startup");
         }),
     ),
   );

@@ -311,6 +311,9 @@ guessing repository identity or reading files. Providers preserve the complete
 custom name, including case, without adding a prefix or suffix; branch rename
 appends a free numeric suffix when that name is already taken. Generation or
 rename failures keep the temporary branch and report the reason in the thread.
+Codex background text generation explicitly disables approval prompts while keeping
+its read-only sandbox, including when user launch arguments request human approval.
+Model availability errors still fail the request and preserve the temporary branch.
 
 The chat's right panel keeps project issue browsing and workspace specifications
 alongside pull requests. Its Add panel surface menu lists Specs directly below
