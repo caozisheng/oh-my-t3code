@@ -1,7 +1,10 @@
 import * as Struct from "effect/Struct";
-import * as Contracts from "@t3tools/contracts";
+import * as Contracts from "@t3tools/contracts/specGraph";
+import { OrchestratorMcpFailure } from "@t3tools/contracts/orchestratorMcp";
 import * as Schema from "effect/Schema";
-import { McpSchema, Tool, Toolkit } from "effect/ai";
+import * as McpSchema from "effect/ai/McpSchema";
+import * as Tool from "effect/ai/Tool";
+import * as Toolkit from "effect/ai/Toolkit";
 import * as SpecGraphService from "../../../spec/SpecGraphService.ts";
 import * as SpecMcpService from "./SpecMcpService.ts";
 import * as McpInvocationContext from "../../McpInvocationContext.ts";
@@ -20,7 +23,7 @@ const dependencies = [
   McpInvocationContext.McpInvocationContext,
   ThreadManagementService.ThreadManagementService,
 ];
-const failure = Schema.Union([Contracts.SpecGraphError, Contracts.OrchestratorMcpFailure]);
+const failure = Schema.Union([Contracts.SpecGraphError, OrchestratorMcpFailure]);
 const enabled = McpInvocationContext.hiddenFromOutsideClients;
 export const SpecToolkit = Toolkit.make(
   Tool.make("spec_search", {

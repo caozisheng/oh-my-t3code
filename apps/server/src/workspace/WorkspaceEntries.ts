@@ -1,7 +1,6 @@
 // oxlint-disable effecttsgo/node-builtin-import -- listing needs Dirents from readdir and Promise-based stat/realpath inside async scans
 import * as NodeFSP from "node:fs/promises";
 import * as SpecGraphService from "../spec/SpecGraphService.ts";
-
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as Duration from "effect/Duration";
@@ -11,10 +10,8 @@ import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as RcMap from "effect/RcMap";
 import * as Schema from "effect/Schema";
-
+import type { FilesystemBrowseInput, FilesystemBrowseResult } from "@t3tools/contracts/filesystem";
 import type {
-  FilesystemBrowseInput,
-  FilesystemBrowseResult,
   ProjectEntry,
   ProjectListEntriesInput,
   ProjectListEntriesResult,
@@ -26,11 +23,10 @@ import type {
   ProjectSearchEntriesResult,
   ProjectSpecGraphInput,
   ProjectSpecGraphResult,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/project";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import { isExplicitRelativePath, isNetworkPath, isWindowsAbsolutePath } from "@t3tools/shared/path";
 import { PATH_QUERY_PREFIX_PATTERN } from "@t3tools/shared/searchRanking";
-
 import { expandHomePath } from "@t3tools/provider-core/server/pathExpansion";
 import * as VcsProcess from "../vcs/VcsProcess.ts";
 import * as WorkspacePaths from "./WorkspacePaths.ts";
@@ -112,7 +108,7 @@ export class WorkspaceEntries extends Context.Service<
       input: ProjectSpecGraphInput,
     ) => Effect.Effect<
       ProjectSpecGraphResult,
-      WorkspaceEntriesError | import("@t3tools/contracts").SpecGraphError
+      WorkspaceEntriesError | import("@t3tools/contracts/specGraph").SpecGraphError
     >;
     readonly search: (
       input: ProjectSearchEntriesInput,

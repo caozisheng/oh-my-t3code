@@ -1,7 +1,6 @@
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
-import { HttpClient } from "effect/http";
-
+import * as HttpClient from "effect/http/HttpClient";
 import { FORK_RELEASES_API, parseForkRelease } from "./release.ts";
 
 export class ForkReleaseCheckError extends Schema.TaggedError<ForkReleaseCheckError>()(

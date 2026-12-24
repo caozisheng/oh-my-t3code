@@ -13,8 +13,8 @@ import {
   LocalReviewPolicy,
   LocalReviewError,
   type LocalReviewRef,
-  type ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/localReview";
+import type { ThreadId } from "@t3tools/contracts/baseSchemas";
 const decodePolicy = Schema.decodeEffect(Schema.fromJsonString(LocalReviewPolicy));
 const encodePolicy = Schema.encodeEffect(Schema.fromJsonString(LocalReviewPolicy));
 

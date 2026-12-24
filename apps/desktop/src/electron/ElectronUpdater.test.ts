@@ -1,19 +1,4 @@
 // oxlint-disable effecttsgo/node-builtin-import -- Intercepts the spawn electron-updater requires natively.
-import * as NodeServices from "@effect/platform-node/NodeServices";
-import { assert, describe, it } from "@effect/vitest";
-import * as Deferred from "effect/Deferred";
-import * as Effect from "effect/Effect";
-import * as Fiber from "effect/Fiber";
-import * as FileSystem from "effect/FileSystem";
-import * as Path from "effect/Path";
-import * as TestClock from "effect/testing/TestClock";
-import * as HostProcess from "@t3tools/shared/HostProcess";
-import { HttpClient, HttpClientResponse } from "effect/http";
-import { autoUpdater } from "electron-updater";
-import type * as NodeChildProcess from "node:child_process";
-import * as NodeModule from "node:module";
-import { vi } from "vite-plus/test";
-
 // electron-updater requires Electron natively, outside vi.mock's reach, and builds its
 // autoUpdater singleton as soon as it is imported.
 const nativeUpdater = vi.hoisted(() => {
@@ -39,7 +24,21 @@ const nativeUpdater = vi.hoisted(() => {
   require.cache[electronPath] = electronModule;
   return electronModule.exports.autoUpdater as InstanceType<typeof NodeEvents.EventEmitter>;
 });
-
+import * as NodeServices from "@effect/platform-node/NodeServices";
+import { assert, describe, it } from "@effect/vitest";
+import * as Deferred from "effect/Deferred";
+import * as Effect from "effect/Effect";
+import * as Fiber from "effect/Fiber";
+import * as FileSystem from "effect/FileSystem";
+import * as Path from "effect/Path";
+import * as TestClock from "effect/testing/TestClock";
+import * as HostProcess from "@t3tools/shared/HostProcess";
+import * as HttpClient from "effect/http/HttpClient";
+import * as HttpClientResponse from "effect/http/HttpClientResponse";
+import { autoUpdater } from "electron-updater";
+import type * as NodeChildProcess from "node:child_process";
+import * as NodeModule from "node:module";
+import { vi } from "vite-plus/test";
 import * as ElectronUpdater from "./ElectronUpdater.ts";
 import { makeVersionComparison } from "../updates/forkUpdates.ts";
 

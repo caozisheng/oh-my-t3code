@@ -1,5 +1,5 @@
 import * as McpInvocationContext from "../../McpInvocationContext.ts";
-import { SpecGraphError } from "@t3tools/contracts";
+import { SpecGraphError } from "@t3tools/contracts/specGraph";
 import * as Option from "effect/Option";
 import * as Effect from "effect/Effect";
 import * as McpToolAccess from "../../McpToolAccess.ts";

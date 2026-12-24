@@ -1,9 +1,8 @@
-import { CommandId, ThreadId } from "@t3tools/contracts";
+import { CommandId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import { expect } from "e2e";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
-
 import { T3_HOME } from "../e2e.config.ts";
 import { run } from "./shell.ts";
 import { rpcClient, runPromise, test, WEB } from "./t3.ts";

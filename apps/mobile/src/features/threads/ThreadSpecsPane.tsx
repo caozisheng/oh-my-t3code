@@ -1,7 +1,7 @@
 import { useState, useDeferredValue } from "react";
 import { View } from "react-native";
 import { useGT } from "gt-react-native";
-import type { EnvironmentId, ProjectId } from "@t3tools/contracts";
+import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
 import {
   buildSpecTree,
   specWorkspaceRoots,

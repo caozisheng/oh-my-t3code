@@ -6,13 +6,13 @@ import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 import * as Digest from "effect/crypto/Digest";
 import type * as Scope from "effect/Scope";
-import { ChildProcessSpawner } from "effect/process";
+import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
+import { CheckpointRef } from "@t3tools/contracts/baseSchemas";
 import {
-  CheckpointRef,
   LocalReviewError,
   type LocalReviewTarget,
   type LocalReviewScope,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/localReview";
 import * as Checkpoints from "../checkpointing/CheckpointStore.ts";
 import * as Git from "../vcs/GitVcsDriver.ts";
 import * as Config from "../config.ts";

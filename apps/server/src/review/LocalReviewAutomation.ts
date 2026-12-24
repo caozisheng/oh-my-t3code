@@ -8,10 +8,9 @@ import * as Scope from "effect/Scope";
 import * as Base64Url from "effect/encoding/Base64Url";
 import {
   isDelegatedAppThread,
-  type LocalReview,
-  type LocalReviewTarget,
   type OrchestrationV2DomainEvent,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/orchestrationV2";
+import type { LocalReview, LocalReviewTarget } from "@t3tools/contracts/localReview";
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
 import * as Reviews from "./LocalReviewService.ts";
 import * as Store from "../persistence/LocalReviews.ts";

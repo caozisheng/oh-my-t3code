@@ -1,7 +1,8 @@
 import { useState, useDeferredValue } from "react";
 import { useGT } from "gt-react";
 import { ChevronDown, ChevronRight, FileText, ListTree, RefreshCw, X } from "lucide-react";
-import type { EnvironmentId, ProjectId, ProjectSpecGraphNode } from "@t3tools/contracts";
+import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
+import type { ProjectSpecGraphNode } from "@t3tools/contracts/project";
 import { specWorkspaceRoots, specRelationships } from "@t3tools/client-runtime/spec-graph";
 import { filesystemEnvironment } from "~/state/filesystem";
 import {

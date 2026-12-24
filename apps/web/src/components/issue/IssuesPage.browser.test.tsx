@@ -1,20 +1,3 @@
-import { RegistryContext, useAtomValue } from "@effect/atom-react";
-import {
-  EnvironmentId,
-  IssueTrackerKind,
-  ProjectId,
-  type IssueDetail,
-  type IssueListInput,
-  type IssueListResult,
-} from "@t3tools/contracts";
-import type { WorkspaceEnvironment } from "@t3tools/client-runtime/state/workspace";
-import { AsyncResult, Atom, AtomRegistry } from "effect/reactivity";
-import { DEFAULT_RESOLVED_KEYBINDINGS } from "@t3tools/shared/keybindings";
-import { Profiler } from "react";
-import { describe, expect, it, vi } from "vite-plus/test";
-
-import { act, fakeTimers, render } from "../../../test/render";
-
 const selectedIssue = {
   who: "all",
   status: "open",
@@ -135,7 +118,22 @@ vi.mock(import("~/state/use-atom-command"), async (original) => {
         : useAtomCommand(command, options),
   };
 });
-
+import { RegistryContext, useAtomValue } from "@effect/atom-react";
+import { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
+import {
+  IssueTrackerKind,
+  type IssueDetail,
+  type IssueListInput,
+  type IssueListResult,
+} from "@t3tools/contracts/issue";
+import type { WorkspaceEnvironment } from "@t3tools/client-runtime/state/workspace";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
+import * as AtomRegistry from "effect/reactivity/AtomRegistry";
+import { DEFAULT_RESOLVED_KEYBINDINGS } from "@t3tools/shared/keybindings";
+import { Profiler } from "react";
+import { describe, expect, it, vi } from "vite-plus/test";
+import { act, fakeTimers, render } from "../../../test/render";
 import {
   ISSUES_PANEL_REF,
   selectThreadRightPanelState,

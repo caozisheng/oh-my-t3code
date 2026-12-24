@@ -1,17 +1,16 @@
+import type { BranchNamingOptions } from "@t3tools/contracts/settings";
+import type { ChatAttachment } from "@t3tools/contracts/chatAttachment";
+import type { ModelSelection } from "@t3tools/contracts/modelSelection";
+import type { ProjectId } from "@t3tools/contracts/baseSchemas";
+import type { PullRequestReviewGuide } from "@t3tools/contracts/pullRequestReviewGuide";
+import type { TextGenerationError } from "@t3tools/contracts/git";
 import type {
-  BranchNamingOptions,
-  ChatAttachment,
-  ModelSelection,
-  ProjectId,
-  PullRequestReviewGuide,
-  TextGenerationError,
   LocalReviewOutput,
   LocalReviewDiagnostics,
   LocalReviewFinding,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/localReview";
 import type * as Duration from "effect/Duration";
 import type * as Effect from "effect/Effect";
-
 import type { TextGenerationPolicy } from "./textGenerationPolicy.ts";
 import type { ReviewEvidence } from "./reviewEvidence.ts";
 import type { ChangeProducer, ThreadTitleForkSource } from "./textGenerationPrompts.ts";
@@ -61,7 +60,7 @@ export interface BranchNameGenerationInput {
   attachments?: ReadonlyArray<ChatAttachment> | undefined;
   modelSelection: ModelSelection;
   projectId?: ProjectId | null | undefined;
-  /** How long to wait for the model's answer once the provider is ready, not for it to start. */
+  /** Limits the model's answer, and separately any wait for a provider update. Startup is not counted. */
   responseTimeout?: `${number} ${Duration.Unit}` | undefined;
 }
 

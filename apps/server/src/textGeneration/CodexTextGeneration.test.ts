@@ -11,18 +11,15 @@ import * as Schema from "effect/Schema";
 import * as Scope from "effect/Scope";
 import { createModelSelection } from "@t3tools/shared/model";
 import { expect } from "vite-plus/test";
-
-import { CodexSettings, LocalReviewDiagnostics, ProviderInstanceId } from "@t3tools/contracts";
-import {
-  DEFAULT_TEXT_GENERATION_MODEL_BY_PROVIDER,
-  ProjectId,
-  ProviderDriverKind,
-  type ModelSelection,
-  type ServerProvider,
-} from "@t3tools/contracts";
+import { CodexSettings } from "@t3tools/contracts/settings";
+import { LocalReviewDiagnostics } from "@t3tools/contracts/localReview";
+import { ProviderInstanceId, ProviderDriverKind } from "@t3tools/contracts/providerInstance";
+import { DEFAULT_TEXT_GENERATION_MODEL_BY_PROVIDER } from "@t3tools/contracts/model";
+import { ProjectId } from "@t3tools/contracts/baseSchemas";
+import type { ModelSelection } from "@t3tools/contracts/modelSelection";
+import type { ServerProvider } from "@t3tools/contracts/server";
 import type { ProviderInstance } from "@t3tools/provider-core/server/driver";
 import * as TextGenerationOperations from "@t3tools/provider-core/server/textGenerationOperations";
-
 import * as ServerConfig from "../config.ts";
 import * as ProviderInstallationGate from "../provider/ProviderInstallationGate.ts";
 import * as ProviderInstanceRegistry from "../provider/ProviderInstanceRegistry.ts";

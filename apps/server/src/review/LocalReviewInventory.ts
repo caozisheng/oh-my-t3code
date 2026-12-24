@@ -2,7 +2,7 @@ import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Stream from "effect/Stream";
 import * as Schema from "effect/Schema";
-import { LocalReviewError, type LocalReviewScope } from "@t3tools/contracts";
+import { LocalReviewError, type LocalReviewScope } from "@t3tools/contracts/localReview";
 
 const isLocalReviewError = Schema.is(LocalReviewError);
 

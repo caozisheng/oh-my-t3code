@@ -1,4 +1,5 @@
-import type { LocalReviewPolicy, LocalReviewSummary, OrchestrationV2Run } from "@t3tools/contracts";
+import type { LocalReviewPolicy, LocalReviewSummary } from "@t3tools/contracts/localReview";
+import type { OrchestrationV2Run } from "@t3tools/contracts/orchestrationV2";
 
 export function resolveLocalReviewActivity(input: {
   readonly review: Pick<

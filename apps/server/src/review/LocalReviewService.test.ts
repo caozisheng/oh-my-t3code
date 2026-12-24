@@ -6,16 +6,10 @@ import * as DateTime from "effect/DateTime";
 import * as Layer from "effect/Layer";
 import * as Stream from "effect/Stream";
 import * as SqlClient from "effect/sql/SqlClient";
-import {
-  ProviderInstanceId,
-  ProjectId,
-  ThreadId,
-  RunId,
-  TurnItemId,
-  MessageId,
-  TextGenerationError,
-  type OrchestrationV2ThreadShell,
-} from "@t3tools/contracts";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import { ProjectId, ThreadId, RunId, TurnItemId, MessageId } from "@t3tools/contracts/baseSchemas";
+import { TextGenerationError } from "@t3tools/contracts/git";
+import type { OrchestrationV2ThreadShell } from "@t3tools/contracts/orchestrationV2";
 import * as ThreadManagement from "../orchestration-v2/ThreadManagementService.ts";
 import * as Settings from "../serverSettings.ts";
 import * as Store from "../persistence/LocalReviews.ts";

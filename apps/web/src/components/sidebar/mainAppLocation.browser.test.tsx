@@ -1,19 +1,18 @@
 import type { AnyRouter } from "@tanstack/react-router";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { userEvent } from "vite-plus/test/browser";
-
 import { render } from "../../../test/render";
 import {
   startMainAppLocationTracking,
   useCloseAppModal,
   useNavigateToMainApp,
 } from "./mainAppLocation";
-import { assistantCitationNavigation } from "../../lib/assistantCitationNavigation";
-import { assistantCitationFromLocation } from "../../lib/assistantCitationNavigation";
-import { type AssistantCitation } from "@t3tools/contracts";
-import { EnvironmentId } from "@t3tools/contracts";
-import { ThreadId } from "@t3tools/contracts";
-import { MessageId } from "@t3tools/contracts";
+import {
+  assistantCitationNavigation,
+  assistantCitationFromLocation,
+} from "../../lib/assistantCitationNavigation";
+import type { AssistantCitation } from "@t3tools/contracts/assistantCitations";
+import { EnvironmentId, ThreadId, MessageId } from "@t3tools/contracts/baseSchemas";
 const citation: AssistantCitation = {
   version: 1,
   environmentId: EnvironmentId.make("environment-one"),

@@ -1,58 +1,3 @@
-import { T, Var, useGT, useMessages } from "gt-react";
-import { providerErrorPresentation } from "@t3tools/client-runtime/work-log/presentation";
-import type { ToolCallDiffTarget } from "../../diffPanelStore";
-import type {
-  EnvironmentId,
-  OrchestrationV2ProjectedTurnItem,
-  OrchestrationV2TurnItem,
-  ScopedThreadRef,
-} from "@t3tools/contracts";
-import {
-  fileReadExcerpt,
-  fileSearchFailureText,
-  isJsonToolText,
-  toolArgumentLanguage,
-  toolCallLines,
-  turnItemDetailRevision,
-  turnItemNeedsDetailFetch,
-  turnItemOutputImages,
-  turnItemOutputText,
-} from "@t3tools/client-runtime/work-log/item-detail";
-import { useFormattingLocale } from "~/i18n/I18nProvider";
-import { ExternalLinkIcon } from "lucide-react";
-import { memo, type ReactNode, Suspense, use } from "react";
-
-import { canOpenLinksInApp, resolveLinkTarget } from "../../browser/browserLinkTarget";
-import { useOpenLink } from "../../browser/useOpenLink";
-import { isElectron } from "../../env";
-import { useClientSettings } from "../../hooks/useSettings";
-import { useRenderedAppearance } from "../../hooks/useTheme";
-import { cn } from "../../lib/utils";
-import { useDiffThemeName } from "../../lib/diffRendering";
-import { getSyntaxHighlighterPromise } from "../../lib/syntaxHighlighting";
-import { useTurnItemDetail } from "../../state/queries";
-import { Button } from "../ui/button";
-import ChatMarkdown from "../ChatMarkdown";
-import { ChatMarkdownAssetImage } from "./ChatMarkdownMedia";
-import { RenderErrorBoundary } from "../RenderErrorBoundary";
-import { FileReadResult } from "./FileReadResult";
-import { FileSearchResults } from "./FileSearchResults";
-import {
-  CommandOutputNotice,
-  CommandOutputPanel,
-  useCommandOutputStreaming,
-} from "./CommandOutputPanel";
-import { resolveExternalWebLinkHref } from "./externalLinkContextMenu";
-import type { ExpandedImagePreview } from "./ExpandedImagePreview";
-import { ShellCommandBlock } from "./ShellCommandBlock";
-import type { TurnItemSource } from "./timelineRowContext";
-import {
-  fileChangeInspectorPaths,
-  fileReadNotFoundText,
-  fileSearchInspectorShowsPattern,
-  labelNamesFile,
-} from "./V2ItemInspector.logic";
-
 interface V2ItemInspectorProps {
   readonly projectedItem: OrchestrationV2ProjectedTurnItem;
   readonly environmentId: EnvironmentId;
@@ -583,4 +528,57 @@ export const V2ItemInspector = memo(function V2ItemInspector(props: V2ItemInspec
     </div>
   );
 });
+import { T, Var, useGT, useMessages } from "gt-react";
+import { providerErrorPresentation } from "@t3tools/client-runtime/work-log/presentation";
+import type { ToolCallDiffTarget } from "../../diffPanelStore";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import type {
+  OrchestrationV2ProjectedTurnItem,
+  OrchestrationV2TurnItem,
+} from "@t3tools/contracts/orchestrationV2";
+import {
+  fileReadExcerpt,
+  fileSearchFailureText,
+  isJsonToolText,
+  toolArgumentLanguage,
+  toolCallLines,
+  turnItemDetailRevision,
+  turnItemNeedsDetailFetch,
+  turnItemOutputImages,
+  turnItemOutputText,
+} from "@t3tools/client-runtime/work-log/item-detail";
+import { useFormattingLocale } from "~/i18n/I18nProvider";
+import { ExternalLinkIcon } from "lucide-react";
+import { memo, type ReactNode, Suspense, use } from "react";
+import { canOpenLinksInApp, resolveLinkTarget } from "../../browser/browserLinkTarget";
+import { useOpenLink } from "../../browser/useOpenLink";
+import { isElectron } from "../../env";
+import { useClientSettings } from "../../hooks/useSettings";
+import { useRenderedAppearance } from "../../hooks/useTheme";
+import { cn } from "../../lib/utils";
+import { useDiffThemeName } from "../../lib/diffRendering";
+import { getSyntaxHighlighterPromise } from "../../lib/syntaxHighlighting";
+import { useTurnItemDetail } from "../../state/queries";
+import { Button } from "../ui/button";
+import ChatMarkdown from "../ChatMarkdown";
+import { ChatMarkdownAssetImage } from "./ChatMarkdownMedia";
+import { RenderErrorBoundary } from "../RenderErrorBoundary";
+import { FileReadResult } from "./FileReadResult";
+import { FileSearchResults } from "./FileSearchResults";
+import {
+  CommandOutputNotice,
+  CommandOutputPanel,
+  useCommandOutputStreaming,
+} from "./CommandOutputPanel";
+import { resolveExternalWebLinkHref } from "./externalLinkContextMenu";
+import type { ExpandedImagePreview } from "./ExpandedImagePreview";
+import { ShellCommandBlock } from "./ShellCommandBlock";
+import type { TurnItemSource } from "./timelineRowContext";
+import {
+  fileChangeInspectorPaths,
+  fileReadNotFoundText,
+  fileSearchInspectorShowsPattern,
+  labelNamesFile,
+} from "./V2ItemInspector.logic";
 import { formatTaskPlan } from "@t3tools/shared/taskPlan";

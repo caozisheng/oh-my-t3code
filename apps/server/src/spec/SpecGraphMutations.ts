@@ -7,7 +7,7 @@ import {
   type SpecUpdateInput,
   type SpecDeleteInput,
   type SpecMutationResult,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/specGraph";
 import * as Context from "effect/Context";
 import * as Schema from "effect/Schema";
 import * as Effect from "effect/Effect";

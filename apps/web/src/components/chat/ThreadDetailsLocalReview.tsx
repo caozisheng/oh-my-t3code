@@ -1,9 +1,9 @@
 import { useAtomValue } from "@effect/atom-react";
 import { resolveLocalReviewActivity } from "@t3tools/client-runtime/local-review-activity";
-import { AuthFilesystemReadScope, type ScopedThreadRef } from "@t3tools/contracts";
+import { AuthFilesystemReadScope } from "@t3tools/contracts/auth";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import { useGT } from "gt-react";
 import { CircleCheckIcon, CircleXIcon, Clock3Icon, ScanLineIcon, WrenchIcon } from "lucide-react";
-
 import { appAtomRegistry } from "../../rpc/atomRegistry";
 import { useRightPanelStore } from "../../rightPanelStore";
 import {

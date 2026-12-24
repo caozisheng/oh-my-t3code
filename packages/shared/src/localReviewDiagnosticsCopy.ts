@@ -1,4 +1,4 @@
-import type { LocalReviewDiagnostics, LocalReviewScope } from "@t3tools/contracts";
+import type { LocalReviewDiagnostics, LocalReviewScope } from "@t3tools/contracts/localReview";
 import { msg, type Msg } from "gt-i18n";
 
 export const localReviewScopeCopy = (scope: LocalReviewScope): ReadonlyArray<string | Msg> => [

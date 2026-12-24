@@ -1,15 +1,3 @@
-import { EnvironmentId, ThreadId, TurnItemId } from "@t3tools/contracts";
-import { describe, expect, it, vi } from "vite-plus/test";
-
-import {
-  injectMcpAppDocumentBootstrap,
-  MCP_APP_DOCUMENT_MESSAGE,
-  MCP_APP_DOCUMENT_TIMEOUT_MS,
-} from "@t3tools/shared/mcpApp";
-
-import "~/index.css";
-import { fakeTimers, render } from "../../../test/render";
-
 const DOCUMENT_PROOF = "document-proof";
 
 const sizeChanged = (height: number) =>
@@ -62,7 +50,15 @@ vi.mock(import("~/assets/longLivedAssetUrls"), () => ({
     expiresAt: Date.now() + 60 * 60_000,
   }),
 }));
-
+import { EnvironmentId, ThreadId, TurnItemId } from "@t3tools/contracts/baseSchemas";
+import { describe, expect, it, vi } from "vite-plus/test";
+import {
+  injectMcpAppDocumentBootstrap,
+  MCP_APP_DOCUMENT_MESSAGE,
+  MCP_APP_DOCUMENT_TIMEOUT_MS,
+} from "@t3tools/shared/mcpApp";
+import "~/index.css";
+import { fakeTimers, render } from "../../../test/render";
 import { McpAppFrame } from "./McpAppFrame";
 import { attachMcpAppDocumentLink } from "./mcpAppDocumentLink";
 

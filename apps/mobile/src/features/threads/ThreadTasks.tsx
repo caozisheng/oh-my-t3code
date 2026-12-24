@@ -1,5 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
-import type { OrchestrationV2PlanStep, ScopedThreadRef } from "@t3tools/contracts";
+import type { OrchestrationV2PlanStep } from "@t3tools/contracts/orchestrationV2";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import {
   currentPlanTask,
   currentTaskSubstep,

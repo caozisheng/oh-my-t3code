@@ -1,6 +1,8 @@
-import { REPOSITORY_SCAN_DEPTH_DEFAULT, REPOSITORY_SCAN_DEPTH_MAX } from "@t3tools/contracts";
+import {
+  REPOSITORY_SCAN_DEPTH_DEFAULT,
+  REPOSITORY_SCAN_DEPTH_MAX,
+} from "@t3tools/contracts/settings";
 import { useGT } from "gt-react";
-
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
 import { ScopedSwitch } from "./ScopedSwitch";
 import { SettingsScopeSubset, useSettingsScope } from "./SettingsScopeContext";
