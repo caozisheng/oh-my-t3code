@@ -398,6 +398,10 @@ On web and desktop, moving the pointer from a sidebar link badge into its
 preview keeps the preview in place. Hiding the row's hover actions can move
 the badge without shifting the preview under the pointer.
 
+Web and desktop keep a dedicated Dashboard button in the sidebar footer alongside
+the other utility controls. The footer accommodates that button and update controls
+at the minimum sidebar width, including the manual update notice.
+
 On web and desktop, a Dashboard session card with keyboard or pointer focus
 shows a continuous white border above its header and scrollable contents. It
 replaces the running-session gold outline until focus leaves the card. Wheel
