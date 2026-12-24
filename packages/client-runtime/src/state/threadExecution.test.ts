@@ -363,7 +363,10 @@ describe("thread execution presentation", () => {
       id: ProviderTurnId.make("child-turn"),
       nodeId: NodeId.make("child"),
     };
-    expect(deriveLastTurnOutputRate({ ...projection, providerTurns: [turn, childTurn] })).toBe(20);
+    expect(deriveLastTurnOutputRate({ ...projection, providerTurns: [turn, childTurn] })).toEqual({
+      runId: finished.id,
+      rate: 20,
+    });
     expect(deriveLastTurnOutputRate({ ...projection, providerTurns: [childTurn] })).toBeNull();
     expect(
       deriveLastTurnOutputRate({

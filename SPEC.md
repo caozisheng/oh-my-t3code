@@ -304,10 +304,11 @@ for unfinished work and pending checkpoint capture before binding the new
 workspace. The same thread retains its conversation, and subsequent turns open
 their provider session in the new directory.
 
-Clients show average output tokens per second for the last finished turn when
-the completed run has a single attempt with full root-provider turn usage and a
-recorded duration. Clients calculate the rate from the existing thread outline
-using the run's elapsed time and the provider's output token count.
+Clients show the last finished turn's average output tokens per second at the end
+of the conversation's work timer row. While the next turn runs, the live timer can
+carry the previous turn's labeled rate. A completed reply with no timer shows its
+rate below the reply. Calculation uses the existing thread outline and requires a
+single attempt, complete root-provider output usage and a recorded duration.
 
 Generated branch names have a bounded response wait so a stalled naming request
 cannot block an agent from starting on its temporary branch. Shared text-generation

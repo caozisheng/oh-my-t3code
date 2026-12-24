@@ -289,9 +289,14 @@ export function deriveThreadActivityRun(
   return run === null ? null : summarizeThreadRun(projection, run, providers);
 }
 
+export interface LastTurnOutputRate {
+  readonly runId: RunId;
+  readonly rate: number;
+}
+
 export function deriveLastTurnOutputRate(
   projection: Pick<ThreadStructure, "runs" | "attempts" | "providerTurns"> | null,
-): number | null {
+): LastTurnOutputRate | null {
   if (projection === null) return null;
   const run = latestMatchingRun(projection, (candidate) => candidate.completedAt !== null);
   if (run?.status !== "completed" || run.startedAt === null || run.completedAt === null)
@@ -310,7 +315,7 @@ export function deriveLastTurnOutputRate(
     if (turn.status !== "completed" || usage?.usageStatus !== "complete") return null;
     tokens += usage.outputTokens;
   }
-  return tokens > 0 ? (tokens * 1000) / elapsedMs : null;
+  return tokens > 0 ? { runId: run.id, rate: (tokens * 1000) / elapsedMs } : null;
 }
 
 export function lastTurnOutputRateLabel(rate: number, locale: string) {

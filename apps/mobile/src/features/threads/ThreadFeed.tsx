@@ -6,6 +6,10 @@ import {
 import * as Atom from "effect/reactivity/Atom";
 import { CollapsibleUserMessageBody } from "./CollapsibleUserMessageBody";
 import { msg, part, plural, T, useGT, useLocale, useMessages } from "gt-react-native";
+import {
+  lastTurnOutputRateLabel,
+  type LastTurnOutputRate,
+} from "@t3tools/client-runtime/state/thread-execution";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import { toServerClock } from "@t3tools/client-runtime/clock";
 import { readAloudController } from "../read-aloud/playback";
@@ -302,6 +306,7 @@ import {
   deriveThreadFeedPresentation,
   feedReplyIsInProgress,
   threadFeedRunIsUnsettled,
+  threadFeedOutputRateRowId,
   isContextCompactionActivityGroup,
   isContextHandoffActivityGroup,
   isLinkRequestActivityGroup,
@@ -500,6 +505,7 @@ export interface ThreadFeedHistoryControls {
 }
 
 export interface ThreadFeedProps {
+  readonly lastTurnOutputRate?: LastTurnOutputRate | null;
   readonly childThreadInputs?: ThreadFeedDisplay["childThreadInputs"];
   readonly onOpenAgents?: (() => void) | undefined;
   /** The cached messages can be out of date while the thread checks in; they dim until it is current. */
@@ -2348,6 +2354,7 @@ function renderFeedEntry(
   > & {
     /** The fold row of the turn the worktree setup handed off to. */
     readonly setupFoldRowId: string | null;
+    readonly rateLabel: string | null;
     readonly setupDetailsOpen: boolean;
     readonly onOpenSetupDetails: () => void;
     readonly pendingFoldMessageId: string | null;
@@ -2488,6 +2495,14 @@ function renderFeedEntry(
             detailsOpen={props.setupDetailsOpen}
             onOpenDetails={props.onOpenSetupDetails}
           />
+        ) : null}
+        {props.rateLabel !== null ? (
+          <Text
+            numberOfLines={1}
+            className="ms-auto shrink-0 ps-2 text-xs tabular-nums text-foreground-muted"
+          >
+            {props.rateLabel}
+          </Text>
         ) : null}
       </View>
     );
@@ -4745,11 +4760,17 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
   );
   const gapRowsKey = gapSeamsByRow.size === 0 ? "" : JSON.stringify([...gapSeamsByRow]);
   const historyLoading = props.historyControls?.loading ?? false;
+  const rate = props.lastTurnOutputRate ?? null;
+  const rateRowId =
+    rate === null ? undefined : threadFeedOutputRateRowId(basePresentedFeed, rate.runId);
+  const rateLabel = rate === null ? null : m(lastTurnOutputRateLabel(rate.rate, locale));
   const listExtraData = {
     appearance: listAppearanceData,
     pendingFoldMessageId,
     setupAnchorId: presentedFeed[setupAnchorIndex]?.id,
     setupFoldRowId,
+    rateRowId,
+    rateLabel,
     gapRowsKey,
     gapLoading: gapSeamsByRow.size > 0 && historyLoading,
   };
@@ -5435,6 +5456,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
             dispatchingMessageId: props.dispatchingMessageId,
             pendingFoldMessageId,
             setupFoldRowId,
+            rateLabel: info.item.id === rateRowId ? rateLabel : null,
             worktreeSetup: props.worktreeSetup,
             setupDetailsOpen,
             onOpenSetupDetails: openSetupDetails,
@@ -5639,7 +5661,8 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
               props.mergeBackPending ||
               props.statusLines?.length ||
               gapSeamsByRow.has(null) ||
-              props.footer ? (
+              props.footer ||
+              (rateRowId === undefined && rateLabel !== null) ? (
                 <>
                   {gapControls(null)}
                   {props.pendingHandoff ? (
@@ -5661,6 +5684,11 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
                   {props.statusLines?.map((line) => (
                     <ThreadStatusLine key={line.key} line={line} iconColor={iconSubtleColor} />
                   ))}
+                  {rateRowId === undefined && rateLabel !== null ? (
+                    <Text className="px-2 py-1 text-end text-xs tabular-nums text-foreground-muted">
+                      {rateLabel}
+                    </Text>
+                  ) : null}
                   {props.footer}
                 </>
               ) : null

@@ -18,7 +18,7 @@ import {
   threadRuntimeIsActive,
   type ThreadStructure,
 } from "@t3tools/client-runtime/state/shell";
-import { msg, useGT, useLocale, useMessages, plural, part as gtPart } from "gt-react";
+import { msg, useGT, useMessages, plural, part as gtPart } from "gt-react";
 import { resolveThreadOrigin } from "@t3tools/client-runtime/thread-origin";
 import { useThreadTitle } from "../state/threadTitles";
 import { ChildThreadApprovals } from "./chat/ChildThreadApprovals";
@@ -191,7 +191,6 @@ import {
   deriveReportedModelSelection,
   formatModelSelectionEffort,
   deriveLastTurnOutputRate,
-  lastTurnOutputRateLabel,
   presentProviderStarting,
   pendingProviderStartup,
   shellPendingBackgroundTasks,
@@ -3982,12 +3981,10 @@ export default function ChatView(props: ChatViewProps) {
     pendingGuestMessageCount === 0 &&
     !hasQueuedTurns &&
     missingWorkspace === null &&
-    !isolatingWorktree &&
-    lastTurnOutputRate === null ? (
+    !isolatingWorktree ? (
       pendingHandoff
     ) : (
       <>
-        {lastTurnOutputRate === null ? null : <LastTurnOutputRate rate={lastTurnOutputRate} />}
         {isolatingWorktree ? (
           <div role="status" className="chat-content-lane py-1 text-sm text-muted-foreground">
             {gt`Preparing worktree`}
@@ -4381,6 +4378,7 @@ export default function ChatView(props: ChatViewProps) {
                   {...(onOpenWorktreeSetupTerminal ? { onOpenWorktreeSetupTerminal } : {})}
                   isPreparingWorktree={isPreparingWorktree}
                   footer={timelineFooter}
+                  lastTurnOutputRate={lastTurnOutputRate}
                   footerStatus={
                     shownThreadSyncPhase === null ? null : (
                       <ThreadSyncStatus phase={shownThreadSyncPhase} />
@@ -5085,16 +5083,6 @@ export default function ChatView(props: ChatViewProps) {
 }
 
 // Keep a standalone handoff footer stable when provider checks only change timestamps.
-function LastTurnOutputRate({ rate }: { readonly rate: number }) {
-  const locale = useLocale();
-  const messages = useMessages();
-  return (
-    <div className="chat-content-lane py-1 text-xs tabular-nums text-muted-foreground">
-      {messages(lastTurnOutputRateLabel(rate, locale))}
-    </div>
-  );
-}
-
 function usePendingHandoffRow(
   environmentId: EnvironmentId,
   providerEnvironmentId: EnvironmentId | undefined,

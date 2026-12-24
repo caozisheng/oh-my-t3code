@@ -248,6 +248,15 @@ export type ThreadFeedEntry = ThreadFeedEntryContent & {
   readonly historyEndOrdinal?: number | undefined;
 };
 
+export function threadFeedOutputRateRowId(feed: ReadonlyArray<ThreadFeedEntry>, runId: RunId) {
+  return feed.findLast(
+    (entry) =>
+      entry.type === "run-fold" &&
+      !entry.agentsOnly &&
+      (entry.runId === runId || entry.workingSince !== undefined),
+  )?.id;
+}
+
 export function feedEntryHistoryEndOrdinal(entry: ThreadFeedEntry): number | undefined {
   if (entry.type === "message") return entry.message.projectedItem?.item.ordinal;
   if (entry.type === "activity-group") {

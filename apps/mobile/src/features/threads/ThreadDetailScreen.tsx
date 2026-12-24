@@ -209,7 +209,7 @@ import { orchestrationEnvironment } from "../../state/orchestration";
 import { serverEnvironment } from "../../state/server";
 import { useEnvironmentScopeDenied } from "../../state/session";
 import type { PendingUserInputDraftAnswer } from "@t3tools/client-runtime/state/pending-user-input";
-import { lastTurnOutputRateLabel } from "@t3tools/client-runtime/state/thread-execution";
+import type { LastTurnOutputRate } from "@t3tools/client-runtime/state/thread-execution";
 import { AppText as Text } from "../../components/ui/AppText";
 import {
   buildThreadFeed,
@@ -313,7 +313,7 @@ export interface ThreadDetailScreenProps {
   readonly pendingCreationMessage?: QueuedThreadMessage | null;
   readonly pendingHandoff?: HandoffEndpoints | null;
   readonly activityRun: ThreadFeedLatestRun | null;
-  readonly lastTurnOutputRate?: number | null;
+  readonly lastTurnOutputRate?: LastTurnOutputRate | null;
   readonly activeWorkStartedAt: string | null;
   readonly runlessWorkActive?: boolean;
   readonly providerSubagentStatus?: ProviderSubagentStatus | null;
@@ -575,7 +575,6 @@ function ThreadDetailBody(
   },
 ) {
   const gt = useGT();
-  const locale = useLocale();
   const messages = useMessages();
   const formattingLocale = useFormattingLocale();
   const usesNativeWorkspaceColumns = useNativeWorkspaceColumnsSupported();
@@ -1850,13 +1849,9 @@ function ThreadDetailBody(
       : undefined,
     pendingHandoff: props.pendingHandoff,
     statusLines,
+    lastTurnOutputRate: props.lastTurnOutputRate ?? null,
     footer: (
       <>
-        {props.lastTurnOutputRate == null ? null : (
-          <Text className="py-1 text-xs text-foreground-secondary">
-            {messages(lastTurnOutputRateLabel(props.lastTurnOutputRate, locale))}
-          </Text>
-        )}
         {isolatingWorktree ? (
           <Text accessibilityLiveRegion="polite" className="py-1 text-sm text-foreground-secondary">
             {gt`Preparing worktree`}

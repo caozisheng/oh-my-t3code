@@ -399,7 +399,13 @@ export function WorkDisclosure({
   );
 }
 
-export function WorkingTimelineRow({ row }: { row: Extract<TimelineRow, { kind: "working" }> }) {
+export function WorkingTimelineRow({
+  row,
+  rateLabel,
+}: {
+  row: Extract<TimelineRow, { kind: "working" }>;
+  rateLabel: string | null;
+}) {
   const { onToggleWorkGroup } = use(TimelineRowCtx);
   const { isCompacting, isPreparingWorktree, backgroundWorktreeSetup } =
     use(TimelineRowActivityCtx);
@@ -444,6 +450,7 @@ export function WorkingTimelineRow({ row }: { row: Extract<TimelineRow, { kind: 
         {backgroundWorktreeSetup ? (
           <BackgroundWorktreeSetupChip snapshot={backgroundWorktreeSetup} />
         ) : null}
+        {rateLabel !== null ? <span className="ms-auto shrink-0 text-xs">{rateLabel}</span> : null}
       </div>
     </div>
   );

@@ -55,6 +55,7 @@ import {
   type ThreadFeedLatestRun,
   type WorkRowCopyCoordinator,
   threadFeedRunIsUnsettled,
+  threadFeedOutputRateRowId,
 } from "@t3tools/client-runtime/work-log/thread-feed";
 import { AuthOrchestrationOperateScope, AuthFilesystemReadScope } from "@t3tools/contracts/auth";
 import { isProviderNativeSubagentThread } from "@t3tools/contracts/orchestrationV2";
@@ -267,6 +268,7 @@ const sameEntryRow = (
   left.data.entry === right.data.entry &&
   left.data.showAssistantMeta === right.data.showAssistantMeta &&
   left.data.compactionActive === right.data.compactionActive &&
+  left.data.rateLabel === right.data.rateLabel &&
   left.data.foldLoadFailed === right.data.foldLoadFailed &&
   left.data.worktreeSetupFold?.snapshot === right.data.worktreeSetupFold?.snapshot &&
   left.data.worktreeSetupFold?.turnStarted === right.data.worktreeSetupFold?.turnStarted &&
@@ -447,7 +449,6 @@ function useSyncingMessages(threadRef: ScopedThreadRef, hasDetail: boolean) {
 
 export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspectorPreviewProps }) {
   const theme = useTheme();
-  const locale = useLocale();
   const bottomInset = useBottomInset();
   const contentSides = useThreadContentInsets();
   const posture = useIOSChromePosture();
@@ -1286,17 +1287,9 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
       userInput,
     ],
   );
-  const lastTurnOutputRate = useMemo(() => deriveLastTurnOutputRate(projection), [projection]);
-  const lastTurnTps =
-    lastTurnOutputRate === null ? null : m(lastTurnOutputRateLabel(lastTurnOutputRate, locale));
   const composerAccessory = useMemo(
     () => (
       <>
-        {lastTurnTps === null ? null : (
-          <Text fontSize={12} color={theme.muted}>
-            {lastTurnTps}
-          </Text>
-        )}
         {shell && missingWorkspace ? (
           <MissingWorkspaceCard thread={shell} workspace={missingWorkspace} />
         ) : null}
@@ -1354,14 +1347,12 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
       guestShare,
       hasSubagents,
       hideAccessory,
-      lastTurnTps,
       missingWorkspace,
       openThreadReview,
       runControls.queuedCount,
       shell,
       sideChatsShown,
       threadRef,
-      theme.muted,
       toggleAgentsInspector,
     ],
   );
@@ -1758,6 +1749,18 @@ const ThreadTimelinePane = memo(function ThreadTimelinePane(props: ThreadTimelin
       locale,
     );
     foldExpansion.syncPresentedFolds(presented);
+    const rate = deriveLastTurnOutputRate(projection);
+    const rateLabel = rate === null ? null : m(lastTurnOutputRateLabel(rate.rate, locale));
+    const rateRowId =
+      rate === null
+        ? undefined
+        : (threadFeedOutputRateRowId(presented, rate.runId) ??
+          presented.findLast(
+            (entry) =>
+              entry.type === "message" &&
+              entry.message.role === "assistant" &&
+              entry.message.runId === rate.runId,
+          )?.id);
     const unsettledRunId = threadFeedRunIsUnsettled(latestRun) ? latestRun.runId : null;
     const failedRunIds = failedFeedRunIds(feed, latestRun, feedCache);
     const terminalAnswers = terminalAnswerIds(feed);
@@ -1798,6 +1801,7 @@ const ThreadTimelinePane = memo(function ThreadTimelinePane(props: ThreadTimelin
           showAssistantMeta,
           compactionActive,
           foldLoadFailed: isRunFoldLoadFailed(entry, failedAnchorsByRun),
+          ...(entry.id === rateRowId && rateLabel !== null ? { rateLabel } : {}),
           dimmed: syncingMessages,
           ...(entry.id === setupFoldRowId ? { worktreeSetupFold: worktreeSetupProps } : {}),
         },
