@@ -29,6 +29,8 @@ import {
   deriveProviderSubagentStatus,
   deriveRunlessWorkStartedAt,
   deriveThreadActivityRun,
+  deriveLastTurnOutputRate,
+  lastTurnOutputRateLabel,
   deriveThreadRuntime,
   deriveThreadStructureRuntime,
   formatModelSelectionEffort,
@@ -445,6 +447,7 @@ function useSyncingMessages(threadRef: ScopedThreadRef, hasDetail: boolean) {
 
 export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspectorPreviewProps }) {
   const theme = useTheme();
+  const locale = useLocale();
   const bottomInset = useBottomInset();
   const contentSides = useThreadContentInsets();
   const posture = useIOSChromePosture();
@@ -1283,9 +1286,17 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
       userInput,
     ],
   );
+  const lastTurnOutputRate = useMemo(() => deriveLastTurnOutputRate(projection), [projection]);
+  const lastTurnTps =
+    lastTurnOutputRate === null ? null : m(lastTurnOutputRateLabel(lastTurnOutputRate, locale));
   const composerAccessory = useMemo(
     () => (
       <>
+        {lastTurnTps === null ? null : (
+          <Text fontSize={12} color={theme.muted}>
+            {lastTurnTps}
+          </Text>
+        )}
         {shell && missingWorkspace ? (
           <MissingWorkspaceCard thread={shell} workspace={missingWorkspace} />
         ) : null}
@@ -1343,12 +1354,14 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
       guestShare,
       hasSubagents,
       hideAccessory,
+      lastTurnTps,
       missingWorkspace,
       openThreadReview,
       runControls.queuedCount,
       shell,
       sideChatsShown,
       threadRef,
+      theme.muted,
       toggleAgentsInspector,
     ],
   );

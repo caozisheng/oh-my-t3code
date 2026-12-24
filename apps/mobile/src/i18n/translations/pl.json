@@ -8784,5 +8784,7 @@
   "bd119eaca90fe559": ["Zostaną wylogowani: ", ["clients"], "."],
   "33a463528e3f883a": "Nieużyte linki parowania też przestaną działać.",
   "bac62ec12d456c64": "Uruchamiaj z każdą sesją",
-  "18865b1ff5d8d40d": "W przeciwnym razie agenci uruchamiają go przy pierwszym użyciu jednego z jego narzędzi. Włącz dla serwera, który obserwuje pliki lub otwiera port."
+  "18865b1ff5d8d40d": "W przeciwnym razie agenci uruchamiają go przy pierwszym użyciu jednego z jego narzędzi. Włącz dla serwera, który obserwuje pliki lub otwiera port.",
+  "e575c1a5fa2b2758": ["Ostatnia tura · średnio ", ["tps"], " TPS"],
+  "1d71de619ed453a1": "Przygotowywanie worktree"
 }

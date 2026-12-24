@@ -18,7 +18,7 @@ import {
   threadRuntimeIsActive,
   type ThreadStructure,
 } from "@t3tools/client-runtime/state/shell";
-import { msg, useGT, useMessages, plural, part as gtPart } from "gt-react";
+import { msg, useGT, useLocale, useMessages, plural, part as gtPart } from "gt-react";
 import { resolveThreadOrigin } from "@t3tools/client-runtime/thread-origin";
 import { useThreadTitle } from "../state/threadTitles";
 import { ChildThreadApprovals } from "./chat/ChildThreadApprovals";
@@ -115,7 +115,10 @@ import {
   resolveLatestForkTarget,
 } from "@t3tools/client-runtime/state/threads";
 import { usePendingThreadRequests } from "./chat/usePendingThreadRequests";
-import { isScratchProject } from "@t3tools/client-runtime/state/projects";
+import {
+  isScratchProject,
+  worktreeIsolationPendingAtom,
+} from "@t3tools/client-runtime/state/projects";
 import {
   resolveWorktreeRepositorySelection,
   threadCanIsolateWorktree,
@@ -187,6 +190,8 @@ import {
   deriveProviderExtensionStatuses,
   deriveReportedModelSelection,
   formatModelSelectionEffort,
+  deriveLastTurnOutputRate,
+  lastTurnOutputRateLabel,
   presentProviderStarting,
   pendingProviderStartup,
   shellPendingBackgroundTasks,
@@ -649,6 +654,7 @@ export default function ChatView(props: ChatViewProps) {
   const draftId = routeKind === "draft" ? props.draftId : null;
   const handleNewThread = useNewThreadHandler();
   const routeThreadRef = scopeThreadRef(environmentId, threadId);
+  const isolatingWorktree = useAtomValue(worktreeIsolationPendingAtom(routeThreadRef));
   const routeThreadKey = scopedThreadKey(routeThreadRef);
   const currentRouteThreadKeyRef = useRef<string | null>(routeThreadKey);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- publishes the committed route thread key to a ref that async handlers check before applying results
@@ -3640,7 +3646,7 @@ export default function ChatView(props: ChatViewProps) {
     activeThread,
     resumableRunId,
     hasHeldQueuedRuns,
-    canResume: canResume && missingWorkspace === null,
+    canResume: canResume && missingWorkspace === null && !isolatingWorktree,
     isSendBusy,
     isRevertingCheckpoint,
     threadDetailLoading,
@@ -3655,7 +3661,7 @@ export default function ChatView(props: ChatViewProps) {
   });
   const { onSend, captureDetachedSend } = useComposerSend({
     environmentId,
-    workspaceMissing: missingWorkspace !== null,
+    workspaceMissing: missingWorkspace !== null || isolatingWorktree,
     routeThreadKey,
     currentRouteThreadKeyRef,
     draftId,
@@ -3968,16 +3974,25 @@ export default function ChatView(props: ChatViewProps) {
       .join(" · ") || null;
   // The end of the timeline holds the thread's present and next turns: what it is doing now,
   // its lifecycle status, guest messages awaiting you, then your queued messages.
+  const lastTurnOutputRate = deriveLastTurnOutputRate(serverProjection);
   const timelineFooter =
     !mergeBackPending &&
     !hasThreadNow &&
     threadStatusLine === null &&
     pendingGuestMessageCount === 0 &&
     !hasQueuedTurns &&
-    missingWorkspace === null ? (
+    missingWorkspace === null &&
+    !isolatingWorktree &&
+    lastTurnOutputRate === null ? (
       pendingHandoff
     ) : (
       <>
+        {lastTurnOutputRate === null ? null : <LastTurnOutputRate rate={lastTurnOutputRate} />}
+        {isolatingWorktree ? (
+          <div role="status" className="chat-content-lane py-1 text-sm text-muted-foreground">
+            {gt`Preparing worktree`}
+          </div>
+        ) : null}
         {pendingHandoff}
         {mergeBackPending ? (
           <div className="chat-content-lane">
@@ -4564,7 +4579,9 @@ export default function ChatView(props: ChatViewProps) {
                                   queuedRunEdit.isSaving ||
                                   isResuming
                                 }
-                                canResume={canResume && missingWorkspace === null}
+                                canResume={
+                                  canResume && missingWorkspace === null && !isolatingWorktree
+                                }
                                 isRevertingCheckpoint={isRevertingCheckpoint}
                                 sendDisabledReason={
                                   !canOperateThread
@@ -4581,7 +4598,7 @@ export default function ChatView(props: ChatViewProps) {
                                             ? gt`Sending feedback`
                                             : threadDetailLoading
                                               ? gt`Messages loading`
-                                              : worktreeSetupBlocksSend
+                                              : worktreeSetupBlocksSend || isolatingWorktree
                                                 ? gt`Preparing worktree`
                                                 : projectCloneSendBlockReason))
                                 }
@@ -4867,7 +4884,9 @@ export default function ChatView(props: ChatViewProps) {
                       ? onCreateWorktreeStable
                       : undefined
                   }
-                  createWorktreeBlocked={isWorking || isSendBusy || isPreparingWorktree}
+                  createWorktreeBlocked={
+                    isWorking || isSendBusy || isPreparingWorktree || isolatingWorktree
+                  }
                   envMode={envMode}
                   {...(canOverrideServerThreadEnvMode
                     ? {
@@ -5066,6 +5085,16 @@ export default function ChatView(props: ChatViewProps) {
 }
 
 // Keep a standalone handoff footer stable when provider checks only change timestamps.
+function LastTurnOutputRate({ rate }: { readonly rate: number }) {
+  const locale = useLocale();
+  const messages = useMessages();
+  return (
+    <div className="chat-content-lane py-1 text-xs tabular-nums text-muted-foreground">
+      {messages(lastTurnOutputRateLabel(rate, locale))}
+    </div>
+  );
+}
+
 function usePendingHandoffRow(
   environmentId: EnvironmentId,
   providerEnvironmentId: EnvironmentId | undefined,

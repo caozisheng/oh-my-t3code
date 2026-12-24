@@ -120,7 +120,7 @@ export function deriveProviderExtensionStatuses(
 }
 
 function latestMatchingRun(
-  projection: ThreadStructure,
+  projection: Pick<ThreadStructure, "runs">,
   predicate: (run: OrchestrationV2ThreadProjection["runs"][number]) => boolean,
 ): OrchestrationV2ThreadProjection["runs"][number] | null {
   return projection.runs.reduce<OrchestrationV2ThreadProjection["runs"][number] | null>(
@@ -287,6 +287,35 @@ export function deriveThreadActivityRun(
     latestMatchingRun(projection, (candidate) => ACTIVITY_RUN_STATUSES.has(candidate.status)) ??
     presentedLatestRun(projection);
   return run === null ? null : summarizeThreadRun(projection, run, providers);
+}
+
+export function deriveLastTurnOutputRate(
+  projection: Pick<ThreadStructure, "runs" | "attempts" | "providerTurns"> | null,
+): number | null {
+  if (projection === null) return null;
+  const run = latestMatchingRun(projection, (candidate) => candidate.completedAt !== null);
+  if (run?.status !== "completed" || run.startedAt === null || run.completedAt === null)
+    return null;
+  const elapsedMs = DateTime.toEpochMillis(run.completedAt) - DateTime.toEpochMillis(run.startedAt);
+  if (elapsedMs <= 0) return null;
+
+  const attempts = projection.attempts.filter((attempt) => attempt.runId === run.id);
+  const [attempt] = attempts;
+  if (attempt === undefined || attempts.length !== 1) return null;
+  let tokens = 0;
+  for (const turn of projection.providerTurns) {
+    if (turn.runAttemptId !== attempt.id || turn.nodeId !== attempt.rootNodeId) continue;
+    const usage = turn.turnTokenUsage;
+    if (usage?.localCommand === true) continue;
+    if (turn.status !== "completed" || usage?.usageStatus !== "complete") return null;
+    tokens += usage.outputTokens;
+  }
+  return tokens > 0 ? (tokens * 1000) / elapsedMs : null;
+}
+
+export function lastTurnOutputRateLabel(rate: number, locale: string) {
+  const tps = rate.toLocaleString(locale, { maximumFractionDigits: 1 });
+  return msg`Last turn · ${{ tps }} avg TPS`;
 }
 
 /**
