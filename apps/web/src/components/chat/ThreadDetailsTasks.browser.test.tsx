@@ -1,5 +1,5 @@
 import "~/index.css";
-import { NodeId, PlanId, ThreadId } from "@t3tools/contracts";
+import { NodeId, PlanId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import { expect, it } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 import { render } from "../../../test/render";

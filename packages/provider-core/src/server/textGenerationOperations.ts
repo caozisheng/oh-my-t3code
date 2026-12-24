@@ -1,19 +1,17 @@
 import type * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
-
+import type { ChatAttachment } from "@t3tools/contracts/chatAttachment";
+import type { ModelSelection } from "@t3tools/contracts/modelSelection";
+import { TextGenerationError } from "@t3tools/contracts/git";
 import {
-  type ChatAttachment,
-  type ModelSelection,
-  TextGenerationError,
   LocalReviewOutput,
   LocalReviewFindingOutput,
   LocalReviewFinding,
   type LocalReviewDiagnostics,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/localReview";
 import { formatGeneratedBranchName, sanitizeFeatureBranchName } from "@t3tools/shared/git";
 import { extractJsonObject } from "@t3tools/shared/schemaJson";
-
 import type { ProviderTextGeneration } from "./textGeneration.ts";
 import type { ReviewEvidence } from "./reviewEvidence.ts";
 import {

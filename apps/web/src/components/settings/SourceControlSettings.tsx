@@ -8,9 +8,9 @@ import type {
   SourceControlDiscoveryResult,
   SourceControlProviderAuth,
   SourceControlProviderDiscoveryItem,
-  VcsDriverKind,
   VcsDiscoveryItem,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/sourceControl";
+import type { VcsDriverKind } from "@t3tools/contracts/vcs";
 import { useSettingsScope } from "./SettingsScopeContext";
 import { ProjectDefaultsSettings } from "./ProjectDefaultsSettings";
 import { RepositoryScanSettings } from "./RepositoryScanSettings";
@@ -35,7 +35,6 @@ import { Skeleton } from "../ui/skeleton";
 import { Switch } from "../ui/switch";
 import { mSource, msg, T, useGT, useMessages, Var } from "gt-react";
 import type { MessageResolver } from "../../i18n/messages";
-
 import { GitIcon, JujutsuIcon, type Icon } from "../Icons";
 import { IssueTrackerSettings } from "./IssueTrackerSettings";
 import { SourceControlHostSettings } from "./SourceControlHostSettings";

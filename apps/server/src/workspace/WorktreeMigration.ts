@@ -1,6 +1,8 @@
 // oxlint-disable effecttsgo/node-builtin-import -- Worktree migration reads inode identity to detect replacement before moving directories.
 import * as NodeFSP from "node:fs/promises";
-import { CommandId, TaskFolder, WorktreeMigrationReport } from "@t3tools/contracts";
+import { CommandId } from "@t3tools/contracts/baseSchemas";
+import { TaskFolder } from "@t3tools/contracts/workspaceFolders";
+import { WorktreeMigrationReport } from "@t3tools/contracts/settings";
 import { writeFileStringAtomically } from "@t3tools/shared/atomicWrite";
 import { makeDrainableWorker } from "@t3tools/shared/DrainableWorker";
 import * as HostProcess from "@t3tools/shared/HostProcess";

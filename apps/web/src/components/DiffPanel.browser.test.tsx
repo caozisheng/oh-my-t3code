@@ -1,32 +1,3 @@
-import { RegistryContext } from "@effect/atom-react";
-import { scopedThreadKey } from "@t3tools/client-runtime/environment";
-import {
-  CheckpointRef,
-  DEFAULT_CLIENT_SETTINGS,
-  EnvironmentId,
-  ProjectId,
-  RunId,
-  ThreadId,
-  TurnItemId,
-  type AssetResource,
-  type ClientSettings,
-  type OrchestrationGetTurnDiffResult,
-  type ReviewBranchCommitsResult,
-  type ReviewDiffPreviewResult,
-  type ReviewDiffPreviewSource,
-  type ScopedThreadRef,
-  type VcsListRefsResult,
-  type VcsStatusResult,
-} from "@t3tools/contracts";
-import * as DateTime from "effect/DateTime";
-import { AsyncResult, Atom, AtomRegistry } from "effect/reactivity";
-import { expect, it, vi } from "vite-plus/test";
-import { page, userEvent } from "vite-plus/test/browser";
-
-import "~/index.css";
-import { act, render } from "../../test/render";
-import { makeThreadFixture } from "~/test-fixtures";
-
 type ResultAtom<A> = Atom.Atom<AsyncResult.AsyncResult<A, Error>>;
 
 const state = vi.hoisted(() => ({
@@ -174,7 +145,35 @@ vi.mock(import("~/assets/assetUrls"), async (original) => ({
 }));
 vi.mock("./diffs/DiffFileTree", () => ({ DiffFileTree: () => null }));
 vi.mock("./DiffFilePathCopyButton", () => ({ DiffFilePathCopyButton: () => null }));
-
+import { RegistryContext } from "@effect/atom-react";
+import { scopedThreadKey } from "@t3tools/client-runtime/environment";
+import type { AssetResource } from "@t3tools/contracts/assets";
+import {
+  CheckpointRef,
+  EnvironmentId,
+  ProjectId,
+  RunId,
+  ThreadId,
+  TurnItemId,
+} from "@t3tools/contracts/baseSchemas";
+import type { OrchestrationGetTurnDiffResult } from "@t3tools/contracts/checkpointDiff";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import type { VcsListRefsResult, VcsStatusResult } from "@t3tools/contracts/git";
+import type {
+  ReviewBranchCommitsResult,
+  ReviewDiffPreviewResult,
+  ReviewDiffPreviewSource,
+} from "@t3tools/contracts/review";
+import { DEFAULT_CLIENT_SETTINGS, type ClientSettings } from "@t3tools/contracts/settings";
+import * as DateTime from "effect/DateTime";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
+import * as AtomRegistry from "effect/reactivity/AtomRegistry";
+import { expect, it, vi } from "vite-plus/test";
+import { page, userEvent } from "vite-plus/test/browser";
+import "~/index.css";
+import { act, render } from "../../test/render";
+import { makeThreadFixture } from "~/test-fixtures";
 import DiffPanel from "./DiffPanel";
 import { useComposerDraftStore } from "~/composerDraftStore";
 import { useDiffPanelSessionStore, useDiffPanelStore } from "~/diffPanelStore";

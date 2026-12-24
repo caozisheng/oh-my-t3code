@@ -2,6 +2,7 @@
 export const SETTINGS_PAGE_TARGETS = [
   "SettingsDashboard",
   "SettingsEnvironments",
+  "SettingsAccess",
   "SettingsNotifications",
   "SettingsThreads",
   "SettingsAbout",

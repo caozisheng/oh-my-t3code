@@ -9,16 +9,13 @@ import * as Option from "effect/Option";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import type * as DateTime from "effect/DateTime";
-
+import { GitRefName, TrimmedNonEmptyString } from "@t3tools/contracts/baseSchemas";
+import type { SourceControlRepositoryVisibility } from "@t3tools/contracts/sourceControl";
 import {
-  GitRefName,
-  TrimmedNonEmptyString,
   VcsProcessExitError,
-  type SourceControlRepositoryVisibility,
   type VcsError,
   type VcsProcessExitFailureKind,
-} from "@t3tools/contracts";
-
+} from "@t3tools/contracts/vcs";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import { parseGitRemoteHost } from "@t3tools/source-control-core/shared/definition";
 import * as SourceControlHost from "@t3tools/source-control-core/server/SourceControlHost";
@@ -76,7 +73,11 @@ export class GitLabCliAuthenticationError extends Schema.TaggedError<GitLabCliAu
 
 export class GitLabCliRateLimitError extends Schema.TaggedError<GitLabCliRateLimitError>()(
   "GitLabCliRateLimitError",
-  gitLabCliExecutionErrorContext,
+  {
+    ...gitLabCliExecutionErrorContext,
+    /** One endpoint's own limit, such as search; the host still answers other requests. */
+    endpointOnly: Schema.optional(Schema.Boolean),
+  },
 ) {
   get detail(): string {
     return "GitLab API rate limit exceeded.";
@@ -504,6 +505,9 @@ const apiProtocolOf = (value: string | undefined): "http" | "https" | undefined 
     return undefined;
   }
 };
+// glab prints GitLab's sentence for an endpoint's own limit, such as search, without the status.
+const isEndpointLimit = (stderr: string) =>
+  stderr.toLowerCase().includes("too many times. try again later");
 
 // glab prints a missing resource as `404 ... Not Found (HTTP 404)`, or just `HTTP 404` when the
 // response has no message, and an expired OAuth login as an `invalid_grant` refresh failure
@@ -518,6 +522,10 @@ const classifyGlabFailure = (stderr: string): VcsProcessExitFailureKind | null =
     normalized.includes("unauthorized")
   ) {
     return "authentication";
+  }
+
+  if (isEndpointLimit(stderr)) {
+    return "rate-limited";
   }
 
   if (normalized.includes("not found") || normalized.includes("http 404")) {
@@ -654,6 +662,8 @@ export const make = Effect.gen(function* () {
     // Older glab versions need --hostname for GraphQL auth. The flag rejects ports and IPv6.
     const graphqlHost =
       args[0] === "api" && args[1] === "graphql" && !apiHost?.includes(":") ? apiHost : undefined;
+    // The process error drops stderr, so note here which limit refused the request.
+    let endpointOnly = false;
     return yield* process
       .run({
         operation: "GitLabCli.execute",
@@ -671,13 +681,29 @@ export const make = Effect.gen(function* () {
           ...(apiProtocol == null ? {} : { API_PROTOCOL: apiProtocol }),
           ...(withholdToken ? WITHOUT_ENVIRONMENT_TOKEN : {}),
         },
-        classifyFailure: classifyGlabFailure,
+        classifyFailure: (stderr) => {
+          endpointOnly = isEndpointLimit(stderr);
+          return classifyGlabFailure(stderr);
+        },
         notFoundDetail: "Merge request not found.",
         timeoutMs: input.timeoutMs ?? DEFAULT_TIMEOUT_MS,
         ...(input.stdin === undefined ? {} : { stdin: input.stdin }),
         ...(input.maxOutputBytes === undefined ? {} : { maxOutputBytes: input.maxOutputBytes }),
       })
-      .pipe(Effect.mapError(mapError));
+      .pipe(
+        Effect.mapError((cause) => {
+          const error = mapError(cause);
+          return endpointOnly && error._tag === "GitLabCliRateLimitError"
+            ? new GitLabCliRateLimitError({
+                operation: error.operation,
+                command: error.command,
+                cwd: error.cwd,
+                cause,
+                endpointOnly,
+              })
+            : error;
+        }),
+      );
   });
 
   const execute: GitLabCli["Service"]["execute"] = (input) =>

@@ -45,7 +45,8 @@ export function buildSpecTree<A extends SpecTreeSource>(
   for (const node of [...active].sort(sort)) if (!visited.has(node.path)) tree.push(build(node));
   return tree;
 }
-import type { TaskFolder, WorkspaceFolder, ProjectSpecGraphNode } from "@t3tools/contracts";
+import type { TaskFolder, WorkspaceFolder } from "@t3tools/contracts/workspaceFolders";
+import type { ProjectSpecGraphNode } from "@t3tools/contracts/project";
 
 export function specRelationships(
   nodes: readonly ProjectSpecGraphNode[],

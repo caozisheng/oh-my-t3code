@@ -3,7 +3,7 @@ import type {
   DesktopSshEnvironmentBootstrap,
   DesktopSshEnvironmentTarget,
   DesktopSshEnvironmentEnsureOptions,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/ipc";
 import { CLI_RELEASE_BASE_URL_ENV, parseForkReleaseVersion } from "@t3tools/shared/cliRelease";
 import * as NetService from "@t3tools/shared/Net";
 import * as SshAuth from "@t3tools/ssh/auth";
@@ -31,10 +31,8 @@ import * as HttpClient from "effect/http/HttpClient";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import * as Option from "effect/Option";
 import serverPackageJson from "../../../server/package.json" with { type: "json" };
-
 import type * as DesktopEnvironment from "../app/DesktopEnvironment.ts";
 import * as ElectronPowerMonitor from "../electron/ElectronPowerMonitor.ts";
-
 import * as DesktopSshPasswordPrompts from "./DesktopSshPasswordPrompts.ts";
 
 export type DesktopSshEnvironmentRuntimeServices =

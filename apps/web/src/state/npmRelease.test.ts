@@ -1,18 +1,17 @@
 import * as NodeAssert from "node:assert/strict";
-
-import { EnvironmentId, ServerConfig } from "@t3tools/contracts";
+import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { ServerConfig, ServerNpmReleaseError } from "@t3tools/contracts/server";
 import { expect, it } from "@effect/vitest";
-import { AsyncResult, Atom, AtomRegistry } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
+import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import { vi } from "vite-plus/test";
-
-import { npmReleaseAtom } from "./npmRelease";
+import { npmReleaseAtom, npmReleaseFailureMessage } from "./npmRelease";
 import { primaryEnvironmentIdAtom } from "./primaryEnvironment";
 import { serverEnvironment } from "./server";
-import { npmReleaseFailureMessage } from "./npmRelease";
 import * as Cause from "effect/Cause";
-import { ServerNpmReleaseError } from "@t3tools/contracts";
 
 vi.mock("./server", () => ({
   serverEnvironment: { npmRelease: vi.fn(), configValueAtom: vi.fn() },

@@ -1,6 +1,7 @@
 import type * as Effect from "effect/Effect";
 import type * as Schema from "effect/Schema";
-import type { TextGenerationError, LocalReviewDiagnostics } from "@t3tools/contracts";
+import type { TextGenerationError } from "@t3tools/contracts/git";
+import type { LocalReviewDiagnostics } from "@t3tools/contracts/localReview";
 
 export interface ReviewEvidence {
   readonly version: string;

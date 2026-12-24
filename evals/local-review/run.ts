@@ -1,7 +1,9 @@
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeUtil from "node:util";
-import { CodexSettings, ProviderInstanceId, type LocalReviewDiagnostics } from "@t3tools/contracts";
+import { CodexSettings } from "@t3tools/contracts/settings";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import type { LocalReviewDiagnostics } from "@t3tools/contracts/localReview";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";

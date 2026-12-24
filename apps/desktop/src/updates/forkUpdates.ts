@@ -8,7 +8,7 @@ import {
 import { compareSemverVersions } from "@t3tools/shared/semver";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
-import { HttpClient } from "effect/http";
+import * as HttpClient from "effect/http/HttpClient";
 
 const Commit = Schema.String.check(Schema.isPattern(/^[0-9a-f]{40}$/));
 const PackageIdentity = Schema.fromJsonString(

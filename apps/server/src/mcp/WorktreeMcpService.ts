@@ -1,20 +1,20 @@
 import {
   CommandId,
-  type GitCommandError,
-  type TaskFolderError,
   MessageId,
   type ProjectId,
   type RunId,
   type ThreadId,
+} from "@t3tools/contracts/baseSchemas";
+import type { GitCommandError, VcsListRefsInput, VcsListRefsResult } from "@t3tools/contracts/git";
+import type { TaskFolderError } from "@t3tools/contracts/workspaceFolders";
+import {
   WorktreeMcpFailure,
   type WorktreeMcpContinuationStatus,
   type WorktreeMcpHandoffInput,
   type WorktreeMcpHandoffResult,
   type WorktreeMcpSetupScriptStatus,
   type WorktreeMcpStatusResult,
-  type VcsListRefsInput,
-  type VcsListRefsResult,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/worktreeMcp";
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
 import * as Cause from "effect/Cause";
 import * as Context from "effect/Context";
@@ -24,7 +24,6 @@ import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import type * as PlatformError from "effect/PlatformError";
-
 import * as GitWorkflowService from "../git/GitWorkflowService.ts";
 import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
 import * as ProjectService from "../project/ProjectService.ts";
@@ -449,6 +448,9 @@ const make = Effect.gen(function* () {
                             continuation: {
                               messageId: ids.continuationMessageId,
                               text: input.continuationPrompt,
+                              ...(agent.resumeRunId === null
+                                ? {}
+                                : { resumeRunId: agent.resumeRunId }),
                             },
                           }
                         : agent.resumeRunId === null

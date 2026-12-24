@@ -105,7 +105,7 @@ The workflow publishes the updater feed and compatibility metadata with the inst
 
 Desktop updates use ThinkRail's commit ancestry strategy: GitHub compare must prove the candidate is a fast-forward of the installed full commit, and the upstream version cannot go backwards. This also governs retained downloads and remote update requests. SHA text is never sorted. An unavailable comparison fails the check and preserves the current installation. Older updater code that only understands numeric SemVer needs a one-time manual installation of the first `-g<sha8>` build, especially when its independently bumped version is higher than the upstream base. Thereafter builds sharing the same upstream version update by commit ancestry.
 
-Windows packages the bundled server and its unpacked native modules in `resources/server.asar` (+ `server.asar.unpacked`) and embeds the matching-architecture Linux CLI archive as `resources/wsl-runtime.tar.gz` + SHA-256 sidecar (passed via `--wsl-runtime`). Avoid whole-package smart unpacking (keeps unpacked file counts and NSIS differential blockmaps bounded). `scripts/build-desktop-artifact.ts` enforces all structural, native-load, and WSL archive checks at build time.
+Windows packages the bundled server in `resources/server.asar`, with native modules and large web assets in `server.asar.unpacked` (updates reuse unchanged assets) and embeds the matching-architecture Linux CLI archive as `resources/wsl-runtime.tar.gz` + SHA-256 sidecar (passed via `--wsl-runtime`). Avoid whole-package smart unpacking (keeps unpacked file counts and NSIS differential blockmaps bounded). `scripts/build-desktop-artifact.ts` enforces all structural, native-load, and WSL archive checks at build time.
 
 ## One-time credentials setup
 

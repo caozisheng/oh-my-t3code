@@ -476,6 +476,10 @@ mirror lists receive that configuration before package downloads begin.
 CI checks formatting, lint and types together using the workspace's Effect-aware
 checker, while desktop builds run independently. The fork keeps hosted Ubuntu
 runners and bounded mirror failover for build dependencies.
+Contract consumers import their owning modules through explicit package subpaths,
+including the fork's specification and local review contracts. There is no root
+contract barrel. Effect modules likewise use direct namespace imports, keeping
+server and client dependency graphs limited to the modules they consume.
 Long-running client-runtime benchmark tests declare an explicit test budget so
 hosted runner scheduling does not turn a completed virtual-time benchmark into
 a default timeout failure.
@@ -638,6 +642,10 @@ messages explain missing checkpoint history and offer explicit alternative revie
 ranges; a failed start remains retryable without implying that inspection began.
 
 Environment and project Local review settings select the session reviewer and automation policy; project settings override environment defaults. Retired thread overrides no longer affect this policy, and legacy attempts to save an override fail explicitly while resetting one remains supported. The review policy is persisted as one complete settings value so sparse default removal cannot discard fields required to reload it. Reviewer fallback models use the same project scope as the policy. Changes retains its AI review entry, manual model and range selection, and explicit start action. Automation switches and repair limits live in Settings instead of the review panel. Web and desktop session details, command palette and the configurable review.open keyboard command open that same review panel. Results show progress, verdict and failure states, outstanding findings by severity, file locations and finding actions; cancellation, repair and re-review remain available. Review history keeps earlier attempts inspectable. Design cards retain explicit read-only review with a per-invocation reviewer choice. Mobile keeps manual change review controls and displays the same result distinctions; Nitro UI consumes the shared server policy without a new configuration surface. Mobile findings open the owning repository's file and line through the existing file viewer.
+
+Bulk reviewer selection checks model availability and review capability on each
+selected environment, and skips environments that cannot run the chosen reviewer.
+Resetting the reviewer remains available across all selected environments.
 
 Without an explicit reviewer in Local review settings, the effective project
 settings supply the review guide model, then the source control writer model,

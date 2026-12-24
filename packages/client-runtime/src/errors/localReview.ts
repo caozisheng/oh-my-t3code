@@ -1,4 +1,4 @@
-import { LocalReviewError } from "@t3tools/contracts";
+import { LocalReviewError } from "@t3tools/contracts/localReview";
 import * as Schema from "effect/Schema";
 import { msg, type M } from "gt-i18n";
 import { errorDisplayMessage } from "./translatable.ts";

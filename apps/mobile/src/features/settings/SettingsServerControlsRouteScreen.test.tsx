@@ -1,16 +1,3 @@
-import {
-  DEFAULT_SERVER_SETTINGS,
-  ProjectId,
-  ProviderInstanceId,
-  type ServerSettingsPatch,
-} from "@t3tools/contracts";
-import { AsyncResult } from "effect/reactivity";
-import type { ReactNode } from "react";
-import { act } from "react";
-import { createRoot, type Root } from "react-dom/client";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
-import type { NumberFieldProps } from "../../components/ui/NumberField.types";
-
 const { Children, mocks } = vi.hoisted(() => ({
   Children: ({ children }: { children?: ReactNode }) => children,
   mocks: {
@@ -166,7 +153,14 @@ vi.mock("./settings-environment-filter", () => ({
     selectedProjectKey: mocks.projectSelected ? "project" : null,
   }),
 }));
-
+import { ProjectId } from "@t3tools/contracts/baseSchemas";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import { DEFAULT_SERVER_SETTINGS, type ServerSettingsPatch } from "@t3tools/contracts/settings";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import { type ReactNode, act } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import type { NumberFieldProps } from "../../components/ui/NumberField.types";
 import {
   SettingsEnvironmentSourceControlRouteScreen,
   SettingsThreadsRouteScreen,

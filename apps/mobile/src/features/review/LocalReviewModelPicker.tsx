@@ -1,10 +1,7 @@
 import { useAtomValue } from "@effect/atom-react";
-import {
-  resolveProjectProviderInstanceEnabled,
-  type EnvironmentId,
-  type ModelSelection,
-  type ProjectId,
-} from "@t3tools/contracts";
+import { resolveProjectProviderInstanceEnabled } from "@t3tools/contracts/settings";
+import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
+import type { ModelSelection } from "@t3tools/contracts/modelSelection";
 import { useGT } from "gt-react-native";
 import { useState } from "react";
 import { Modal, ScrollView, View } from "react-native";

@@ -2,8 +2,8 @@ import type {
   OrchestrationV2PlanArtifact,
   OrchestrationV2PlanStep,
   OrchestrationV2RunStatus,
-  RunId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/orchestrationV2";
+import type { RunId } from "@t3tools/contracts/baseSchemas";
 
 export type TaskListPlan = Extract<OrchestrationV2PlanArtifact, { readonly kind: "todo_list" }>;
 

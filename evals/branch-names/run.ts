@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 import * as NodeRuntime from "@effect/platform-node/NodeRuntime";
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import { CodexSettings, ProviderInstanceId } from "@t3tools/contracts";
+import { CodexSettings } from "@t3tools/contracts/settings";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import type { BranchNameGenerationInput } from "@t3tools/provider-core/server/textGeneration";
 import * as Console from "effect/Console";
 import * as Effect from "effect/Effect";
@@ -9,8 +10,8 @@ import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
-import { Command, Flag } from "effect/cli";
-
+import * as Command from "effect/cli/Command";
+import * as Flag from "effect/cli/Flag";
 import * as ServerConfig from "../../apps/server/src/config.ts";
 import * as CodexTextGeneration from "../../apps/server/src/textGeneration/CodexTextGeneration.ts";
 

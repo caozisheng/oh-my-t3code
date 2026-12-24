@@ -1,7 +1,7 @@
 import { assert, it } from "@effect/vitest";
-import { ProviderInstanceId, TextGenerationError } from "@t3tools/contracts";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import { TextGenerationError } from "@t3tools/contracts/git";
 import * as Effect from "effect/Effect";
-
 import { decodeJsonReply, fromRunner } from "./textGenerationOperations.ts";
 
 it.effect(

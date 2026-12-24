@@ -1,4 +1,4 @@
-import type { PullRequestAutomationPolicy } from "@t3tools/contracts";
+import type { PullRequestAutomationPolicy } from "@t3tools/contracts/orchestrationV2";
 
 export function pullRequestAutomationInstructions(policy: PullRequestAutomationPolicy | undefined) {
   return [

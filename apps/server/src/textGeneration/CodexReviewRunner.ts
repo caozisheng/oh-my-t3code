@@ -3,7 +3,7 @@ import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Schema from "effect/Schema";
 import type { ReviewEvidence } from "@t3tools/provider-core/server/reviewEvidence";
-import { TextGenerationError } from "@t3tools/contracts";
+import { TextGenerationError } from "@t3tools/contracts/git";
 import { withCodexAppServerClient } from "../provider/CodexProvider.ts";
 import { V2ReasoningEffort } from "effect-codex-app-server/schema";
 

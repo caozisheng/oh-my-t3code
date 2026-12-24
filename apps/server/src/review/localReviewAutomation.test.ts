@@ -5,14 +5,13 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Stream from "effect/Stream";
 import * as Deferred from "effect/Deferred";
-import {
-  ThreadId,
-  ProviderInstanceId,
-  type LocalReview,
-  type LocalReviewStartInput,
-  type OrchestrationV2DomainEvent,
-  type OrchestrationV2ThreadShell,
-} from "@t3tools/contracts";
+import { ThreadId } from "@t3tools/contracts/baseSchemas";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import type { LocalReview, LocalReviewStartInput } from "@t3tools/contracts/localReview";
+import type {
+  OrchestrationV2DomainEvent,
+  OrchestrationV2ThreadShell,
+} from "@t3tools/contracts/orchestrationV2";
 import * as Reviews from "./LocalReviewService.ts";
 import * as Automation from "./LocalReviewAutomation.ts";
 import * as Store from "../persistence/LocalReviews.ts";

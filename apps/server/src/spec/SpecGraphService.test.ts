@@ -13,7 +13,7 @@ import * as SpecSyncService from "./SpecSyncService.ts";
 import * as CheckpointStore from "../checkpointing/CheckpointStore.ts";
 import * as VcsDriverRegistry from "../vcs/VcsDriverRegistry.ts";
 import * as VcsProcess from "../vcs/VcsProcess.ts";
-import { CheckpointRef } from "@t3tools/contracts";
+import { CheckpointRef } from "@t3tools/contracts/baseSchemas";
 
 vi.mock("node:fs/promises", { spy: true });
 

@@ -1,7 +1,8 @@
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
 import { resolveLocalReviewModelSelection } from "@t3tools/shared/serverSettings";
 import { useAtomValue } from "@effect/atom-react";
-import { type EnvironmentId, type ProjectId, type LocalReviewPolicy } from "@t3tools/contracts";
+import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
+import type { LocalReviewPolicy } from "@t3tools/contracts/localReview";
 import { useGT } from "gt-react-native";
 import { serverEnvironment } from "../../../state/server";
 import { useAtomCommand } from "../../../state/use-atom-command";

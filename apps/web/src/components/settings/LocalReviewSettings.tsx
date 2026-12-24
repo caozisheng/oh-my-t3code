@@ -24,7 +24,7 @@ export function LocalReviewSettings() {
     (environment ? providersByEnvironment.get(environment.environmentId) : undefined) ??
     EMPTY_SERVER_PROVIDERS;
   const entries = providerInstanceEntriesFor(providers, settings, target?.projectId ?? null);
-  const modelDisabledReason = useScopedModelDisabledReason(settings, entries, true);
+  const modelDisabledReason = useScopedModelDisabledReason("localReview", settings, entries);
   const selection = resolveLocalReviewModelSelection(settings);
   return (
     <SettingsSection title={gt`Local review`}>

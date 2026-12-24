@@ -4,10 +4,6 @@ import * as NodePath from "node:path";
 import * as NodeCrypto from "node:crypto";
 import {
   SpecGraphError,
-  type ProjectSpecGraphNode,
-  type ProjectSpecGraphInput,
-  type ProjectSpecStatusInput,
-  type ProjectSpecStatusResult,
   type SpecDiagnostic,
   type SpecSearchInput,
   type SpecSearchResult,
@@ -19,7 +15,13 @@ import {
   type SpecSliceResult,
   type SpecValidateInput,
   type SpecValidateResult,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/specGraph";
+import type {
+  ProjectSpecGraphNode,
+  ProjectSpecGraphInput,
+  ProjectSpecStatusInput,
+  ProjectSpecStatusResult,
+} from "@t3tools/contracts/project";
 import * as Context from "effect/Context";
 import * as Schema from "effect/Schema";
 import * as Effect from "effect/Effect";

@@ -11,9 +11,8 @@ import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Digest from "effect/crypto/Digest";
 import * as Semaphore from "effect/Semaphore";
 import * as Stream from "effect/Stream";
+import { CommandId, MessageId, type ThreadId } from "@t3tools/contracts/baseSchemas";
 import {
-  CommandId,
-  MessageId,
   LocalReviewError,
   LocalReviewOutput,
   LocalReviewFinding,
@@ -25,8 +24,7 @@ import {
   type LocalReviewFindingUpdateInput,
   type LocalReviewPolicy,
   type LocalReviewConfigureInput,
-  type ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/localReview";
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
 import {
   historicalMessage,
@@ -259,7 +257,7 @@ const make = Effect.gen(function* () {
     queued: LocalReview,
     location: {
       cwd: string;
-      projectId: import("@t3tools/contracts").ProjectId;
+      projectId: import("@t3tools/contracts/baseSchemas").ProjectId;
       repositories: ReadonlyArray<Snapshot.ReviewRepositoryTarget>;
     },
   ) {

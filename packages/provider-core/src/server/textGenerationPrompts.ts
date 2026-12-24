@@ -1,8 +1,8 @@
 import * as Schema from "effect/Schema";
 import * as Effect from "effect/Effect";
 import { limitTitleMessage, VOICE_MESSAGE } from "./threadTitleContext.ts";
-import type { BranchNamingOptions, ChatAttachment } from "@t3tools/contracts";
-
+import type { ChatAttachment } from "@t3tools/contracts/chatAttachment";
+import type { BranchNamingOptions } from "@t3tools/contracts/settings";
 import { limitSection } from "./textGenerationUtils.ts";
 import type { BranchNameGenerationInput, ReviewGuideStackLayer } from "./textGeneration.ts";
 import type { TextGenerationPolicy } from "@t3tools/provider-core/server/textGenerationPolicy";

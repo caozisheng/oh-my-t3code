@@ -1,5 +1,7 @@
 import { assert, it } from "@effect/vitest";
-import { ThreadId, ProviderInstanceId, type LocalReview } from "@t3tools/contracts";
+import { ThreadId } from "@t3tools/contracts/baseSchemas";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import type { LocalReview } from "@t3tools/contracts/localReview";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Sqlite from "./Sqlite.ts";

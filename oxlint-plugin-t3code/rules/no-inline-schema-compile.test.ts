@@ -1,5 +1,4 @@
 import { assert, describe } from "@effect/vitest";
-
 import { createOxlintRuleHarness } from "../test/utils.ts";
 
 const rule = createOxlintRuleHarness("t3code/no-inline-schema-compile");

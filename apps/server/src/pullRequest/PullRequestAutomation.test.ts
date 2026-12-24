@@ -1,10 +1,9 @@
 import { assert, it } from "@effect/vitest";
-import {
-  RunId,
-  ThreadId,
-  type OrchestrationV2ServerCommand,
-  type OrchestrationV2ThreadShell,
-} from "@t3tools/contracts";
+import { RunId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type {
+  OrchestrationV2ServerCommand,
+  OrchestrationV2ThreadShell,
+} from "@t3tools/contracts/orchestrationV2";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Stream from "effect/Stream";
@@ -41,7 +40,9 @@ it.effect(
       let messageId = "user-message";
       let scopeKind = "root_run";
       const events =
-        yield* Queue.unbounded<import("@t3tools/contracts").OrchestrationV2DomainEvent>();
+        yield* Queue.unbounded<
+          import("@t3tools/contracts/orchestrationV2").OrchestrationV2DomainEvent
+        >();
       const delivered = yield* Deferred.make<void>();
       let awaitDelivery = false;
       const layer = Automation.layer.pipe(
@@ -122,7 +123,7 @@ it.effect(
         yield* Queue.offer(events, {
           type: "provider-thread.updated",
           threadId,
-        } as import("@t3tools/contracts").OrchestrationV2DomainEvent);
+        } as import("@t3tools/contracts/orchestrationV2").OrchestrationV2DomainEvent);
         yield* Deferred.await(delivered);
         assert.equal(commands.length, 3);
       }).pipe(Effect.provide(layer));

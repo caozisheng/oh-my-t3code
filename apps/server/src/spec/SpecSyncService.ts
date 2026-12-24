@@ -1,9 +1,9 @@
-import { CheckpointRef, SpecGraphError } from "@t3tools/contracts";
+import { CheckpointRef } from "@t3tools/contracts/baseSchemas";
+import { SpecGraphError } from "@t3tools/contracts/specGraph";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";
-
 import * as CheckpointStore from "../checkpointing/CheckpointStore.ts";
 import { isGitImport, parseTurnDiffFilesFromNumstat } from "../checkpointing/Diffs.ts";
 import * as VcsProcess from "../vcs/VcsProcess.ts";
