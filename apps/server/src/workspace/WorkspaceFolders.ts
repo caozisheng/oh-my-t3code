@@ -14,6 +14,7 @@ import {
 } from "@t3tools/contracts/workspaceFolders";
 import { expandHomePath } from "@t3tools/provider-core/server/pathExpansion";
 import * as HostProcess from "@t3tools/shared/HostProcess";
+import { isWindowsAbsolutePath } from "@t3tools/shared/path";
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
 import { fromLenientJson } from "@t3tools/shared/schemaJson";
 import { parseT3ProjectFile } from "@t3tools/shared/t3ProjectFile";
@@ -668,14 +669,18 @@ export const mergeProjectFolders = (
   discovered: ReadonlyArray<ProjectTrackedFolder>,
   trackedFolders: ReadonlyArray<ProjectTrackedFolder>,
 ): ReadonlyArray<ProjectTrackedFolder> => {
+  // Both lists already use resolved paths. Trimming would merge distinct folder names.
+  const key = ({ path }: ProjectTrackedFolder) =>
+    isWindowsAbsolutePath(path) ? path.toLowerCase() : path;
   // A deeper scan can reach a manually added folder. Keep its name and membership
   // so reducing the depth later does not silently remove it.
-  const added = trackedFolders
-    .filter((folder) => folder.discovered !== true)
-    .slice(0, PROJECT_TRACKED_FOLDERS_MAX);
-  const manualPaths = new Set(added.map((folder) => folder.path));
-  const found = discovered.filter((folder) => !manualPaths.has(folder.path));
-  return [...found.slice(0, PROJECT_TRACKED_FOLDERS_MAX - added.length), ...added];
+  const added = new Map<string, ProjectTrackedFolder>();
+  for (const folder of trackedFolders) {
+    if (added.size === PROJECT_TRACKED_FOLDERS_MAX) break;
+    if (folder.discovered !== true && !added.has(key(folder))) added.set(key(folder), folder);
+  }
+  const found = discovered.filter((folder) => !added.has(key(folder)));
+  return [...found.slice(0, PROJECT_TRACKED_FOLDERS_MAX - added.size), ...added.values()];
 };
 
 /**
