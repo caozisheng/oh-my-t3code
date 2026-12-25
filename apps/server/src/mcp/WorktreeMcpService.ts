@@ -249,10 +249,13 @@ const make = Effect.gen(function* () {
       Effect.mapError((error) => failure("invalid_request", error.detail)),
     );
     const projectIsRepository = taskPlan === null || taskPlan.projectIsRepository;
-    const localStatus = yield* gitWorkflow
-      .localStatus({ cwd: projectCwd })
-      .pipe(asOperationFailed("Unable to read git status"));
-    if (projectIsRepository && !localStatus.isRepo) {
+    // Not the full status, which scans the whole checkout.
+    if (
+      projectIsRepository &&
+      (yield* gitWorkflow
+        .repositoryRoot(projectCwd)
+        .pipe(asOperationFailed("Unable to read the project's repository"))) === null
+    ) {
       return yield* failure(
         "invalid_request",
         `Project workspace '${projectCwd}' is not a git repository.`,
@@ -289,13 +292,16 @@ const make = Effect.gen(function* () {
       // Each repository starts from its own default branch.
       baseRef = "HEAD";
     } else if (baseRef === undefined) {
-      if (localStatus.refName === null && agent !== null) {
+      const currentBranch = yield* gitWorkflow
+        .currentBranch(projectCwd)
+        .pipe(asOperationFailed("Unable to read the current branch"));
+      if (currentBranch === null) {
         return yield* failure(
           "invalid_request",
           "Could not determine the current branch of the project workspace (detached HEAD?). Pass baseRef explicitly.",
         );
       }
-      baseRef = localStatus.refName ?? "HEAD";
+      baseRef = currentBranch;
     }
 
     const startFromOrigin =
@@ -306,7 +312,13 @@ const make = Effect.gen(function* () {
     let startedFromOrigin = false;
     // Set when a repository the project only contains could not get its worktree.
     let leftOutDetail: string | undefined;
+    let preparedCheckout: GitVcsDriver.CreateWorktreeOptions["preparedCheckout"];
     if (startFromOrigin && projectIsRepository) {
+      if (taskPlan === null) {
+        preparedCheckout = yield* gitWorkflow
+          .prepareWorktreeCheckout(projectCwd, baseRef)
+          .pipe(withRepositoryHooksNow);
+      }
       const resolvedRemoteBase = yield* gitWorkflow
         .fetchWorktreeBaseCommit({ cwd: projectCwd, refName: baseRef })
         .pipe(
@@ -335,13 +347,16 @@ const make = Effect.gen(function* () {
             > =>
               taskPlan === null
                 ? gitWorkflow
-                    .createWorktree({
-                      cwd: projectCwd,
-                      refName: worktreeBaseRef,
-                      newRefName: input.branch,
-                      baseRefName,
-                      path: null,
-                    })
+                    .createWorktree(
+                      {
+                        cwd: projectCwd,
+                        refName: worktreeBaseRef,
+                        newRefName: input.branch,
+                        baseRefName,
+                        path: null,
+                      },
+                      { preparedCheckout },
+                    )
                     .pipe(Effect.map((created) => ({ ...created.worktree, taskFolder: null })))
                 : taskFolders
                     .create({
@@ -421,48 +436,25 @@ const make = Effect.gen(function* () {
             );
           }
           return yield* threadManagement
-            .dispatch(
-              agent === null
-                ? {
-                    type: "thread.workspace.move",
-                    commandId: ids.commandId,
-                    threadId,
-                    projectId: project.id,
-                    expectedProjectId: project.id,
-                    worktreePath,
-                    expectedWorktreePath: null,
-                    branch: worktree.refName,
-                  }
+            .dispatch({
+              type: "thread.metadata.update",
+              commandId: ids.commandId,
+              threadId,
+              branch: worktree.refName,
+              worktreePath,
+              expectedWorktreePath: null,
+              // Binding detaches the session and ends the caller; a later send could lose the race.
+              ...(agent === null ||
+              ids.continuationMessageId === undefined ||
+              agent.resumeRunId === null
+                ? {}
                 : {
-                    type: "thread.metadata.update",
-                    commandId: ids.commandId,
-                    threadId,
-                    branch: worktree.refName,
-                    worktreePath,
-                    expectedWorktreePath: null,
-                    // Binding detaches the session and ends the caller; a later send could lose the race.
-                    ...(ids.continuationMessageId === undefined
-                      ? {}
-                      : input.continuationPrompt !== undefined
-                        ? {
-                            continuation: {
-                              messageId: ids.continuationMessageId,
-                              text: input.continuationPrompt,
-                              ...(agent.resumeRunId === null
-                                ? {}
-                                : { resumeRunId: agent.resumeRunId }),
-                            },
-                          }
-                        : agent.resumeRunId === null
-                          ? {}
-                          : {
-                              continuation: {
-                                messageId: ids.continuationMessageId,
-                                resumeRunId: agent.resumeRunId,
-                              },
-                            }),
-                  },
-            )
+                    continuation: {
+                      messageId: ids.continuationMessageId,
+                      resumeRunId: agent.resumeRunId,
+                    },
+                  }),
+            })
             .pipe(
               Effect.catchCause((cause) => {
                 if (Cause.hasInterruptsOnly(cause)) {
@@ -559,7 +551,7 @@ const make = Effect.gen(function* () {
         return result;
       }),
     );
-  });
+  }, Effect.scoped);
 
   const handoffWithGuard = Effect.fn("WorktreeMcpService.handoffWithGuard")(function* (
     threadId: ThreadId,

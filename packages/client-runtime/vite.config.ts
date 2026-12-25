@@ -1,6 +1,8 @@
 import "vite-plus/test/config";
 import { defineConfig } from "vite-plus";
 
+import { testWorkerLimit } from "../shared/src/testing/workerLimit.ts";
+
 export default defineConfig({
   run: {
     tasks: {
@@ -16,6 +18,7 @@ export default defineConfig({
     },
   },
   test: {
+    ...testWorkerLimit(),
     environment: "node",
     // Client-runtime benchmarks exercise several virtual-time routing scenarios in one test.
     testTimeout: 30_000,

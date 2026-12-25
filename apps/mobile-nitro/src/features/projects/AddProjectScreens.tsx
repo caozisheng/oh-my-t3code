@@ -68,9 +68,10 @@ import { ActivityIndicator } from "../../ui/ActivityIndicator.tsx";
 import { Button } from "../../ui/Button.tsx";
 import { GroupedRow, GroupedSection } from "../../ui/Grouped.tsx";
 import { Icon } from "../../ui/Icon.tsx";
+import { Switch } from "../../ui/Switch.tsx";
 import { useTheme } from "../../ui/theme.ts";
 import { alert, dismissKeyboard } from "../../ui/uikit.ts";
-import { Note, SettingsPage, Switch } from "../settings/controls.tsx";
+import { Note, SettingsPage } from "../settings/controls.tsx";
 import {
   type AddProjectEnvironment,
   addProjectEnvironmentsAtom,
@@ -1043,6 +1044,7 @@ export function AddProjectNewScreen() {
                 <Switch
                   value={specGraphEnabled}
                   disabled={submitting}
+                  accessibilityTitle={m(msg("Enable spec-graph"))}
                   onChange={setSpecGraphEnabled}
                 />
               }
@@ -1062,7 +1064,16 @@ export function AddProjectNewScreen() {
                     ? getNewProjectRepository(publishTarget, pathPreview)
                     : (publishTarget.owner ?? publishTarget.definition.label)
                 }
-                accessory={<Switch value={publishes} onChange={setPublishes} />}
+                accessory={
+                  <Switch
+                    inRow
+                    value={publishes}
+                    accessibilityTitle={m(
+                      msg`Create private repository on ${{ provider: publishTarget.definition.label }}`,
+                    )}
+                    onChange={setPublishes}
+                  />
+                }
                 onPress={() => setPublishes((current) => !current)}
               />
               {publishes && publishTargets.length > 1
