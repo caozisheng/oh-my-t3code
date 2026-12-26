@@ -2491,6 +2491,7 @@
   "f78963164ec77549": "Largest directories in the selected scope:",
   "e09b20c4138bf4a7": [["_gt_1"], ": ", ["_gt_2"], " paths"],
   "7614c917db673f54": ["Inventory limit exceeded: ", ["_gt_1"], " bytes; maximum ", ["_gt_2"], " bytes."],
+  "1e637862ffb34539": ["Der Patch einer einzelnen Datei in ", ["directory"], " überschreitet das Sicherheitslimit: ", ["actual"], " Bytes; Maximum ", ["maximum"], " Bytes."],
   "e1480b58b98753e1": ["A single file's patch exceeds the batch limit: ", ["_gt_1"], " bytes; maximum ", ["_gt_2"], " bytes."],
   "ebfb371573f269b5": ["Finding limit exceeded: ", ["_gt_1"], "; maximum ", ["_gt_2"], "."],
   "d36ec09f5e2a95eb": ["Path limit exceeded: ", ["_gt_1"], "; maximum ", ["_gt_2"], "."],

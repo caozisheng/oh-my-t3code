@@ -19,8 +19,43 @@ import * as Checkpoints from "../checkpointing/CheckpointStore.ts";
 import * as Config from "../config.ts";
 import * as Snapshot from "./LocalReviewSnapshot.ts";
 import { readLocalReviewInventory } from "./LocalReviewInventory.ts";
+import { splitSingleFilePatch } from "./LocalReviewPatchSplit.ts";
 const decodePage = Schema.decodeSync(
   Schema.fromJsonString(Schema.Struct({ nextOffset: Schema.NullOr(Schema.Number) })),
+);
+const decodePatchPage = Schema.decodeSync(
+  Schema.fromJsonString(
+    Schema.Struct({
+      nextOffset: Schema.NullOr(Schema.Number),
+      size: Schema.Number,
+      text: Schema.String,
+    }),
+  ),
+);
+const decodeManifest = Schema.decodeSync(
+  Schema.fromJsonString(
+    Schema.Struct({
+      repositories: Schema.Array(
+        Schema.Struct({
+          key: Schema.String,
+          patch: Schema.optionalKey(
+            Schema.Struct({
+              part: Schema.optionalKey(
+                Schema.Struct({
+                  index: Schema.Number,
+                  total: Schema.Number,
+                  offset: Schema.Number,
+                  endOffset: Schema.Number,
+                  totalBytes: Schema.Number,
+                }),
+              ),
+            }),
+          ),
+        }),
+      ),
+      changes: Schema.Array(Schema.Struct({ path: Schema.String })),
+    }),
+  ),
 );
 const decodeContextPage = Schema.decodeSync(
   Schema.fromJsonString(
@@ -37,6 +72,157 @@ const layer = Snapshot.layer.pipe(
   Layer.provideMerge(Git.layer.pipe(Layer.provide(processLayer))),
   Layer.provide(Config.ServerConfig.layerTest(process.cwd(), { prefix: "review-snapshots-" })),
   Layer.provideMerge(Layer.merge(NodeServices.layer, NodeCrypto.layer)),
+);
+
+it.effect("splits oversized single-file patches on hunk, line and UTF-8 boundaries", () =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const directory = yield* fs.makeTempDirectoryScoped({ prefix: "review-patch-split-" });
+    const header =
+      "diff --git a/src/big.ts b/src/big.ts\nindex 1111111..2222222 100644\n--- a/src/big.ts\n+++ b/src/big.ts\n";
+    const multiHunkPatch = [
+      header,
+      `@@ -1,4 +1,4 @@\n context 1\n-old 1\n+new 1\n${"+pad\n".repeat(45)}`,
+      `@@ -200,3 +200,3 @@\n context 2\n-old 2\n+new 2\n${"+pad\n".repeat(45)}`,
+    ].join("");
+    const multiHunkFile = `${directory}/multi.patch`;
+    yield* fs.writeFileString(multiHunkFile, multiHunkPatch);
+    let next = 0;
+    const multiParts = yield* splitSingleFilePatch({
+      patchPath: multiHunkFile,
+      totalBytes: new TextEncoder().encode(multiHunkPatch).length,
+      maxPartBytes: 420,
+      nextPatchPath: () => `${directory}/multi-${next++}.patch`,
+    });
+    assert.isAbove(multiParts.length, 1);
+    assert.strictEqual(multiParts[0]!.offset, 0);
+    assert.strictEqual(
+      multiParts.at(-1)!.endOffset,
+      new TextEncoder().encode(multiHunkPatch).length,
+    );
+    for (let index = 0; index < multiParts.length; index++) {
+      const part = multiParts[index]!;
+      assert.isAtMost(part.size, 420);
+      if (index > 0) assert.strictEqual(part.offset, multiParts[index - 1]!.endOffset);
+    }
+    const secondMultiText = yield* fs.readFileString(multiParts[1]!.patchPath);
+    assert.include(secondMultiText, "diff --git a/src/big.ts b/src/big.ts");
+    assert.include(secondMultiText, "@@ -200,3 +200,3 @@");
+
+    const singleLinePatch = `${header}@@ -0,0 +1,2 @@\n+${"汉字🙂".repeat(90)}\n+tail-marker\n`;
+    const singleLineFile = `${directory}/single-line.patch`;
+    yield* fs.writeFileString(singleLineFile, singleLinePatch);
+    const singleLineBytes = new TextEncoder().encode(singleLinePatch);
+    const singleParts = yield* splitSingleFilePatch({
+      patchPath: singleLineFile,
+      totalBytes: singleLineBytes.length,
+      maxPartBytes: 420,
+      nextPatchPath: () => `${directory}/single-${next++}.patch`,
+    });
+    assert.isAbove(singleParts.length, 2);
+    for (const part of singleParts) {
+      assert.isAtMost(part.size, 420);
+      const text = yield* fs.readFileString(part.patchPath);
+      assert.notInclude(text, "\uFFFD");
+    }
+    const midLineContinuation = yield* fs.readFileString(singleParts[1]!.patchPath);
+    assert.include(midLineContinuation, "@@ -0 +1 @@ (continued mid-line");
+    const lastSingleText = yield* fs.readFileString(singleParts.at(-1)!.patchPath);
+    assert.include(lastSingleText, "+tail-marker");
+  }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+);
+
+it.live("splits a single file patch above 1 MB into ordered bounded review batches", () =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const git = yield* Git.GitVcsDriver;
+    const snapshots = yield* Snapshot.LocalReviewSnapshot;
+    const cwd = yield* fs.makeTempDirectoryScoped({ prefix: "local-review-large-single-" });
+    const run = (args: ReadonlyArray<string>) =>
+      git.execute({ cwd, args, operation: "LocalReviewSnapshot.test" });
+    yield* run(["init"]);
+    yield* run([
+      "-c",
+      "user.name=Test",
+      "-c",
+      "user.email=test@example.invalid",
+      "commit",
+      "--allow-empty",
+      "-m",
+      "initial",
+    ]);
+    const body = `first-line-marker\n${"x".repeat(44) + "\n"}`.concat(
+      Array.from(
+        { length: 28_000 },
+        (_, index) => `line-${String(index).padStart(5, "0")}-${"y".repeat(32)}\n`,
+      ).join(""),
+      "final-line-marker\n",
+    );
+    assert.isAbove(new TextEncoder().encode(body).length, 1_200_000);
+    yield* fs.writeFileString(`${cwd}/a-before.txt`, "before\n");
+    yield* fs.writeFileString(`${cwd}/huge.txt`, body);
+    yield* fs.writeFileString(`${cwd}/z-after.txt`, "after\n");
+    const snapshot = yield* snapshots.prepare({
+      cwd,
+      id: "large-single-file",
+      target: { kind: "changes", sourceKind: "working-tree" },
+    });
+    assert.isDefined(snapshot.batches);
+    const hugeBatches = snapshot.batches!.filter((batch) => batch.paths.includes("huge.txt"));
+    assert.isAtLeast(hugeBatches.length, 2);
+    assert.strictEqual(snapshot.scope?.batches, snapshot.batches!.length);
+    let expectedOffset = 0;
+    let totalBytes: number | undefined;
+    const partTexts: string[] = [];
+    for (const [index, batch] of hugeBatches.entries()) {
+      assert.deepStrictEqual(batch.paths, ["huge.txt"]);
+      const prepared = yield* batch.prepare;
+      const manifest = decodeManifest(yield* prepared.evidence.call({ operation: "manifest" }));
+      const part = manifest.repositories[0]?.patch?.part;
+      assert.isDefined(part);
+      assert.strictEqual(part!.index, index + 1);
+      assert.strictEqual(part!.total, hugeBatches.length);
+      assert.strictEqual(part!.offset, expectedOffset);
+      expectedOffset = part!.endOffset;
+      totalBytes ??= part!.totalBytes;
+      assert.strictEqual(part!.totalBytes, totalBytes);
+      let nextOffset: number | null = 0;
+      let patchText = "";
+      let patchSize = 0;
+      while (nextOffset !== null) {
+        const page = decodePatchPage(
+          yield* prepared.evidence.call({ operation: "patch", offset: nextOffset }),
+        );
+        patchText += page.text;
+        patchSize = page.size;
+        nextOffset = page.nextOffset;
+      }
+      assert.isAtMost(patchSize, 1_000_000);
+      yield* prepared.evidence.assertComplete;
+      partTexts.push(patchText);
+    }
+    assert.strictEqual(expectedOffset, totalBytes);
+    assert.include(partTexts[0]!, "+first-line-marker");
+    assert.include(partTexts.at(-1)!, "diff --git a/huge.txt b/huge.txt");
+    assert.include(partTexts.at(-1)!, "+final-line-marker");
+    yield* fs.makeDirectory(`${cwd}/patches`, { recursive: true });
+    yield* fs.writeFileString(
+      `${cwd}/patches/too-big.patch`,
+      `${"a".repeat(1023)}\n`.repeat(32_000),
+    );
+    const failed = yield* snapshots
+      .prepare({
+        cwd,
+        id: "over-safety-cap",
+        target: { kind: "changes", sourceKind: "working-tree" },
+      })
+      .pipe(Effect.flip);
+    assert.strictEqual(failed.reason, "scope_limit");
+    assert.strictEqual(failed.scope?.batches, 0);
+    assert.strictEqual(failed.scope?.limit?.kind, "patch_bytes");
+    assert.strictEqual(failed.scope?.limit?.maximum, 32_000_000);
+    assert.strictEqual(failed.scope?.limit?.directory, "patches");
+  }).pipe(Effect.scoped, Effect.provide(layer)),
 );
 
 it.effect("streams the issue 175 inventory without dropping its final path", () =>

@@ -4,7 +4,9 @@ import { msg, type Msg } from "gt-i18n";
 export const localReviewScopeCopy = (scope: LocalReviewScope): ReadonlyArray<string | Msg> => [
   msg`Review scope: ${scope.paths} paths; ${scope.excluded} excluded.`,
   msg`Inventory size: ${scope.inventoryBytes} bytes.`,
-  msg`Batches completed: ${scope.completedBatches} / ${scope.batches}.`,
+  ...(scope.batches > 0
+    ? [msg`Batches completed: ${scope.completedBatches} / ${scope.batches}.`]
+    : []),
   msg("Largest directories in the selected scope:"),
   ...scope.directories.map((entry) => msg`${entry.directory}: ${entry.paths} paths`),
   ...(scope.limit
@@ -12,7 +14,9 @@ export const localReviewScopeCopy = (scope: LocalReviewScope): ReadonlyArray<str
         scope.limit.kind === "inventory_bytes"
           ? msg`Inventory limit exceeded: ${scope.limit.actual} bytes; maximum ${scope.limit.maximum} bytes.`
           : scope.limit.kind === "patch_bytes"
-            ? msg`A single file's patch exceeds the batch limit: ${scope.limit.actual} bytes; maximum ${scope.limit.maximum} bytes.`
+            ? scope.limit.directory
+              ? msg`A single file's patch in ${{ directory: scope.limit.directory }} exceeds the safety limit: ${{ actual: scope.limit.actual }} bytes; maximum ${{ maximum: scope.limit.maximum }} bytes.`
+              : msg`A single file's patch exceeds the batch limit: ${scope.limit.actual} bytes; maximum ${scope.limit.maximum} bytes.`
             : scope.limit.kind === "findings"
               ? msg`Finding limit exceeded: ${scope.limit.actual}; maximum ${scope.limit.maximum}.`
               : msg`Path limit exceeded: ${scope.limit.actual}; maximum ${scope.limit.maximum}.`,
