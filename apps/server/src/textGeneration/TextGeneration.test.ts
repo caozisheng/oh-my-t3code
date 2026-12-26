@@ -4,6 +4,7 @@ import { it } from "@effect/vitest";
 import { ProjectId } from "@t3tools/contracts/baseSchemas";
 import { DEFAULT_TEXT_GENERATION_MODEL_BY_PROVIDER } from "@t3tools/contracts/model";
 import type { ModelSelection } from "@t3tools/contracts/modelSelection";
+import { TextGenerationError } from "@t3tools/contracts/git";
 import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import type { ServerProvider } from "@t3tools/contracts/server";
 import type { ProviderInstance } from "@t3tools/provider-core/server/driver";
@@ -426,4 +427,218 @@ it.effect("a provider update does not hold a branch name past its timeout", () =
     yield* Fiber.interrupt(update);
     expect((yield* generate).branch).toContain("named");
   }),
+);
+
+it.effect(
+  "branch name generation falls back across active models on runtime failure and retries transient single-model overload once",
+  () =>
+    Effect.gen(function* () {
+      const codex = ProviderInstanceId.make("codex");
+      const codexDriver = ProviderDriverKind.make("codex");
+      const antigravity = ProviderInstanceId.make("antigravity");
+      const antigravityDriver = ProviderDriverKind.make("antigravity");
+
+      const makeInstance = (
+        instanceId: ProviderInstanceId,
+        driver: ProviderDriverKind,
+        models: ServerProvider["models"],
+        onCall: (selection: ModelSelection) => Effect.Effect<string, TextGenerationError>,
+      ): ProviderInstance => ({
+        instanceId,
+        driverKind: driver,
+        continuationIdentity: { driverKind: driver, continuationKey: instanceId },
+        displayName: undefined,
+        enabled: true,
+        snapshot: makeStaticSnapshot({
+          instanceId,
+          driver,
+          enabled: true,
+          installed: true,
+          status: "ready",
+          auth: { status: "authenticated" },
+          version: null,
+          checkedAt: "1970-01-01T00:00:00Z",
+          models,
+          slashCommands: [],
+          skills: [],
+        }),
+        orchestrationAdapter: makeTestOrchestrationAdapter(instanceId, driver),
+        textGeneration: TextGenerationOperations.fromRunner("Test", (request) =>
+          onCall(request.modelSelection).pipe(
+            Effect.flatMap((reply) =>
+              TextGenerationOperations.decodeJsonReply(request, "Test", reply),
+            ),
+          ),
+        ),
+      });
+
+      const makeService = (
+        instances: ReadonlyArray<ProviderInstance>,
+        settings: Parameters<typeof ServerSettings.layerTest>[0] = {},
+      ) =>
+        TextGeneration.make.pipe(
+          Effect.provide(
+            Layer.mergeAll(
+              layerProviderInstanceRegistry(instances),
+              TextGenerators.layer.pipe(
+                Layer.provide(
+                  Layer.succeed(
+                    HttpClient.HttpClient,
+                    HttpClient.make(() => Effect.die("unexpected http request")),
+                  ),
+                ),
+                Layer.provide(NodeServices.layer),
+                Layer.provide(NodeCrypto.layer),
+              ),
+              layerEmptySourceControlRegistry,
+              ProviderInstallationGate.layer,
+            ).pipe(Layer.provideMerge(ServerSettings.layerTest(settings))),
+          ),
+        );
+
+      const fallbackCalls: ModelSelection[] = [];
+      const customCodexModels: ServerProvider["models"] = [
+        {
+          slug: "deepseek-flash",
+          name: "DeepSeek Flash",
+          isCustom: false,
+          isDefault: true,
+          capabilities: null,
+        },
+        {
+          slug: "gpt-6.2-sol",
+          name: "GPT-6.2 Sol",
+          isCustom: false,
+          capabilities: null,
+        },
+      ];
+      const fallbackService = yield* makeService(
+        [
+          makeInstance(codex, codexDriver, customCodexModels, (selection) => {
+            fallbackCalls.push(selection);
+            if (selection.model === "deepseek-flash" || selection.model === "gpt-6-luna") {
+              return Effect.fail(
+                new TextGenerationError({
+                  operation: "generateBranchName",
+                  detail:
+                    "Codex CLI command failed: ERROR: We’re currently experiencing high demand, which may cause temporary errors.",
+                }),
+              );
+            }
+            return Effect.succeed(JSON.stringify({ branch: "t3/issue-216-fix-rename" }));
+          }),
+          makeInstance(antigravity, antigravityDriver, [], (selection) => {
+            fallbackCalls.push(selection);
+            return Effect.succeed(JSON.stringify({ branch: "t3/issue-216-antigravity" }));
+          }),
+        ],
+        {
+          providerInstances: {
+            [antigravity]: { driver: antigravityDriver, enabled: true, config: {} },
+          },
+          textGenerationModelSelection: { instanceId: codex, model: "gpt-6-luna" },
+        },
+      );
+
+      // Thread model wins over unrelated providers, and an unlisted Codex default slug does not re-dispatch deepseek-flash.
+      const fromThreadModel = yield* fallbackService.generateBranchName({
+        cwd: "/tmp",
+        message: "Implement issue-216",
+        naming: { mode: "custom", prefix: "", instructions: "Use t3/issue-id-slug" },
+        modelSelection: { instanceId: codex, model: "deepseek-flash" },
+        fallbackModelSelections: [{ instanceId: antigravity, model: "gemini-4-carbon" }],
+      });
+      expect(fromThreadModel.branch).toBe("t3/issue-216-antigravity");
+      expect(fallbackCalls).toEqual([
+        { instanceId: codex, model: "deepseek-flash" },
+        { instanceId: antigravity, model: "gemini-4-carbon" },
+      ]);
+
+      // Single-provider custom Codex catalog skips the failed catalog default and picks another live model.
+      const sameProviderCalls: ModelSelection[] = [];
+      const singleProviderService = yield* makeService(
+        [
+          makeInstance(codex, codexDriver, customCodexModels, (selection) => {
+            sameProviderCalls.push(selection);
+            return selection.model === "gpt-6.2-sol"
+              ? Effect.succeed(JSON.stringify({ branch: "t3/issue-216-sol" }))
+              : Effect.fail(
+                  new TextGenerationError({
+                    operation: "generateBranchName",
+                    detail: "Codex CLI command failed: 503 Service Unavailable",
+                  }),
+                );
+          }),
+        ],
+        { textGenerationModelSelection: { instanceId: codex, model: "gpt-6-luna" } },
+      );
+      const fromSiblingModel = yield* singleProviderService.generateBranchName({
+        cwd: "/tmp",
+        message: "Implement issue-216",
+        naming: { mode: "custom", prefix: "", instructions: "Use t3/issue-id-slug" },
+        modelSelection: { instanceId: codex, model: "deepseek-flash" },
+      });
+      expect(fromSiblingModel.branch).toBe("t3/issue-216-sol");
+      expect(sameProviderCalls).toEqual([
+        { instanceId: codex, model: "deepseek-flash" },
+        { instanceId: codex, model: "gpt-6.2-sol" },
+      ]);
+
+      // Single-model setup retries a transient high-demand failure once, but never retries a missing channel.
+      let transientAttempts = 0;
+      const singleModelService = yield* makeService(
+        [
+          makeInstance(codex, codexDriver, [customCodexModels[0]!], () => {
+            transientAttempts += 1;
+            return transientAttempts === 1
+              ? Effect.fail(
+                  new TextGenerationError({
+                    operation: "generateBranchName",
+                    detail:
+                      "Codex CLI command failed: ERROR: We’re currently experiencing high demand, which may cause temporary errors.",
+                  }),
+                )
+              : Effect.succeed(JSON.stringify({ branch: "t3/issue-216-retried" }));
+          }),
+        ],
+        { textGenerationModelSelection: { instanceId: codex, model: "deepseek-flash" } },
+      );
+      const retriedFiber = yield* singleModelService
+        .generateBranchName({
+          cwd: "/tmp",
+          message: "Implement issue-216",
+          naming: { mode: "custom", prefix: "", instructions: "Use t3/issue-id-slug" },
+          modelSelection: { instanceId: codex, model: "deepseek-flash" },
+        })
+        .pipe(Effect.forkChild);
+      yield* TestClock.adjust("2 seconds");
+      expect((yield* Fiber.join(retriedFiber)).branch).toBe("t3/issue-216-retried");
+      expect(transientAttempts).toBe(2);
+
+      let missingChannelAttempts = 0;
+      const missingChannelService = yield* makeService(
+        [
+          makeInstance(codex, codexDriver, [customCodexModels[0]!], () => {
+            missingChannelAttempts += 1;
+            return Effect.fail(
+              new TextGenerationError({
+                operation: "generateBranchName",
+                detail:
+                  "Codex CLI command failed: ERROR: unexpected status 503 Service Unavailable: No available channel for model deepseek-flash",
+              }),
+            );
+          }),
+        ],
+        { textGenerationModelSelection: { instanceId: codex, model: "deepseek-flash" } },
+      );
+      const missingChannel = yield* missingChannelService
+        .generateBranchName({
+          cwd: "/tmp",
+          message: "Implement issue-216",
+          modelSelection: { instanceId: codex, model: "deepseek-flash" },
+        })
+        .pipe(Effect.flip);
+      expect(missingChannel.detail).toContain("No available channel");
+      expect(missingChannelAttempts).toBe(1);
+    }),
 );

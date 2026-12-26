@@ -59,6 +59,7 @@ export interface BranchNameGenerationInput {
   message: string;
   attachments?: ReadonlyArray<ChatAttachment> | undefined;
   modelSelection: ModelSelection;
+  fallbackModelSelections?: ReadonlyArray<ModelSelection> | undefined;
   projectId?: ProjectId | null | undefined;
   /** Limits the model's answer, and separately any wait for a provider update. Startup is not counted. */
   responseTimeout?: `${number} ${Duration.Unit}` | undefined;

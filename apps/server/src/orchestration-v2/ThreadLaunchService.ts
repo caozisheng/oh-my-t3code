@@ -13,7 +13,7 @@ import {
   type ScheduledTaskId,
 } from "@t3tools/contracts/baseSchemas";
 import type { ChatAttachment } from "@t3tools/contracts/chatAttachment";
-import type { GitCommandError } from "@t3tools/contracts/git";
+import { TextGenerationError, type GitCommandError } from "@t3tools/contracts/git";
 import type { ModelSelection } from "@t3tools/contracts/modelSelection";
 import type {
   OrchestrationV2Actor,
@@ -61,6 +61,7 @@ import {
   formatGeneratedBranchName,
   isTemporaryWorktreeBranch,
 } from "@t3tools/shared/git";
+import { graphemePrefix } from "@t3tools/shared/graphemes";
 import * as CheckpointStore from "../checkpointing/CheckpointStore.ts";
 import * as GitWorkflow from "../git/GitWorkflowService.ts";
 import * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
@@ -166,6 +167,7 @@ type PreparationInput = Pick<
   | "linkOrigin"
   | "projectCheckStartedAt"
 > & {
+  readonly modelSelection?: ModelSelection | undefined;
   readonly reusedWorktree?: { readonly baseRef: string };
   /** Set when an agent asked for this run, with the thread it asked from if it has one. */
   readonly askedByAgent?: { readonly threadId: ThreadId | undefined };
@@ -347,6 +349,44 @@ export class ThreadLaunchService extends Context.Service<
 >()("t3/orchestration-v2/ThreadLaunchService") {}
 
 const isThreadLaunchError = Schema.is(ThreadLaunchError);
+const isTextGenerationError = Schema.is(TextGenerationError);
+const MAX_BRANCH_RENAME_FAILURE_LENGTH = 300;
+
+function branchRenameFailureDetail(error: unknown): string {
+  if (isTextGenerationError(error)) {
+    const trimmed = error.detail.trim();
+    if (trimmed.length === 0) return `Text generation failed in ${error.operation}.`;
+    const lines = trimmed
+      .split(/\r?\n/u)
+      .map((line) => line.trim())
+      .filter((line) => line.length > 0);
+    const lastLine = lines.at(-1) ?? trimmed;
+    let summary = lastLine;
+    // Multi-line CLI transcripts echo the full prompt before the final error line.
+    if (lines.length > 1) {
+      const firstLine = lines[0]!;
+      const colonIndex = firstLine.indexOf(":");
+      const prefix = colonIndex > 0 ? firstLine.slice(0, colonIndex + 1) : "";
+      if (prefix.length > 0 && !lastLine.startsWith(prefix)) {
+        summary = `${prefix} ${lastLine}`;
+      }
+    }
+    const full = `Text generation failed in ${error.operation}: ${summary}`;
+    return full.length <= MAX_BRANCH_RENAME_FAILURE_LENGTH
+      ? full
+      : `${graphemePrefix(full, MAX_BRANCH_RENAME_FAILURE_LENGTH - 1)}…`;
+  }
+  const raw = error instanceof Error ? error.message : String(error);
+  const lastLine =
+    raw
+      .split(/\r?\n/u)
+      .map((line) => line.trim())
+      .filter((line) => line.length > 0)
+      .at(-1) ?? raw;
+  return lastLine.length <= MAX_BRANCH_RENAME_FAILURE_LENGTH
+    ? lastLine
+    : `${graphemePrefix(lastLine, MAX_BRANCH_RENAME_FAILURE_LENGTH - 1)}…`;
+}
 
 function failureDetail(error: unknown): string {
   if (isThreadLaunchError(error)) {
@@ -464,7 +504,7 @@ const make = Effect.gen(function* () {
               completedAt: now,
               updatedAt: now,
               type: "system_notice",
-              message: `Could not rename the worktree branch, so it stays ${branch}. ${error instanceof Error ? error.message : String(error)}`,
+              message: `Could not rename the worktree branch, so it stays ${branch}. ${branchRenameFailureDetail(error)}`,
             },
           },
         ],
@@ -788,14 +828,32 @@ const make = Effect.gen(function* () {
               };
             }
           }
+          const providers = yield* providerRegistry.getProviders;
           const modelSelection =
             settings.sourceControlWriterModelSelection === null
               ? settings.textGenerationModelSelection
               : ServerSettings.resolveSourceControlWriterModelSelection(
                   settings,
-                  yield* providerRegistry.getProviders,
+                  providers,
                   input.projectId,
                 );
+          const activeModelSelection =
+            input.modelSelection ??
+            (yield* threads.getThreadShell(threadId).pipe(Effect.orElseSucceed(() => null)))
+              ?.modelSelection;
+          const fallbackModelSelections = [
+            ...(settings.sourceControlWriterModelSelection === null
+              ? []
+              : [settings.textGenerationModelSelection]),
+            ...(activeModelSelection === undefined
+              ? []
+              : [
+                  {
+                    instanceId: activeModelSelection.instanceId,
+                    model: activeModelSelection.model,
+                  },
+                ]),
+          ];
           return yield* textGeneration.generateBranchName({
             naming: {
               mode: settings.branchNamingMode,
@@ -808,6 +866,7 @@ const make = Effect.gen(function* () {
             attachments: message.attachments,
             ...(message.context ? { context: message.context } : {}),
             modelSelection,
+            ...(fallbackModelSelections.length > 0 ? { fallbackModelSelections } : {}),
             projectId: input.projectId,
             responseTimeout: BRANCH_NAME_TIMEOUT,
           });
@@ -1952,6 +2011,7 @@ const make = Effect.gen(function* () {
             {
               ...preparation,
               commandId,
+              modelSelection: acceptedRun?.modelSelection ?? input.modelSelection,
               ...askedBy,
               workspaceStrategy: preparationStrategy,
               ...(committedThread.linkOrigin === undefined
@@ -2067,6 +2127,7 @@ const make = Effect.gen(function* () {
       {
         commandId: input.commandId,
         projectId: thread.projectId,
+        modelSelection: run.modelSelection,
         workspaceStrategy: reuse?.strategy ?? workspacePreparation,
         ...(thread.linkOrigin === undefined ? {} : { linkOrigin: thread.linkOrigin }),
         ...askedByAgent(thread, message),

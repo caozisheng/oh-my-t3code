@@ -367,10 +367,22 @@ data after checkout, so project/issue/SHA instructions do not depend on the mode
 guessing repository identity or reading files. Providers preserve the complete
 custom name, including case, without adding a prefix or suffix; branch rename
 appends a free numeric suffix when that name is already taken. Generation or
-rename failures keep the temporary branch and report the reason in the thread.
-Codex background text generation explicitly disables approval prompts while keeping
-its read-only sandbox, including when user launch arguments request human approval.
-Model availability errors still fail the request and preserve the temporary branch.
+rename failures keep the temporary branch and report a concise failure summary
+in the thread without echoing the generation prompt. Codex background text
+generation explicitly disables approval prompts while keeping its read-only
+sandbox, including when user launch arguments request human approval. When a
+non-investigation text-generation request fails before exhausting its response
+wait, generation tries up to two distinct ready fallback selections—for branch
+naming, preferring the configured general text-generation model and the
+session's own model without turn-only reasoning options before other ready
+text-generation providers or live snapshot models. Codex fallback deduplication
+tracks both the requested slug and the effective catalog-dispatched model so an
+unlisted default slug cannot re-invoke a custom model that already failed. When
+no fallback succeeds, branch naming retries transient overload, rate-limit,
+connection or MCP-list precheck failures once while skipping retries for
+timeouts, authentication or quota refusals, and missing-channel errors. If
+fallback settings cannot be read or every eligible candidate fails or times out,
+the request fails with the primary error and preserves the temporary branch.
 
 The chat's right panel keeps project issue browsing and workspace specifications
 alongside pull requests. Its Add panel surface menu lists Specs directly below
