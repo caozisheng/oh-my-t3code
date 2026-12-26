@@ -1,4 +1,5 @@
 import type { ThreadStructure } from "@t3tools/client-runtime/state/shell";
+import { scopedThreadKey } from "@t3tools/client-runtime/environment";
 import type { EnvironmentId, RunId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import {
@@ -92,13 +93,14 @@ export function useWorktreeSetup(input: {
       : null,
   );
   const latestSnapshot = snapshotQuery.isSuccess ? snapshotQuery.data : undefined;
+  const routeKey = scopedThreadKey(routeThreadRef);
   const [heldFor, setHeldFor] = useState<{
-    readonly routeThreadRef: ScopedThreadRef;
+    readonly routeKey: string;
     readonly latestSnapshot: WorktreeSetupSnapshot | null | undefined;
-  }>({ routeThreadRef, latestSnapshot: undefined });
-  if (heldFor.routeThreadRef !== routeThreadRef || heldFor.latestSnapshot !== latestSnapshot) {
-    const routeChanged = heldFor.routeThreadRef !== routeThreadRef;
-    setHeldFor({ routeThreadRef, latestSnapshot });
+  }>({ routeKey, latestSnapshot: undefined });
+  if (heldFor.routeKey !== routeKey || heldFor.latestSnapshot !== latestSnapshot) {
+    const routeChanged = heldFor.routeKey !== routeKey;
+    setHeldFor({ routeKey, latestSnapshot });
     // A cached subscription can answer for the new thread on the switch render itself.
     if (routeChanged || latestSnapshot !== undefined) {
       setHeld((current) =>

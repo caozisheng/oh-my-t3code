@@ -1,6 +1,7 @@
 import { useAtomValue } from "@effect/atom-react";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import { threadCanStartHandoff } from "@t3tools/client-runtime/state/peerLinks";
+import { worktreeIsolationPendingAtom } from "@t3tools/client-runtime/state/projects";
 import { threadCanIsolateWorktree } from "@t3tools/client-runtime/state/thread-repositories";
 import {
   isMoveThreadTarget,
@@ -37,7 +38,7 @@ import { Pressable } from "../../ui/Pressable.tsx";
 import { ProjectFavicon } from "../../ui/ProjectFavicon.tsx";
 import { ScrollPage } from "../../ui/ScrollPage.tsx";
 import { useTheme } from "../../ui/theme.ts";
-import { impactHaptic, showAlert } from "../../ui/uikit.ts";
+import { impactHaptic, showToast } from "../../ui/uikit.ts";
 import { projectOrderFamily } from "../keyboard/CommandPalette.tsx";
 import { type MissingWorkspaceState, useCanMoveThreadWorkspace } from "./useThreadWorkspace.ts";
 
@@ -156,6 +157,7 @@ export function ThreadWorkspaceSheet() {
     ((checkout !== null && AsyncResult.getOrElse(checkout, () => null)?.isRepo === true) ||
       (isolationProject.trackedFolders?.length ?? 0) > 0);
   const [selection, setSelection] = useState<ProjectId | "scratch" | "new-worktree" | null>(null);
+  const isolating = useAtomValue(worktreeIsolationPendingAtom({ environmentId, threadId }));
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const source = thread?.worktreePath ?? current?.workspaceRoot;
@@ -168,24 +170,39 @@ export function ThreadWorkspaceSheet() {
           ? null
           : ({ type: "project", projectId: selection } as const);
     const createWorktree = selection === "new-worktree" && showNewWorktree;
-    if ((target === null && !createWorktree) || pending) return;
+    if (pending || isolating || (target === null && !createWorktree)) return;
     impactHaptic();
+    if (target === null) {
+      const resultPromise = runAtomCommand(
+        appAtomRegistry,
+        projectEnvironment.isolateThreadWorktree,
+        { environmentId, input: { threadId } },
+        { reportFailure: false },
+      );
+      navigation.goBack();
+      const result = await resultPromise;
+      const message =
+        result._tag === "Failure"
+          ? isAtomCommandInterrupted(result)
+            ? null
+            : (errorDisplayMessage(squashAtomCommandFailure(result), mNow) ??
+              mNow(msg("Could not change the workspace.")))
+          : result.value.setupError === null
+            ? null
+            : `${mNow(msg("Worktree ready, setup script failed"))} · ${result.value.setupError}`;
+      if (message !== null) {
+        showToast({ message, actionTitle: "", onAction: () => {}, onDismiss: () => {} });
+      }
+      return;
+    }
     setPending(true);
     setError(null);
-    const result =
-      target === null
-        ? await runAtomCommand(
-            appAtomRegistry,
-            projectEnvironment.isolateThreadWorktree,
-            { environmentId, input: { threadId } },
-            { reportFailure: false },
-          )
-        : await runAtomCommand(
-            appAtomRegistry,
-            projectEnvironment.moveThreadWorkspace,
-            { environmentId, input: { threadId, target } },
-            { reportFailure: false },
-          );
+    const result = await runAtomCommand(
+      appAtomRegistry,
+      projectEnvironment.moveThreadWorkspace,
+      { environmentId, input: { threadId, target } },
+      { reportFailure: false },
+    );
     setPending(false);
     if (result._tag === "Failure") {
       if (isAtomCommandInterrupted(result)) return;
@@ -197,9 +214,6 @@ export function ThreadWorkspaceSheet() {
     }
     if (navigation.isFocused()) {
       navigation.goBack();
-      if ("setupError" in result.value && result.value.setupError !== null) {
-        void showAlert(m(msg("Worktree ready, setup script failed")), result.value.setupError);
-      }
     }
   };
 
@@ -365,6 +379,7 @@ export function ThreadWorkspaceSheet() {
         fullWidth
         disabled={
           pending ||
+          isolating ||
           (mode === "project" &&
             (selection === null || (selection === "new-worktree" && !showNewWorktree)))
         }

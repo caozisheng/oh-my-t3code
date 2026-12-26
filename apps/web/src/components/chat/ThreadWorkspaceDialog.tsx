@@ -1,6 +1,10 @@
 import { useAtomValue } from "@effect/atom-react";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
-import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
+import { worktreeIsolationPendingAtom } from "@t3tools/client-runtime/state/projects";
+import {
+  isAtomCommandInterrupted,
+  squashAtomCommandFailure,
+} from "@t3tools/client-runtime/state/runtime";
 import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import { useMessages, T, useGT } from "gt-react";
 import { FolderXIcon } from "lucide-react";
@@ -118,21 +122,42 @@ function ThreadWorkspaceConfirmDialog(props: {
     reportFailure: false,
   });
   const creatingWorktree = mode === "new-worktree";
+  const isolating = useAtomValue(worktreeIsolationPendingAtom(thread));
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const submit = async () => {
-    if (pending) return;
+    if (pending || isolating) return;
+    if (creatingWorktree) {
+      const resultPromise = isolate({
+        environmentId: thread.environmentId,
+        input: { threadId: thread.threadId },
+      });
+      onClose();
+      const result = await resultPromise;
+      if (result._tag === "Failure") {
+        if (isAtomCommandInterrupted(result)) return;
+        toastManager.add({
+          type: "error",
+          title: gt`Could not change the workspace.`,
+          description: errorDisplayMessage(squashAtomCommandFailure(result), m) ?? undefined,
+        });
+      } else if (result.value.setupError !== null) {
+        toastManager.add({
+          type: "warning",
+          title: gt`Worktree ready, setup script failed`,
+          description: result.value.setupError,
+        });
+      } else {
+        toastManager.add({ type: "success", title: gt`Thread workspace updated` });
+      }
+      return;
+    }
     setPending(true);
     setError(null);
-    const result = creatingWorktree
-      ? await isolate({
-          environmentId: thread.environmentId,
-          input: { threadId: thread.threadId },
-        })
-      : await move({
-          environmentId: thread.environmentId,
-          input: { threadId: thread.threadId, target: { type: "scratch" } },
-        });
+    const result = await move({
+      environmentId: thread.environmentId,
+      input: { threadId: thread.threadId, target: { type: "scratch" } },
+    });
     setPending(false);
     if (result._tag === "Failure") {
       setError(
@@ -141,16 +166,7 @@ function ThreadWorkspaceConfirmDialog(props: {
       );
       return;
     }
-    const setupError = "setupError" in result.value ? result.value.setupError : null;
-    toastManager.add(
-      setupError === null
-        ? { type: "success", title: gt`Thread workspace updated` }
-        : {
-            type: "warning",
-            title: gt`Worktree ready, setup script failed`,
-            description: setupError,
-          },
-    );
+    toastManager.add({ type: "success", title: gt`Thread workspace updated` });
     onClose();
   };
 
@@ -188,7 +204,7 @@ function ThreadWorkspaceConfirmDialog(props: {
           <Button variant="outline" onClick={onClose} disabled={pending}>
             <T>Cancel</T>
           </Button>
-          <Button onClick={() => void submit()} disabled={pending}>
+          <Button onClick={() => void submit()} disabled={pending || isolating}>
             {pending ? <T>Saving…</T> : creatingWorktree ? <T>Create worktree</T> : <T>Continue</T>}
           </Button>
         </DialogFooter>

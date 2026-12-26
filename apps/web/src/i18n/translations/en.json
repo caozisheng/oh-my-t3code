@@ -11503,6 +11503,7 @@
   "e56ce431ecd565b8": "Connection refused",
   "e570baebc968676c": ["Side chats · ", ["runningSideChats"], " running"],
   "e5739bec88e46560": "Add an environment to load projects and start coding sessions.",
+  "e575c1a5fa2b2758": ["Last turn · ", ["tps"], " avg TPS"],
   "e576e5296c0e150a": "Composer: Start in Background",
   "e57d9acafee56822": "Copy relaunch command",
   "e57f07999371a29c": "Font previews are limited to 10 MB.",

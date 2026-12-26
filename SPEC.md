@@ -324,15 +324,39 @@ switch to a fresh worktree on the same environment. Web and desktop offer the
 action in session details, and both mobile clients offer it when moving a thread.
 Web and desktop move threads between projects through the project picker while
 retaining the confirmation dialog for continuing without a project and for
-mid-chat worktree isolation. Creation uses the project's configured
-start-from-origin policy and leaves uncommitted and untracked files in the
-checkout. The server checks for unfinished work and pending checkpoint capture
-before binding the new workspace. The same thread retains its conversation, and
-subsequent turns open their provider session in the new directory.
+mid-chat worktree isolation.
+
+Confirmation closes the dialog or sheet as soon as the request starts. The client
+tracks preparation by environment and thread, so navigation leaves the request
+running and returning to that thread restores its progress. During preparation,
+the draft stays editable and the affected thread pauses sending to avoid routing
+a turn to the old checkout. Other conversations keep their send controls.
+The pending state clears when the request settles, and a failed setup script has
+its own warning when the checkout is already ready.
+
+Creation uses the project's configured start-from-origin policy and leaves
+uncommitted and untracked files in the checkout. The server checks for unfinished
+work and pending checkpoint capture before binding the new workspace. The same
+thread retains its conversation, and subsequent turns open their provider session
+in the new directory.
 
 Web and desktop Add provider uses the two-step provider and details wizard while
 retaining the `oh-my-pi` local ACP preset (`omp acp`) with editable command and
 arguments directly from the provider step.
+
+Conversation timelines put the last finished turn's average output tokens per
+second at the trailing edge of its work timer. When another turn is working, its
+live timer carries the value labeled as the previous turn. A finished turn with
+no work timer shows the metric below its reply. The rate is tied to the measured
+run so that an older completed timer cannot pick up a newer turn's value.
+
+The client computes that rate from the thread outline by dividing the main
+agent's recorded output tokens by the run's elapsed time from start to completion.
+Tool execution and waits inside that interval contribute to the elapsed time.
+Child work and local commands contribute no tokens. The metric appears only for
+a successful single-attempt run with complete root-provider output usage, a
+positive output count and a positive elapsed duration. A newer finished run that
+does not meet those conditions clears the displayed rate.
 
 Generated branch names have a bounded response wait so a stalled naming request
 cannot block an agent from starting on its temporary branch. Shared text-generation

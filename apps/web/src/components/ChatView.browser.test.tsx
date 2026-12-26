@@ -70,6 +70,7 @@ import {
 } from "~/lib/voiceRecordingStore";
 import { getRouter } from "~/router";
 import { useRightPanelStore } from "~/rightPanelStore";
+import { openThreadWorkspaceDialog } from "~/state/threadWorkspace";
 import {
   addPreparingComposerImages,
   removePreparingComposerImages,
@@ -416,6 +417,61 @@ it("a waiting send follows Auto balance to another machine, but not a project sw
     // The message was meant for the first project, so nothing may start in the picked one.
     await expect.element(changedNotice).toBeVisible();
     expect(launchedOn).toEqual([other]);
+  }
+});
+
+it("keeps the chat available while creating a worktree from an existing thread", async () => {
+  await page.viewport(1280, 800);
+  const style = document.createElement("style");
+  style.textContent = stylesheet;
+  document.head.append(style);
+  using _style = { [Symbol.dispose]: () => style.remove() };
+  const thread = threadWithHistory("isolate-thread", 1);
+  const other = threadWithHistory("other-thread", 1);
+  using _environment = installFakeEnvironment([thread, other]);
+  const request = Promise.withResolvers<void>();
+  using _isolate = answerRpc(WS_METHODS.threadsIsolateWorktree, () =>
+    Effect.promise(() => request.promise).pipe(
+      Effect.as({ worktreePath: "/workspace/isolate", setupError: null }),
+    ),
+  );
+  __setClientSettingsForTests({
+    ...DEFAULT_CLIENT_SETTINGS,
+    onboardingCompletedAt: "2026-01-01T00:00:00.000Z",
+  });
+  const router = getRouter(
+    createMemoryHistory({ initialEntries: [`/${ENVIRONMENT_ID}/${thread.id}`] }),
+  );
+  await router.load();
+  await using _app = await render(<AppRoot router={router} />, { router: false });
+  const editor = page.getByTestId("composer-editor");
+  await expect.element(editor).toBeVisible();
+  await act(() =>
+    openThreadWorkspaceDialog(scopeThreadRef(ENVIRONMENT_ID, thread.id), "new-worktree"),
+  );
+
+  try {
+    const dialog = page.getByRole("dialog");
+    await dialog.getByRole("button", { name: "Create worktree" }).click();
+    await expect.element(dialog).not.toBeInTheDocument();
+    const status = page.getByRole("status").filter({ hasText: "Preparing worktree" });
+    await expect.element(status).toBeVisible();
+    await userEvent.click(editor);
+    await insertText("Keep editing");
+    await userEvent.keyboard("{Enter}");
+    await expect.element(editor).toHaveTextContent("Keep editing");
+
+    await router.navigate({ to: `/${ENVIRONMENT_ID}/${other.id}` });
+    await expect.element(status).not.toBeInTheDocument();
+    await router.navigate({ to: `/${ENVIRONMENT_ID}/${thread.id}` });
+    await expect.element(status).toBeVisible();
+    await expect.element(editor).toHaveTextContent("Keep editing");
+
+    request.resolve();
+    await expect.element(status).not.toBeInTheDocument();
+    await expect.element(page.getByText("Thread workspace updated", { exact: true })).toBeVisible();
+  } finally {
+    request.resolve();
   }
 });
 

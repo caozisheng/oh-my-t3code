@@ -140,6 +140,7 @@ import {
 import { environmentPresentations } from "../../state/environments.ts";
 import { projectEnvironment } from "../../state/projects.ts";
 import { appAtomRegistry } from "../../state/registry.ts";
+import { worktreeIsolationPendingAtom } from "@t3tools/client-runtime/state/projects";
 import { preferencesAtom, savePreferences } from "../../state/preferences.ts";
 import { getNativeVoice } from "../../state/voice.ts";
 import { serverEnvironment, useEnvironmentScope } from "../../state/server.ts";
@@ -1180,7 +1181,9 @@ export const Composer = memo(function Composer(props: {
     attachments.length > 0 ||
     keptAttachments.length > 0 ||
     (queuedEdit === null && reviewCommentCount > 0);
-  const workspaceBlocked = props.workspaceMissing === true && queuedEdit === null;
+  const isolatingWorktree = useAtomValue(worktreeIsolationPendingAtom(props.threadRef));
+  const workspaceBlocked =
+    isolatingWorktree || (props.workspaceMissing === true && queuedEdit === null);
   const sendBlocked =
     workspaceBlocked || attachmentBlock !== null || operateDenied || modelUnavailable;
   const sendOpen = !sendBlocked && !importsPending && canEdit && !sendInFlight && !savingPaste;
@@ -2034,6 +2037,11 @@ export const Composer = memo(function Composer(props: {
           {message}
         </Text>
       )}
+      {isolatingWorktree ? (
+        <Text fontSize={13} color={theme.muted} layout={{ paddingLeft: 16, paddingRight: 16 }}>
+          {m(msg("Preparing worktree"))}
+        </Text>
+      ) : null}
       <ComposerSurface radius={pillRadius}>
         {showAttachmentStrip ? (
           <View layout={{ paddingLeft: 14, paddingRight: 14, paddingTop: 12, paddingBottom: 2 }}>

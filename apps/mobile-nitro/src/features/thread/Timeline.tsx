@@ -188,6 +188,7 @@ export interface TimelineRow {
   readonly continuesSteer?: boolean;
   readonly compactionActive: boolean;
   readonly foldLoadFailed?: boolean;
+  readonly rateLabel?: string;
   readonly worktreeSetupFold?: WorktreeSetupCardProps | null;
   /** The cached entry can be out of date while the thread checks in. */
   readonly dimmed?: boolean;
@@ -1075,6 +1076,7 @@ function Chevron(props: {
 const RunFold = memo(function RunFold(props: {
   readonly entry: Extract<ThreadFeedEntry, { type: "run-fold" }>;
   readonly foldLoadFailed?: boolean;
+  readonly rateLabel?: string;
   readonly worktreeSetupFold?: WorktreeSetupCardProps | null;
 }) {
   const theme = useTheme();
@@ -1174,6 +1176,14 @@ const RunFold = memo(function RunFold(props: {
             <WorktreeSetupFoldChip {...props.worktreeSetupFold} />
           </>
         ) : null}
+        {props.rateLabel === undefined ? null : (
+          <>
+            <View layout={FLEX_GROW} />
+            <Text fontSize={12} color={theme.muted} numberOfLines={1}>
+              {props.rateLabel}
+            </Text>
+          </>
+        )}
       </View>
       {loading ? (
         <View layout={RUN_FOLD_SKELETON_OUTER}>
@@ -2111,10 +2121,18 @@ const UNDIMMED_STYLE = { opacity: 1 } as const;
 
 /** One timeline cell, as apps/mobile's renderFeedEntry draws each entry kind. */
 export const TimelineEntry = memo(function TimelineEntry(props: { readonly row: TimelineRow }) {
+  const theme = useTheme();
   // Always wrapped, so a sync that starts or ends does not rebuild the cell.
   return (
     <View style={props.row.dimmed ? SYNC_DIMMED_STYLE : UNDIMMED_STYLE}>
       <TimelineEntryContent row={props.row} />
+      {props.row.entry.type !== "run-fold" && props.row.rateLabel !== undefined ? (
+        <View layout={{ alignItems: "flex-end", paddingRight: 8, paddingTop: 4 }}>
+          <Text fontSize={12} color={theme.muted}>
+            {props.row.rateLabel}
+          </Text>
+        </View>
+      ) : null}
     </View>
   );
 });
@@ -2141,6 +2159,7 @@ function TimelineEntryContent(props: { readonly row: TimelineRow }) {
         <RunFold
           entry={entry}
           foldLoadFailed={props.row.foldLoadFailed}
+          {...(props.row.rateLabel === undefined ? {} : { rateLabel: props.row.rateLabel })}
           worktreeSetupFold={props.row.worktreeSetupFold}
         />
       );

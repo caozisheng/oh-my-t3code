@@ -26,6 +26,7 @@ import { v2Projection } from "./orchestrationV2TestFixtures.ts";
 import {
   canResumeThread,
   deriveLatestThreadRun,
+  deriveLastTurnOutputRate,
   deriveResumableRunId,
   deriveThreadActivityRun,
   deriveThreadRuntime,
@@ -319,6 +320,62 @@ describe("thread execution presentation", () => {
       status: "running",
       turnEnded: true,
     });
+  });
+
+  it("calculates the last finished turn's output rate only from complete root usage", () => {
+    const finishedAt = DateTime.makeUnsafe("2026-07-28T10:00:04.000Z");
+    const finished = { ...run("finished", 1, "completed"), completedAt: finishedAt };
+    const active = run("active", 2, "running");
+    const attempt = {
+      id: RunAttemptId.make("attempt"),
+      runId: finished.id,
+      attemptOrdinal: 1,
+      rootNodeId: NodeId.make("root"),
+      providerInstanceId: finished.providerInstanceId,
+      providerThreadId: ProviderThreadId.make("provider-thread"),
+      providerTurnId: ProviderTurnId.make("root-turn"),
+      reason: "initial" as const,
+      status: "completed" as const,
+      startedAt: now,
+      completedAt: finishedAt,
+    };
+    const turn = {
+      id: attempt.providerTurnId,
+      providerThreadId: attempt.providerThreadId,
+      nodeId: attempt.rootNodeId,
+      runAttemptId: attempt.id,
+      nativeTurnRef: null,
+      ordinal: 1,
+      status: "completed" as const,
+      startedAt: now,
+      completedAt: finishedAt,
+      turnTokenUsage: {
+        usageScope: "main_agent" as const,
+        usageStatus: "complete" as const,
+        inputTokens: 300,
+        outputTokens: 80,
+        hasSubagents: true,
+      },
+    };
+    const projection = { ...v2Projection, runs: [finished, active], attempts: [attempt] };
+    const childTurn = {
+      ...turn,
+      id: ProviderTurnId.make("child-turn"),
+      nodeId: NodeId.make("child"),
+    };
+    expect(deriveLastTurnOutputRate({ ...projection, providerTurns: [turn, childTurn] })).toEqual({
+      runId: finished.id,
+      rate: 20,
+    });
+    expect(deriveLastTurnOutputRate({ ...projection, providerTurns: [childTurn] })).toBeNull();
+    expect(
+      deriveLastTurnOutputRate({
+        ...projection,
+        providerTurns: [
+          { ...turn, turnTokenUsage: { ...turn.turnTokenUsage, usageStatus: "partial" } },
+        ],
+      }),
+    ).toBeNull();
   });
 
   it("presents a held queue as the stopped run instead of queued work", () => {

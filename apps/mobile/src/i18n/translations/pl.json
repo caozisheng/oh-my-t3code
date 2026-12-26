@@ -932,6 +932,7 @@
   "1d6d1bc6b624d711": "Skopiuj jako Markdown",
   "1d6d80b2f96bbc4e": ["Otwiera widok tylko do odczytu wątku tego agenta na ", ["label"]],
   "1d712cbfb1c36bc6": "Nazwa grupy",
+  "1d71de619ed453a1": "Przygotowywanie worktree",
   "1d85c904f3a305fe": [
     [
       "status",
@@ -8095,6 +8096,7 @@
   "e5680bbaf9f83c44": "Projekt",
   "e56ad0fd25259308": "Serwer",
   "e5739bec88e46560": "Dodaj środowisko, aby wczytać projekty i rozpocząć sesje kodowania.",
+  "e575c1a5fa2b2758": ["Ostatnia tura · średnio ", ["tps"], " TPS"],
   "e5779ad26d05f1a2": "Nie znaleziono lokalnych gałęzi.",
   "e5898d81e5421df5": "Ten serwer MCP już nie istnieje.",
   "e590a7ed65dffcee": [["count", "plural", { "few": [["count"], " uśpione wątki"], "many": [["count"], " uśpionych wątków"], "one": [["count"], " uśpiony wątek"], "other": [["count"], " uśpionych wątków"] }]],

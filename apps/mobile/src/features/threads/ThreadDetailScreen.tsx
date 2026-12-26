@@ -21,6 +21,7 @@ import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Atom from "effect/reactivity/Atom";
 import * as Dialog from "../../components/ui/Dialog";
 import { useAtomMount, useAtomValue } from "@effect/atom-react";
+import { worktreeIsolationPendingAtom } from "@t3tools/client-runtime/state/projects";
 import { mobilePreferencesAtom } from "../../state/preferences";
 import { parseThreadKey, threadKey } from "@t3tools/client-runtime/state/entities";
 import { createThreadVisitTracker } from "@t3tools/client-runtime/state/thread-visits";
@@ -208,6 +209,8 @@ import { orchestrationEnvironment } from "../../state/orchestration";
 import { serverEnvironment } from "../../state/server";
 import { useEnvironmentScopeDenied } from "../../state/session";
 import type { PendingUserInputDraftAnswer } from "@t3tools/client-runtime/state/pending-user-input";
+import type { LastTurnOutputRate } from "@t3tools/client-runtime/state/thread-execution";
+import { AppText as Text } from "../../components/ui/AppText";
 import {
   buildThreadFeed,
   createThreadFeedCache,
@@ -310,6 +313,7 @@ export interface ThreadDetailScreenProps {
   readonly pendingCreationMessage?: QueuedThreadMessage | null;
   readonly pendingHandoff?: HandoffEndpoints | null;
   readonly activityRun: ThreadFeedLatestRun | null;
+  readonly lastTurnOutputRate?: LastTurnOutputRate | null;
   readonly activeWorkStartedAt: string | null;
   readonly runlessWorkActive?: boolean;
   readonly providerSubagentStatus?: ProviderSubagentStatus | null;
@@ -674,6 +678,12 @@ function ThreadDetailBody(
   const nativeMetrics = usesNativeWorkspaceColumns ? columnMetrics : screenMetrics;
   const controlInsets = deriveBottomControlInsets(nativeMetrics);
   const selectedThreadKey = scopedThreadKey(props.environmentId, props.selectedThread.id);
+  const isolatingWorktree = useAtomValue(
+    worktreeIsolationPendingAtom({
+      environmentId: props.environmentId,
+      threadId: props.selectedThread.id,
+    }),
+  );
   const childThreadInputs = useChildThreadInputs({
     environmentId: props.environmentId,
     threadId: props.selectedThread.id,
@@ -1857,8 +1867,14 @@ function ThreadDetailBody(
       : undefined,
     pendingHandoff: props.pendingHandoff,
     statusLines,
+    lastTurnOutputRate: props.lastTurnOutputRate ?? null,
     footer: (
       <>
+        {isolatingWorktree ? (
+          <Text accessibilityLiveRegion="polite" className="py-1 text-sm text-foreground-secondary">
+            {gt`Preparing worktree`}
+          </Text>
+        ) : null}
         {props.selectedThreadDetailRef ? (
           <ThreadTasks key={selectedThreadKey} threadRef={props.selectedThreadDetailRef} />
         ) : null}
@@ -2378,12 +2394,14 @@ function ThreadDetailBody(
                         sendBlockedReason={
                           props.draftMode
                             ? props.draftMode.sendBlockedReason
-                            : props.missingWorkspace && props.queuedRunEdit === null
-                              ? gt`Workspace folder missing`
-                              : props.creationState?.kind === "preparing" &&
-                                  !props.creationState.serverOwned
-                                ? gt`Starting the task…`
-                                : null
+                            : isolatingWorktree
+                              ? gt`Preparing worktree`
+                              : props.missingWorkspace && props.queuedRunEdit === null
+                                ? gt`Workspace folder missing`
+                                : props.creationState?.kind === "preparing" &&
+                                    !props.creationState.serverOwned
+                                  ? gt`Starting the task…`
+                                  : null
                         }
                         interactionLocked={props.draftMode?.interactionLocked}
                         draftKey={props.composerDraftKey ?? undefined}
