@@ -145,8 +145,12 @@ the prepared version without refreshing it to a newer release during confirmatio
 if its cached file is missing, recovery downloads a compatible version again.
 Remote update preparation applies the fork's version comparison within one release
 track and compares core versions across tracks, so a cached build below the
-requested target cannot be reported ready to install. Linux URL handlers preserve
-the launching installation's T3CODE_HOME alongside the fork's display name.
+requested target cannot be reported ready to install. A stable release cleared by
+a guarded track switch remains on offer across later update checks until the
+installed build leaves its current track. On non-macOS platforms, desktop builds
+can also keep agents running in the system tray when closing the window. Linux
+URL handlers preserve the launching installation's T3CODE_HOME alongside the fork's
+display name.
 
 Server release discovery keeps OMT3's stable GitHub release source and validates
 its compatibility metadata. Successful lookups, including an absent release,
@@ -236,20 +240,30 @@ changes bar direction and labels while preserving the provider's underlying quot
 A continuation after T3 interrupts a failed provider turn identifies the server
 failure, so the agent does not mistake it for a person's request to stop. Stopping
 a pull request watch reports an existing snooze that still keeps the thread out
-of the inbox. Fork PR guidance continues to monitor newly created implementation
-PRs until merge or closure and uses the host's PR tools when they are available.
+of the inbox. Fork PR guidance preserves upstream's explicit user opt-out (unlinking
+PRs and unsettling the thread before merging when the user wants no PR links or
+wants the thread kept open after merges) while continuing to monitor newly created
+implementation PRs until merge or closure and using host PR tools when available.
+Initial turn starts join waiting steers arriving during worktree setup alongside
+the delivery session wrapper for threads with pull request automation, and thread
+shells carry both `pullRequestAutomation` and `lastResultAt` so quiet scheduled runs
+do not hide unread results.
 
 Terminal startup keeps the fork's reservation against overlapping workspace
-restores and uses the shared folder lease with a separate terminal startup lock.
+restores and uses the shared folder lease with a separate terminal startup lock,
+passing bounded history-tail limits without joining full output buffers.
 An unrelated Git commit or push therefore does not delay opening a terminal,
 while operations that rewrite its workspace still exclude startup.
 
 Startup refuses databases with incompatible recorded migrations before opening
 them for writes. Desktop surfaces that refusal without repeated restart attempts;
 recovery offers retain the fork's verified release identity and commit ancestry
-rather than ordering commit hashes. Recreated worktrees retain pending setup on
-disk across failed hooks, stopped turns and restarts, including project-local
-worktrees.
+rather than ordering commit hashes. Recreated worktrees undo interrupted worktree
+removals and retain pending setup on disk across failed hooks, stopped turns and
+restarts, including project-local worktrees. Non-macOS servers advertise
+`createWorktreeAhead` to prepare early worktrees while typing, while ensuring the
+worktree parent directory exists before moving an early worktree or checking out a
+new one.
 
 Task lists retain nested steps and stop showing a completed reporter run as active;
 a resumed reporter run restores its recorded task statuses.
@@ -308,11 +322,17 @@ hover, and the details panel can copy it without changing the selection.
 Between turns, a conversation using its project's local checkout can create and
 switch to a fresh worktree on the same environment. Web and desktop offer the
 action in session details, and both mobile clients offer it when moving a thread.
-Creation uses the project's configured start-from-origin policy
-and leaves uncommitted and untracked files in the checkout. The server checks
-for unfinished work and pending checkpoint capture before binding the new
-workspace. The same thread retains its conversation, and subsequent turns open
-their provider session in the new directory.
+Web and desktop move threads between projects through the project picker while
+retaining the confirmation dialog for continuing without a project and for
+mid-chat worktree isolation. Creation uses the project's configured
+start-from-origin policy and leaves uncommitted and untracked files in the
+checkout. The server checks for unfinished work and pending checkpoint capture
+before binding the new workspace. The same thread retains its conversation, and
+subsequent turns open their provider session in the new directory.
+
+Web and desktop Add provider uses the two-step provider and details wizard while
+retaining the `oh-my-pi` local ACP preset (`omp acp`) with editable command and
+arguments directly from the provider step.
 
 Generated branch names have a bounded response wait so a stalled naming request
 cannot block an agent from starting on its temporary branch. Shared text-generation
@@ -413,9 +433,14 @@ On web and desktop, moving the pointer from a sidebar link badge into its
 preview keeps the preview in place. Hiding the row's hover actions can move
 the badge without shifting the preview under the pointer.
 
-Web and desktop keep a dedicated Dashboard button in the sidebar footer alongside
-the other utility controls. The footer accommodates that button and update controls
-at the minimum sidebar width, including the manual update notice.
+Web, desktop and both mobile clients expose `Wrapped 2026` through the shared
+`wrappedHistory` capability, command palette and route navigation while `T3Wordmark`
+continues to render OMT3's rail mark. Web and desktop keep a dedicated Dashboard
+button in the sidebar footer alongside Settings, Pull requests, Issues, Usage,
+Wrapped 2026 and update controls. The footer accommodates those utility buttons and
+update controls at the minimum sidebar width, including the manual update notice.
+CommandPalette stays lazy-loaded behind its host wrapper while keeping thread
+context drag overlays mounted.
 
 On web and desktop, a Dashboard session card with keyboard or pointer focus
 shows a continuous white border above its header and scrollable contents. It
@@ -493,8 +518,10 @@ CI build and test dependency installation uses responsive HTTPS Ubuntu mirrors
 with bounded connection waits and failover. Both hosted Ubuntu and Blacksmith
 mirror lists receive that configuration before package downloads begin.
 CI checks formatting, lint and types together using the workspace's Effect-aware
-checker, while desktop builds run independently. The fork keeps hosted Ubuntu
-runners and bounded mirror failover for build dependencies.
+checker, while desktop builds run independently. CI uses shallow sparse checkouts
+and fork test-result caching while retaining GitHub-hosted Ubuntu runners, bounded
+mirror failover for build dependencies, conditional release-script tests when
+upstream release workflows are absent, and the fork's `android_build` job.
 Contract consumers import their owning modules through explicit package subpaths,
 including the fork's specification and local review contracts. There is no root
 contract barrel. Effect modules likewise use direct namespace imports, keeping
@@ -515,19 +542,21 @@ the large fold-index, widget-output, turn-usage and turn-planning migrations
 before they run.
 
 Migration modules load on demand and each migration commits independently, with
-bounded file prefetching on macOS and Linux before heavy index builds on large
-databases. The shared history includes indexes for active thread groups, webhook
-delivery order, guest shares, run updates, workflow runs, live forks, timeline
-history, legacy command receipts, CJK message search, provider native thread
-lookups, provider turn usage, pending merge-back transfers, remote delegated
-tasks, turn planning, live window reads, task-folder base branches, deleted
-worktrees, pull request watch candidates and remote results. Upgrading
-through the current migration
-head preserves indexed webhook delivery order without a temporary sort. Legacy OMT3
-databases that already contain some or all of these indexes keep their progress
-during alignment. CLI access to a current database leaves WAL checkpointing and
-maintenance to its running server. Schema upgrades, including legacy fork
-alignment, require the server ownership lock before they change the database.
+bounded file prefetching on macOS and Linux before heavy index builds (including
+migration 185) on large databases. The shared history includes indexes and cleanup
+claims for active thread groups, webhook delivery order, guest shares, run updates,
+workflow runs, live forks, timeline history, legacy command receipts, CJK message
+search, provider native thread lookups, provider turn usage, pending merge-back
+transfers, remote delegated tasks, turn planning, live window reads, task-folder
+base branches, deleted worktrees, pull request watch candidates, remote results,
+deleted thread cleanup claims, latest authored messages, reduced event-index writes
+and resuming messages (through migration 186, with long-migration warnings for
+184–186). Upgrading through the current migration head preserves indexed webhook
+delivery order without a temporary sort. Legacy OMT3 databases that already contain
+some or all of these indexes keep their progress during alignment. CLI access to a
+current database leaves WAL checkpointing and maintenance to its running server.
+Schema upgrades, including legacy fork alignment, require the server ownership lock
+before they change the database.
 
 Transport RPC groups share the same guarded domain services across clients, including the
 fork's specification and local review operations, while provider turns keep both
