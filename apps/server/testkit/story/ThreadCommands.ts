@@ -171,6 +171,10 @@ export const Thread = {
       readonly pullRequestAutomation?: PullRequestAutomationPolicy;
       readonly branch?: string;
       readonly worktreePath?: string;
+      readonly importedNativeThread?: Extract<
+        OrchestrationV2Command,
+        { type: "thread.create" }
+      >["importedNativeThread"];
     } = {},
   ): CommandBuilder => ({
     _tag: "CommandBuilder",
@@ -191,6 +195,9 @@ export const Thread = {
           : { pullRequestAutomation: options.pullRequestAutomation }),
         branch: options.branch ?? null,
         worktreePath: options.worktreePath ?? null,
+        ...(options.importedNativeThread === undefined
+          ? {}
+          : { importedNativeThread: options.importedNativeThread }),
         createdBy: "user",
         creationSource: "web",
       }),
