@@ -5,6 +5,7 @@ import { scopeProjectRef } from "@t3tools/client-runtime/environment";
 import { threadCanStartHandoff } from "@t3tools/client-runtime/state/peerLinks";
 import { worktreeIsolationPendingAtom } from "@t3tools/client-runtime/state/projects";
 import { threadCanIsolateWorktree } from "@t3tools/client-runtime/state/thread-repositories";
+import { isMoveThreadTarget } from "@t3tools/client-runtime/state/project-grouping";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
 import {
   isAtomCommandInterrupted,
@@ -32,6 +33,7 @@ import { environmentThreadShells } from "../../state/threads";
 import { setThreadComposerError } from "../../state/thread-composer-error";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { vcsEnvironment } from "../../state/vcs";
+import { useProjectsInSidebarOrder } from "../home/projects-in-sidebar-order";
 import { useCanMoveThreadWorkspace, type useMissingWorkspace } from "./useThreadWorkspace";
 
 type WorkspaceTarget = {
@@ -105,12 +107,10 @@ export function ThreadWorkspaceSheet({ route }: StaticScreenProps<WorkspaceTarge
   const insets = useSafeAreaInsets();
   const thread = useAtomValue(environmentThreadShells.threadShellAtom({ environmentId, threadId }));
   const current = useProject(thread ? scopeProjectRef(environmentId, thread.projectId) : null);
-  const projects = useProjects().filter(
-    (project) =>
-      project.environmentId === environmentId &&
-      project.archivedAt == null &&
-      !project.isScratch &&
-      (project.id !== thread?.projectId || thread.worktreePath !== null),
+  const projects = useProjectsInSidebarOrder(
+    useProjects().filter(
+      (project) => !project.isScratch && isMoveThreadTarget(project, environmentId, thread),
+    ),
   );
   const move = useAtomCommand(projectEnvironment.moveThreadWorkspace, { reportFailure: false });
   const isolate = useAtomCommand(projectEnvironment.isolateThreadWorktree, {
