@@ -2,6 +2,7 @@ import { assert, it } from "@effect/vitest";
 import type * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
 import * as TextGenerationOperations from "@t3tools/provider-core/server/textGenerationOperations";
 import { CommandId, MessageId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { TextGenerationError } from "@t3tools/contracts/git";
 import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import * as Cause from "effect/Cause";
 import * as DateTime from "effect/DateTime";
@@ -1021,6 +1022,96 @@ it.live("a custom generated branch name that is taken gets a free suffix", () =>
       }).pipe(Effect.provide(fixture.layer));
     }),
   ),
+);
+
+it.live(
+  "passes fallback models to branch naming and summarizes multi-line CLI failures without echoing the prompt",
+  () =>
+    withGitRepo("launch-branch-rename-failure-", ({ repo }) =>
+      Effect.gen(function* () {
+        let capturedInput: TextGeneration.BranchNameGenerationInput | undefined;
+        const writerId = ProviderInstanceId.make("openrouter");
+        const writerSelection = {
+          instanceId: writerId,
+          model: "deepseek/deepseek-flash",
+        } as const;
+        const generalTextSelection = {
+          instanceId: ProviderInstanceId.make("codex"),
+          model: "gpt-6-luna",
+          options: [{ id: "reasoningEffort", value: "low" }],
+        } as const;
+        const fixture = makeLaunchFixture({
+          workspaceRoot: repo,
+          serverSettings: {
+            branchNamingMode: "custom",
+            branchNamePrefix: "",
+            branchNameInstructions: "Use t3/issue-id-slug",
+            textGenerators: {
+              [writerId]: {
+                kind: "openaiCompatible",
+                baseUrl: "https://openrouter.example.test/v1",
+                apiKey: "test-key",
+                enabled: true,
+              },
+            },
+            sourceControlWriterModelSelection: writerSelection,
+            textGenerationModelSelection: generalTextSelection,
+          },
+          generateBranchName: (input) => {
+            capturedInput = input;
+            return Effect.fail(
+              new TextGenerationError({
+                operation: "generateBranchName",
+                detail: [
+                  "Codex CLI command failed: OpenAI Codex v0.174.0",
+                  "--------",
+                  "model: deepseek-flash",
+                  "--------",
+                  "user",
+                  "SECRET_PROMPT_MARKER_DO_NOT_ECHO",
+                  "ERROR: We’re currently experiencing high demand, which may cause temporary errors.",
+                ].join("\n"),
+              }),
+            );
+          },
+        });
+        yield* Effect.gen(function* () {
+          const launches = yield* ThreadLaunch.ThreadLaunchService;
+          const launched = yield* launches.launch({
+            ...launchInput({
+              command: "command:launch:branch-rename-failure",
+              message: "Implement issue-216",
+              workspace: { type: "worktree", baseRef: "main" },
+            }),
+            modelSelection: {
+              ...modelSelection,
+              options: [{ id: "reasoningEffort", value: "high" }],
+            },
+          });
+          const settled = yield* preparationSettled(launched.threadId);
+          assert.deepEqual(capturedInput?.modelSelection, writerSelection);
+          assert.deepEqual(capturedInput?.fallbackModelSelections, [
+            generalTextSelection,
+            { instanceId: modelSelection.instanceId, model: modelSelection.model },
+          ]);
+          assert.equal(settled.runs[0]?.status, "starting");
+          assert.match(settled.thread.branch ?? "", /^[0-9a-f]{8}$/u);
+          const notice = settled.turnItems.find((item) => item.type === "system_notice");
+          assert.equal(notice?.type, "system_notice");
+          if (notice?.type === "system_notice") {
+            assert.include(
+              notice.message,
+              `Could not rename the worktree branch, so it stays ${settled.thread.branch}.`,
+            );
+            assert.include(
+              notice.message,
+              "Text generation failed in generateBranchName: Codex CLI command failed: ERROR: We’re currently experiencing high demand, which may cause temporary errors.",
+            );
+            assert.notInclude(notice.message, "SECRET_PROMPT_MARKER_DO_NOT_ECHO");
+          }
+        }).pipe(Effect.provide(fixture.layer));
+      }),
+    ),
 );
 
 it.live("refuses a new worktree whose explicit branch already exists", () =>
