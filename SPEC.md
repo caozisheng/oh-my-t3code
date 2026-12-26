@@ -595,6 +595,9 @@ document previews mounted per workspace root across multi-repository workspaces.
 The upstream ban on mocks in new tests also applies to this fork. Its existing
 mock-based regression suites remain in the explicit legacy baseline, preserving
 their coverage while new suites use real layers, Story tests or scenarios.
+CI jobs whose sparse checkouts omit native mobile modules run filtered workspace
+installs matching the checked-out desktop, web, server, script and root packages
+so frozen-lockfile installation succeeds without fetching excluded local modules.
 
 ## Local review
 
