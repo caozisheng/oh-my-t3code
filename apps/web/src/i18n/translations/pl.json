@@ -1598,6 +1598,7 @@
   "1e4799a24780496c": "Skopiuj link do promptu",
   "1e4cf3ff5b623253": [["pending"], " z ", ["total"], " uruchomionych"],
   "1e6116e85bb1f518": "Zobacz wydanie na GitHubie",
+  "1e637862ffb34539": ["Łatka pojedynczego pliku w ", ["directory"], " przekracza limit bezpieczeństwa: ", ["actual"], " bajtów; maksimum ", ["maximum"], " bajtów."],
   "1e665270ce85b8a5": "Zaczynaj od zdalnego",
   "1e69f6a7c7aabdb9": "Przeszukiwanie użytkowników...",
   "1e7a0f55656d5f9e": ["“", { "i": 1, "v": "v" }, "” zostanie usunięte z tego konta."],

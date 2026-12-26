@@ -51,6 +51,8 @@ it.effect(
       let documentFinding = false;
       let awaitCancellation = false;
       let batched = false;
+      let splitFileBatches = false;
+      let splitSecondPartResolves = true;
       let lastBatchBlocked = false;
       let requirement = "Keep the previous document when saving fails.";
       const capturedAt = DateTime.makeUnsafe("2026-01-01T00:00:00Z");
@@ -165,19 +167,30 @@ it.effect(
                   ...(batched
                     ? {
                         scope: {
-                          paths: 3,
+                          paths: splitFileBatches ? 2 : 3,
                           excluded: 0,
                           inventoryBytes: 100,
                           batches: 3,
                           completedBatches: 0,
                           directories: [],
                         },
-                        batches: [0, 1, 2].map((index) => ({
+                        batches: (splitFileBatches
+                          ? [
+                              { path: "0.ts", context: "batch-0" },
+                              { path: "0.ts", context: "batch-1" },
+                              { path: "2.ts", context: "batch-2" },
+                            ]
+                          : [
+                              { path: "0.ts", context: "batch-0" },
+                              { path: "1.ts", context: "batch-1" },
+                              { path: "2.ts", context: "batch-2" },
+                            ]
+                        ).map(({ path, context }) => ({
                           repository: "root",
-                          paths: [`${index}.ts`],
+                          paths: [path],
                           prepare: Effect.succeed({
                             cwd: "/snapshot",
-                            context: `batch-${index}`,
+                            context,
                             evidence: {
                               version: snapshotVersion,
                               tool: {
@@ -287,6 +300,61 @@ it.effect(
                       summary: "Last batch blocked",
                       findings: [],
                     };
+                  if (splitFileBatches) {
+                    if (resolvedId) {
+                      const shouldResolve =
+                        input.context === "batch-0" ||
+                        (input.context === "batch-1" && splitSecondPartResolves);
+                      return {
+                        verdict: "approve",
+                        inspectionComplete: true,
+                        summary: "Verified split part",
+                        findings: [],
+                        ...(shouldResolve ? { resolvedFindingIds: [resolvedId] } : {}),
+                      };
+                    }
+                    return input.context === "batch-0"
+                      ? {
+                          verdict: "request_changes",
+                          inspectionComplete: true,
+                          summary: "Part 1 defect",
+                          findings: [
+                            {
+                              severity: "bug",
+                              path: "0.ts",
+                              startLine: 10,
+                              body: "Part 1 defect",
+                            },
+                          ],
+                        }
+                      : input.context === "batch-1"
+                        ? {
+                            verdict: "request_changes",
+                            inspectionComplete: true,
+                            summary: "Part 2 defect",
+                            findings: [
+                              {
+                                severity: "bug",
+                                path: "0.ts",
+                                startLine: 25_000,
+                                body: "Part 2 defect",
+                              },
+                            ],
+                          }
+                        : {
+                            verdict: "request_changes",
+                            inspectionComplete: true,
+                            summary: "Related source finding on split file",
+                            findings: [
+                              {
+                                severity: "bug",
+                                path: "0.ts",
+                                startLine: 99,
+                                body: "Should be ignored from non-owning batch",
+                              },
+                            ],
+                          };
+                  }
                   return input.context === "batch-0" || input.context === "batch-2"
                     ? {
                         verdict: "request_changes",
@@ -613,6 +681,57 @@ it.effect(
         assert.strictEqual(blockedResult.verdict, null);
         assert.strictEqual(blockedResult.diagnostics?.scope?.completedBatches, 2);
         assert.strictEqual(blockedResult.findings[0]?.id, batchResult.findings[0]?.id);
+        lastBatchBlocked = false;
+        splitFileBatches = true;
+        const splitReview = yield* reviews.start({ ...created, requestId: "split-file-batches" });
+        const splitResult = yield* reviews.awaitResult({ threadId, reviewId: splitReview.id });
+        assert.strictEqual(splitResult.verdict, "request_changes");
+        assert.deepStrictEqual(
+          splitResult.findings.map((finding) => finding.body),
+          ["Part 1 defect", "Part 2 defect"],
+        );
+        const splitFindingId = splitResult.findings[0]!.id;
+        yield* reviews.updateFinding({
+          threadId,
+          reviewId: splitReview.id,
+          findingId: splitFindingId,
+          state: "addressed",
+          reason: "Fixed part 1 defect",
+        });
+        yield* reviews.updateFinding({
+          threadId,
+          reviewId: splitReview.id,
+          findingId: splitResult.findings[1]!.id,
+          state: "dismissed",
+          reason: "Dismissed part 2 defect",
+        });
+        resolvedId = splitFindingId;
+        splitSecondPartResolves = false;
+        const splitPartialResolve = yield* reviews.start({
+          ...created,
+          requestId: "split-file-partial-resolve",
+          previousReviewId: splitReview.id,
+        });
+        const splitPartialResult = yield* reviews.awaitResult({
+          threadId,
+          reviewId: splitPartialResolve.id,
+        });
+        assert.strictEqual(splitPartialResult.verdict, "request_changes");
+        assert.strictEqual(splitPartialResult.findings[0]?.state, "addressed");
+        splitSecondPartResolves = true;
+        const splitFullResolve = yield* reviews.start({
+          ...created,
+          requestId: "split-file-full-resolve",
+          previousReviewId: splitPartialResolve.id,
+        });
+        const splitFullResult = yield* reviews.awaitResult({
+          threadId,
+          reviewId: splitFullResolve.id,
+        });
+        assert.strictEqual(splitFullResult.verdict, "approve");
+        assert.strictEqual(splitFullResult.findings[0]?.state, "resolved");
+        resolvedId = undefined;
+        splitFileBatches = false;
         batched = false;
         awaitCancellation = true;
         inspectionBlocked = false;

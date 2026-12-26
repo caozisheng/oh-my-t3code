@@ -17,6 +17,13 @@ export interface EvidenceRepository {
   readonly paths: ReadonlyArray<string>;
   readonly binaryPaths: ReadonlyArray<string>;
   readonly patchPath: string;
+  readonly patchPart?: {
+    readonly index: number;
+    readonly total: number;
+    readonly offset: number;
+    readonly endOffset: number;
+    readonly totalBytes: number;
+  };
 }
 
 const Request = Schema.Struct({
@@ -202,7 +209,13 @@ export const makeLocalReviewEvidence = Effect.fn("LocalReviewEvidence.make")(fun
             base: repo.base,
             head: repo.head,
             ...(input.design === undefined
-              ? { patch: { operation: "patch", repository: repo.key } }
+              ? {
+                  patch: {
+                    operation: "patch",
+                    repository: repo.key,
+                    ...(repo.patchPart ? { part: repo.patchPart } : {}),
+                  },
+                }
               : {}),
           })),
           ...(input.design === undefined

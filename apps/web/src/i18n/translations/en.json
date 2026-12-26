@@ -1458,6 +1458,7 @@
   "1e4799a24780496c": "Copy prompt link",
   "1e4cf3ff5b623253": [["pending"], " of ", ["total"], " running"],
   "1e6116e85bb1f518": "View release on GitHub",
+  "1e637862ffb34539": ["A single file's patch in ", ["directory"], " exceeds the safety limit: ", ["actual"], " bytes; maximum ", ["maximum"], " bytes."],
   "1e665270ce85b8a5": "Start from remote",
   "1e69f6a7c7aabdb9": "Searching users...",
   "1e7a0f55656d5f9e": ["“", { "i": 1, "v": "v" }, "” will be removed from this account."],

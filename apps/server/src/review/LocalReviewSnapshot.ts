@@ -19,6 +19,11 @@ import * as Config from "../config.ts";
 import type { ReviewEvidence } from "@t3tools/provider-core/server/reviewEvidence";
 import { makeLocalReviewEvidence, type EvidenceRepository } from "./LocalReviewEvidence.ts";
 import { readLocalReviewInventory } from "./LocalReviewInventory.ts";
+import { splitSingleFilePatch } from "./LocalReviewPatchSplit.ts";
+
+interface SnapshotSource extends EvidenceRepository {
+  readonly changedLines?: ReadonlyMap<string, number>;
+}
 
 interface ReviewBatch {
   readonly repository: string;
@@ -69,7 +74,17 @@ const encodeBinaryMetadata = Schema.encodeEffect(
 );
 const MAX_BATCH_PATHS = 128;
 const MAX_BATCH_PATCH_BYTES = 1_000_000;
+const MAX_SINGLE_FILE_PATCH_BYTES = 32_000_000;
+const MAX_ESTIMATED_BATCH_LINES = 8_000;
 const isLocalReviewError = Schema.is(LocalReviewError);
+
+const scopeDirectory = (file: string) =>
+  file.includes("/")
+    ? file
+        .split("/")
+        .slice(0, file.startsWith(".repos/") ? 2 : 1)
+        .join("/")
+    : ".";
 
 export interface ReviewRepositoryTarget {
   readonly key: string;
@@ -114,7 +129,7 @@ const make = Effect.gen(function* () {
     );
   const makeBatches = Effect.fn("LocalReviewSnapshot.makeBatches")(
     function* (
-      sources: ReadonlyArray<EvidenceRepository>,
+      sources: ReadonlyArray<SnapshotSource>,
       scope: LocalReviewScope,
       version: string,
       taskContext?: string,
@@ -133,18 +148,81 @@ const make = Effect.gen(function* () {
       yield* fs.writeFileString(emptyPatch, "");
       const batches: ReviewBatch[] = [];
       let next = 0;
+      const addBatch = (input: {
+        readonly source: SnapshotSource;
+        readonly paths: ReadonlyArray<string>;
+        readonly patchPath: string;
+        readonly size: number;
+        readonly includeBinaries: boolean;
+        readonly patchPart?: EvidenceRepository["patchPart"];
+      }) => {
+        const selectedPaths = new Set(input.paths);
+        const batchSources: ReadonlyArray<EvidenceRepository> = sources.map((repo) => ({
+          key: repo.key,
+          checkout: repo.checkout,
+          base: repo.base,
+          head: repo.head,
+          paths: repo === input.source ? input.paths : [],
+          binaryPaths:
+            repo === input.source && input.includeBinaries
+              ? repo.binaryPaths.filter((file) => selectedPaths.has(file))
+              : [],
+          patchPath: repo === input.source ? input.patchPath : emptyPatch,
+          ...(repo === input.source && input.patchPart ? { patchPart: input.patchPart } : {}),
+        }));
+        const partHeader = input.patchPart
+          ? `\nPatch part ${input.patchPart.index}/${input.patchPart.total} (bytes ${input.patchPart.offset}..${input.patchPart.endOffset} of ${input.patchPart.totalBytes})`
+          : "";
+        batches.push({
+          repository: input.source.key,
+          paths: input.paths,
+          prepare: Effect.gen(function* () {
+            const context =
+              input.size <= 64_000
+                ? yield* fs.readFileString(input.patchPath)
+                : `Full patch: ${input.patchPath}`;
+            return {
+              cwd: input.source.checkout,
+              context: `Repository key: ${input.source.key}\nPinned range ${input.source.base}..${input.source.head}\nChanged paths: ${yield* encodePaths(input.paths)}${partHeader}\n${context}`,
+              evidence: yield* prepareEvidence({
+                version,
+                repositories: batchSources,
+                taskContext,
+              }),
+            };
+          }).pipe(Effect.mapError((cause) => new LocalReviewError({ reason: "snapshot", cause }))),
+        });
+      };
       for (const source of sources) {
         const pending: string[][] = [];
         let selected: string[] = [];
         let argumentBytes = 0;
+        let estimatedLines = 0;
         for (const file of source.paths) {
-          if (selected.length >= MAX_BATCH_PATHS || argumentBytes + file.length * 2 + 4 > 12_000) {
+          const fileLines = source.changedLines?.get(file) ?? 0;
+          if (fileLines >= MAX_ESTIMATED_BATCH_LINES) {
+            if (selected.length > 0) {
+              pending.push(selected);
+              selected = [];
+              argumentBytes = 0;
+              estimatedLines = 0;
+            }
+            pending.push([file]);
+            continue;
+          }
+          if (
+            selected.length >= MAX_BATCH_PATHS ||
+            argumentBytes + file.length * 2 + 4 > 12_000 ||
+            (selected.length > 0 && estimatedLines + fileLines > MAX_ESTIMATED_BATCH_LINES)
+          ) {
             pending.push(selected);
             selected = [];
             argumentBytes = 0;
+            estimatedLines = 0;
           }
           selected.push(file);
           argumentBytes += file.length * 2 + 4;
+          estimatedLines += fileLines;
         }
         if (selected.length > 0) pending.push(selected);
         while (pending.length > 0) {
@@ -170,46 +248,51 @@ const make = Effect.gen(function* () {
           });
           const size = Number((yield* fs.stat(patchPath)).size);
           if (size > MAX_BATCH_PATCH_BYTES) {
-            if (paths.length === 1)
-              return yield* new LocalReviewError({
-                reason: "scope_limit",
-                scope: {
-                  ...scope,
-                  limit: { kind: "patch_bytes", actual: size, maximum: MAX_BATCH_PATCH_BYTES },
-                },
-              });
+            if (paths.length === 1) {
+              if (size > MAX_SINGLE_FILE_PATCH_BYTES)
+                return yield* new LocalReviewError({
+                  reason: "scope_limit",
+                  scope: {
+                    ...scope,
+                    limit: {
+                      kind: "patch_bytes",
+                      actual: size,
+                      maximum: MAX_SINGLE_FILE_PATCH_BYTES,
+                      directory: scopeDirectory(paths[0]!),
+                    },
+                  },
+                });
+              const parts = yield* splitSingleFilePatch({
+                patchPath,
+                totalBytes: size,
+                maxPartBytes: MAX_BATCH_PATCH_BYTES,
+                nextPatchPath: () => path.join(directory, `${next++}.patch`),
+              }).pipe(Effect.provideService(FileSystem.FileSystem, fs));
+              yield* fs.remove(patchPath);
+              for (const [partIndex, part] of parts.entries()) {
+                addBatch({
+                  source,
+                  paths,
+                  patchPath: part.patchPath,
+                  size: part.size,
+                  includeBinaries: partIndex === 0,
+                  patchPart: {
+                    index: partIndex + 1,
+                    total: parts.length,
+                    offset: part.offset,
+                    endOffset: part.endOffset,
+                    totalBytes: part.totalBytes,
+                  },
+                });
+              }
+              continue;
+            }
             const middle = Math.ceil(paths.length / 2);
             pending.unshift(paths.slice(0, middle), paths.slice(middle));
             yield* fs.remove(patchPath);
             continue;
           }
-          const selectedPaths = new Set(paths);
-          const batchSources = sources.map((repo) => ({
-            ...repo,
-            paths: repo === source ? paths : [],
-            binaryPaths:
-              repo === source ? repo.binaryPaths.filter((file) => selectedPaths.has(file)) : [],
-            patchPath: repo === source ? patchPath : emptyPatch,
-          }));
-          batches.push({
-            repository: source.key,
-            paths,
-            prepare: Effect.gen(function* () {
-              const context =
-                size <= 64_000 ? yield* fs.readFileString(patchPath) : `Full patch: ${patchPath}`;
-              return {
-                cwd: source.checkout,
-                context: `Repository key: ${source.key}\nPinned range ${source.base}..${source.head}\nChanged paths: ${yield* encodePaths(paths)}\n${context}`,
-                evidence: yield* prepareEvidence({
-                  version,
-                  repositories: batchSources,
-                  taskContext,
-                }),
-              };
-            }).pipe(
-              Effect.mapError((cause) => new LocalReviewError({ reason: "snapshot", cause })),
-            ),
-          });
+          addBatch({ source, paths, patchPath, size, includeBinaries: true });
         }
       }
       return batches;
@@ -358,12 +441,7 @@ const make = Effect.gen(function* () {
     const selectedPaths = new Set(paths);
     const directories = new Map<string, number>();
     for (const file of paths) {
-      const directory = file.includes("/")
-        ? file
-            .split("/")
-            .slice(0, file.startsWith(".repos/") ? 2 : 1)
-            .join("/")
-        : ".";
+      const directory = scopeDirectory(file);
       directories.set(directory, (directories.get(directory) ?? 0) + 1);
     }
     scope = {
@@ -398,6 +476,13 @@ const make = Effect.gen(function* () {
       .filter((entry) => entry.startsWith("-\t-\t"))
       .map((entry) => entry.slice(4))
       .filter((file) => selectedPaths.has(file));
+    const changedLines = new Map<string, number>();
+    for (const entry of stats) {
+      const match = /^(\d+)\t(\d+)\t([\s\S]+)$/.exec(entry);
+      if (match && selectedPaths.has(match[3]!)) {
+        changedLines.set(match[3]!, Number(match[1]) + Number(match[2]));
+      }
+    }
     const pathspecs = [".", ...excluded.map((prefix) => `:(top,exclude,literal)${prefix}`)];
     if (target.kind === "changes" && paths.length === 0 && !includeUnchanged)
       return yield* new LocalReviewError({ reason: "empty" });
@@ -520,7 +605,7 @@ const make = Effect.gen(function* () {
         target.kind === "design" ? target.text : `Pinned range ${base}..${head}\n\n${patchContext}`,
       paths,
       scope,
-      source: { key: "root", checkout, base, head, paths, binaryPaths, patchPath },
+      source: { key: "root", checkout, base, head, paths, binaryPaths, patchPath, changedLines },
     };
   });
   const isCurrent: LocalReviewSnapshot["Service"]["isCurrent"] = Effect.fn(
@@ -628,7 +713,7 @@ const make = Effect.gen(function* () {
       paths: all.reduce((sum, entry) => sum + entry.snapshot.scope.paths, 0),
       excluded: all.reduce((sum, entry) => sum + entry.snapshot.scope.excluded, 0),
       inventoryBytes: all.reduce((sum, entry) => sum + entry.snapshot.scope.inventoryBytes, 0),
-      batches: 1,
+      batches: 0,
       completedBatches: 0,
       directories: [...directoryCounts]
         .sort((a, b) => b[1] - a[1])

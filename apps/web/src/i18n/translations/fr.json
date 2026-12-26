@@ -1517,6 +1517,7 @@
   "1e4799a24780496c": "Copier le lien du prompt",
   "1e4cf3ff5b623253": [["pending"], " sur ", ["total"], " en cours"],
   "1e6116e85bb1f518": "Voir la version sur GitHub",
+  "1e637862ffb34539": ["Le correctif d'un seul fichier dans ", ["directory"], " dépasse la limite de sécurité : ", ["actual"], " octets ; maximum ", ["maximum"], " octets."],
   "1e665270ce85b8a5": "Partir du remote",
   "1e69f6a7c7aabdb9": "Recherche d’utilisateurs...",
   "1e7a0f55656d5f9e": ["« ", { "i": 1, "v": "v" }, " » sera retiré de ce compte."],

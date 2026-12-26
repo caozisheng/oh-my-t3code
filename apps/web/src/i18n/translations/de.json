@@ -1549,6 +1549,7 @@
   "1e4799a24780496c": "Prompt-Link kopieren",
   "1e4cf3ff5b623253": [["pending"], " von ", ["total"], " laufen"],
   "1e6116e85bb1f518": "Release auf GitHub ansehen",
+  "1e637862ffb34539": ["Der Patch einer einzelnen Datei in ", ["directory"], " überschreitet das Sicherheitslimit: ", ["actual"], " Bytes; Maximum ", ["maximum"], " Bytes."],
   "1e665270ce85b8a5": "Vom Remote starten",
   "1e69f6a7c7aabdb9": "Personen werden gesucht...",
   "1e7a0f55656d5f9e": ["„", { "i": 1, "v": "v" }, "“ wird aus diesem Konto entfernt."],

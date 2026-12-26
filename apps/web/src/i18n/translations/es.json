@@ -1515,6 +1515,7 @@
   "1e4799a24780496c": "Copiar enlace del prompt",
   "1e4cf3ff5b623253": [["pending"], " de ", ["total"], " en curso"],
   "1e6116e85bb1f518": "Ver la versión en GitHub",
+  "1e637862ffb34539": ["El parche de un solo archivo en ", ["directory"], " supera el límite de seguridad: ", ["actual"], " bytes; máximo ", ["maximum"], " bytes."],
   "1e665270ce85b8a5": "Iniciar desde el remoto",
   "1e69f6a7c7aabdb9": "Buscando usuarios...",
   "1e7a0f55656d5f9e": ["«", { "i": 1, "v": "v" }, "» se quitará de esta cuenta."],

@@ -406,14 +406,21 @@ const make = Effect.gen(function* () {
       ];
       const outputs: LocalReviewOutput[] = [];
       const findingsByKey = new Map<string, LocalReviewOutput["findings"][number]>();
+      const hasMatchingBatch = (repository: string | undefined, filePath: string) =>
+        batches.some((batch) => batch.repository === repository && batch.paths.includes(filePath));
       const belongsToBatch = (finding: LocalReviewFinding, index: number) => {
         if (!snapshot.batches || !finding.path) return true;
         const repository = finding.repository ?? "root";
-        const matching = batches.findIndex(
-          (batch) => batch.repository === repository && batch.paths.includes(finding.path!),
-        );
+        if (hasMatchingBatch(repository, finding.path)) {
+          const batch = batches[index];
+          return (
+            batch !== undefined &&
+            batch.repository === repository &&
+            batch.paths.includes(finding.path)
+          );
+        }
         const fallback = batches.findIndex((batch) => batch.repository === repository);
-        return index === (matching >= 0 ? matching : Math.max(0, fallback));
+        return index === Math.max(0, fallback);
       };
       for (const [index, batch] of batches.entries()) {
         const batchOutput = yield* Effect.gen(function* () {
@@ -501,11 +508,8 @@ const make = Effect.gen(function* () {
             )
             .filter((finding) => {
               if (!snapshot.batches || !finding.path) return true;
-              const owner = batches.findIndex(
-                (entry) =>
-                  entry.repository === finding.repository && entry.paths.includes(finding.path!),
-              );
-              return owner < 0 || owner === index;
+              if (!hasMatchingBatch(finding.repository, finding.path)) return true;
+              return batch.repository === finding.repository && batch.paths.includes(finding.path);
             }),
         };
         for (const finding of normalizedOutput.findings) {

@@ -20,6 +20,7 @@ export const LocalReviewScope = Schema.Struct({
       kind: Schema.Literals(["inventory_bytes", "patch_bytes", "paths", "findings"]),
       actual: Schema.Number,
       maximum: Schema.Number,
+      directory: Schema.optionalKey(Schema.String),
     }),
   ),
 });
