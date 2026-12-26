@@ -54,7 +54,10 @@ running. Frontend selection is local to the device and preserves its connections
 
 Browser tool guidance is delivered only to provider sessions with browser access,
 including when access changes during a conversation. The fork's session guidance
-continues on later prompts independently of browser and device guidance.
+continues on later prompts independently of browser and device guidance. Passkey
+requests in server-hosted browser tabs fail after a 30-second timeout rather than
+hanging indefinitely. Desktop local environment sessions renew before expiry and
+re-authenticate when another device revokes the local session.
 
 Windows desktop releases keep the unpacked payload within 160 files. Windows
 packaging skips prepared server bytecode, whose file count grows with the loaded
@@ -178,8 +181,17 @@ Rewinding marks all discarded checkpoints stale, including failed snapshots and
 linked project roots, so later rewinds do not warn about already restored work.
 Rewinding past a clear boundary discards its native session and restores inherited
 context. Codex turns retain their source attribution across continuations, isolate
-slow session resumes per thread, and send restart continuation prompts to the
-provider. In-turn stream retries drop unfinished partial replies superseded by a
+slow session resumes per thread, send restart continuation prompts to the
+provider, and stop subagents that outlive their finished root turn. OpenCode turns
+close active blocks when the OpenCode server exits, let Stop end dropped turns,
+report lost background subagents without leaving threads waiting on them, and
+continue answering after older database restores. ACP registry adapters recognize
+quota errors with their reset times, and chat command output renders normalized
+text without full terminal-screen emulation. Cancelling a workflow step
+after a restart stops its own rerun. Checkpoint ref updates bypass repository Git
+hooks, and storage cleanup removes deleted threads' checkpoint refs even when live
+refs exceed listing limits. Rollbacks without enough disk room for database
+snapshots wait rather than terminating the service. In-turn stream retries drop unfinished partial replies superseded by a
 later reply while keeping completed, latest and asynchronous non-empty replies;
 empty Codex assistant messages are omitted rather than published or treated as
 superseding a non-empty reply.
@@ -249,7 +261,8 @@ remains responsive for long literal search patterns and supports stepping throug
 matches with the platform's forward and backward find shortcuts.
 Web, desktop and both mobile
 clients let users disable image attachment resizing, preserving original images
-when selected. Terminal composition previews input-method text at the cursor
+when selected, and keep attachments in the order they were added across asynchronous
+preparation. Terminal composition previews input-method text at the cursor
 before committing it to the shell.
 
 Automatic project pulls operate on tracked default branches without local commits.
@@ -268,8 +281,8 @@ repository is retained, and shares submodule declarations within each discovery.
 Environments and project overrides can set a depth from one
 to twenty and choose whether to descend into repositories. The server bounds both
 the directory walk and concurrent filesystem probes, retains tracked repositories
-when the depth decreases, and resolves real paths when guarding busy checkouts
-across symlinked tracked folders. Task folders persist their base branch so
+when the depth decreases while deduplicating Windows repository paths case-insensitively,
+and resolves real paths when guarding busy checkouts across symlinked tracked folders. Task folders persist their base branch so
 repositories added later start from that base while existing repositories stay on
 the thread's renamed branch. Web
 and desktop let users change the depth directly for all connected environments
@@ -350,6 +363,8 @@ A subagent opened in a web side panel has a titled header and read-only status b
 while keeping its composer and side-chat-only actions unavailable.
 Pull request lists and details and issue details load on
 demand, so opening a thread does not load those panels before they are needed.
+Public forge pull request links remain on their own host even inside self-hosted
+projects.
 Thread details expose Repositories as an independent visibility choice. Existing
 Git actions preferences seed its initial visibility; later changes to Git actions
 preserve the repository section's visibility. Todo and Specs remain available.
