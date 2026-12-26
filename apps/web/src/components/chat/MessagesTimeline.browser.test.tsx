@@ -528,9 +528,15 @@ describe("MessagesTimeline work rows", () => {
     const props = {
       ...baseProps(),
       latestRun: { runId: readRunId, status: "completed" as const, ...settled },
+      lastTurnOutputRate: { runId: readRunId, rate: 32.5 },
     };
     await using screen = await renderElement(
       <MessagesTimeline {...props} timelineEntries={entries} />,
+    );
+    const rate = screen.getByText("Last turn · 32.5 avg TPS", { exact: true });
+    await expect.element(rate).toBeVisible();
+    expect(rate.element().closest(".messages-timeline-row-frame")?.textContent).toContain(
+      "Worked for",
     );
     await click(screen.button(/^Worked for/));
     expect(screen.text()).toContain("Interim findings");
@@ -539,6 +545,7 @@ describe("MessagesTimeline work rows", () => {
       <MessagesTimeline
         {...props}
         isWorking
+        activeTurnStartedAt={CREATED_AT}
         runningRunId={nextRunId}
         latestRun={{
           runId: nextRunId,
@@ -552,6 +559,10 @@ describe("MessagesTimeline work rows", () => {
 
     expect(screen.text()).toContain("Follow-up");
     expect(screen.text()).toContain("Interim findings");
+    await expect.element(rate).toBeVisible();
+    expect(rate.element().closest(".messages-timeline-row-frame")?.textContent).toContain(
+      "Working for",
+    );
   });
 
   it("pins the live end immediately when the timeline narrows or shrinks during a turn", async () => {

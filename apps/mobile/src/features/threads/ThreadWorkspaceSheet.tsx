@@ -3,13 +3,17 @@ import { StackActions, useNavigation, type StaticScreenProps } from "@react-navi
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import { scopeProjectRef } from "@t3tools/client-runtime/environment";
 import { threadCanStartHandoff } from "@t3tools/client-runtime/state/peerLinks";
+import { worktreeIsolationPendingAtom } from "@t3tools/client-runtime/state/projects";
 import { threadCanIsolateWorktree } from "@t3tools/client-runtime/state/thread-repositories";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
-import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
+import {
+  isAtomCommandInterrupted,
+  squashAtomCommandFailure,
+} from "@t3tools/client-runtime/state/runtime";
 import type { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import { msg, T, useGT, useMessages } from "gt-react-native";
 import { useState } from "react";
-import { Alert, Platform, Pressable, ScrollView, View } from "react-native";
+import { Platform, Pressable, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ProjectFavicon } from "../../components/ProjectFavicon";
 import { AppBar } from "../../components/ui/AppBar";
@@ -19,11 +23,13 @@ import { Button } from "../../components/ui/Button";
 import { ScreenContent } from "../../components/ui/ScreenContent";
 import { SheetHeader } from "../../components/ui/SheetHeader";
 import { cn } from "../../lib/cn";
+import { scopedThreadKey } from "../../lib/scopedEntities";
 import { useProject, useProjects } from "../../state/entities";
 import { projectEnvironment } from "../../state/projects";
 import { useEnvironmentQuery } from "../../state/query";
 import { environmentServerConfigsAtom } from "../../state/server";
 import { environmentThreadShells } from "../../state/threads";
+import { setThreadComposerError } from "../../state/thread-composer-error";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { vcsEnvironment } from "../../state/vcs";
 import { useCanMoveThreadWorkspace, type useMissingWorkspace } from "./useThreadWorkspace";
@@ -138,6 +144,7 @@ export function ThreadWorkspaceSheet({ route }: StaticScreenProps<WorkspaceTarge
   const showNewWorktree =
     isolationProject !== null &&
     (checkout.data?.isRepo === true || (isolationProject.trackedFolders?.length ?? 0) > 0);
+  const isolating = useAtomValue(worktreeIsolationPendingAtom({ environmentId, threadId }));
   const [selection, setSelection] = useState<ProjectId | "scratch" | "new-worktree" | null>(null);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -152,13 +159,30 @@ export function ThreadWorkspaceSheet({ route }: StaticScreenProps<WorkspaceTarge
           ? null
           : ({ type: "project", projectId: selection } as const);
     const createWorktree = selection === "new-worktree" && showNewWorktree;
-    if ((target === null && !createWorktree) || pending) return;
+    if (pending || isolating || (target === null && !createWorktree)) return;
+    if (target === null) {
+      const resultPromise = isolate({ environmentId, input: { threadId } });
+      close();
+      const result = await resultPromise;
+      const threadKey = scopedThreadKey(environmentId, threadId);
+      if (result._tag === "Failure") {
+        if (isAtomCommandInterrupted(result)) return;
+        setThreadComposerError(
+          threadKey,
+          errorDisplayMessage(squashAtomCommandFailure(result), m) ??
+            gt`Could not change the workspace.`,
+        );
+      } else if (result.value.setupError !== null) {
+        setThreadComposerError(
+          threadKey,
+          `${gt`Worktree ready, setup script failed`} · ${result.value.setupError}`,
+        );
+      }
+      return;
+    }
     setPending(true);
     setError(null);
-    const result =
-      target === null
-        ? await isolate({ environmentId, input: { threadId } })
-        : await move({ environmentId, input: { threadId, target } });
+    const result = await move({ environmentId, input: { threadId, target } });
     setPending(false);
     if (result._tag === "Failure") {
       setError(
@@ -167,9 +191,6 @@ export function ThreadWorkspaceSheet({ route }: StaticScreenProps<WorkspaceTarge
       );
     } else if (navigation.isFocused()) {
       close();
-      if ("setupError" in result.value && result.value.setupError !== null) {
-        Alert.alert(gt`Worktree ready, setup script failed`, result.value.setupError);
-      }
     }
   };
   const content = (
@@ -286,8 +307,9 @@ export function ThreadWorkspaceSheet({ route }: StaticScreenProps<WorkspaceTarge
         onPress={() => void submit()}
         loading={pending}
         disabled={
-          mode === "project" &&
-          (selection === null || (selection === "new-worktree" && !showNewWorktree))
+          isolating ||
+          (mode === "project" &&
+            (selection === null || (selection === "new-worktree" && !showNewWorktree)))
         }
         fullWidth
       />

@@ -18,6 +18,7 @@ import {
 } from "@t3tools/contracts/providerPolicy";
 import { readEnvironmentScope } from "./session";
 import { useAtomValue } from "@effect/atom-react";
+import { worktreeIsolationPendingAtom } from "@t3tools/client-runtime/state/projects";
 import { compactBeforeSendTokens } from "@t3tools/client-runtime/state/context-window";
 import { threadRuntimeIsActive } from "@t3tools/client-runtime/state/shell";
 import {
@@ -40,6 +41,7 @@ import {
   deriveLatestThreadRun,
   deriveRunlessWorkStartedAt,
   deriveThreadActivityRun,
+  deriveLastTurnOutputRate,
   deriveThreadStructureRuntime,
   threadRuntimeHasInterruptibleRun,
 } from "@t3tools/client-runtime/state/thread-execution";
@@ -722,7 +724,16 @@ export function useThreadComposerState(input: {
       await saveQueuedRunEdit();
       return null;
     }
-    if (input.workspaceMissing) return null;
+    if (
+      input.workspaceMissing ||
+      appAtomRegistry.get(
+        worktreeIsolationPendingAtom({
+          environmentId: selectedThreadShell.environmentId,
+          threadId: selectedThreadShell.id,
+        }),
+      )
+    )
+      return null;
 
     // Until a side chat start settles, its draft may be only partly back in the composer.
     if (startingSideChatRef.current) return null;
@@ -1070,6 +1081,12 @@ export function useThreadComposerState(input: {
     if (
       input.workspaceMissing ||
       !selectedThreadShell ||
+      appAtomRegistry.get(
+        worktreeIsolationPendingAtom({
+          environmentId: selectedThreadShell.environmentId,
+          threadId: selectedThreadShell.id,
+        }),
+      ) ||
       selectedThreadCreation !== null ||
       (selectedEnvironmentRuntime?.connectionState === "connected" &&
         !readEnvironmentScope(selectedThreadShell.environmentId, AuthOrchestrationOperateScope))
@@ -1146,6 +1163,7 @@ export function useThreadComposerState(input: {
     feedbackSubmissions,
     dismissFeedback,
     selectedThreadActivityRun,
+    lastTurnOutputRate: deriveLastTurnOutputRate(selectedThreadProjection?.projection ?? null),
     selectedThreadAnnouncedRun,
     selectedThreadDetailBehindShell,
     selectedThreadQueueCount,

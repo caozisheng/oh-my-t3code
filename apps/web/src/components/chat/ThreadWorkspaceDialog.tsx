@@ -1,7 +1,11 @@
 import { useAtomValue } from "@effect/atom-react";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import { scopeProjectRef } from "@t3tools/client-runtime/environment";
-import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
+import { worktreeIsolationPendingAtom } from "@t3tools/client-runtime/state/projects";
+import {
+  isAtomCommandInterrupted,
+  squashAtomCommandFailure,
+} from "@t3tools/client-runtime/state/runtime";
 import type { ProjectId } from "@t3tools/contracts/baseSchemas";
 import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import { foldSearchText } from "@t3tools/shared/path";
@@ -132,6 +136,7 @@ function ThreadWorkspaceDialog({ request }: { readonly request: ThreadWorkspaceD
     reportFailure: false,
   });
   const creatingWorktree = mode === "new-worktree";
+  const isolating = useAtomValue(worktreeIsolationPendingAtom(thread));
   const [selection, setSelection] = useState<ProjectId | "scratch" | null>(
     request.projectId ?? null,
   );
@@ -150,19 +155,38 @@ function ThreadWorkspaceDialog({ request }: { readonly request: ThreadWorkspaceD
   const searchLabel = gt`Search projects`;
   const close = () => closeThreadWorkspaceDialog(request);
   const submit = async () => {
-    if (pending || target === null) return;
+    if (pending || isolating || target === null) return;
+    if (target.type === "new-worktree") {
+      const resultPromise = isolate({
+        environmentId: thread.environmentId,
+        input: { threadId: thread.threadId },
+      });
+      close();
+      const result = await resultPromise;
+      if (result._tag === "Failure") {
+        if (isAtomCommandInterrupted(result)) return;
+        toastManager.add({
+          type: "error",
+          title: gt`Could not change the workspace.`,
+          description: errorDisplayMessage(squashAtomCommandFailure(result), m) ?? undefined,
+        });
+      } else if (result.value.setupError !== null) {
+        toastManager.add({
+          type: "warning",
+          title: gt`Worktree ready, setup script failed`,
+          description: result.value.setupError,
+        });
+      } else {
+        toastManager.add({ type: "success", title: gt`Thread workspace updated` });
+      }
+      return;
+    }
     setPending(true);
     setError(null);
-    const result =
-      target.type === "new-worktree"
-        ? await isolate({
-            environmentId: thread.environmentId,
-            input: { threadId: thread.threadId },
-          })
-        : await move({
-            environmentId: thread.environmentId,
-            input: { threadId: thread.threadId, target },
-          });
+    const result = await move({
+      environmentId: thread.environmentId,
+      input: { threadId: thread.threadId, target },
+    });
     setPending(false);
     if (result._tag === "Failure") {
       setError(
@@ -171,16 +195,7 @@ function ThreadWorkspaceDialog({ request }: { readonly request: ThreadWorkspaceD
       );
       return;
     }
-    const setupError = "setupError" in result.value ? result.value.setupError : null;
-    toastManager.add(
-      setupError === null
-        ? { type: "success", title: gt`Thread workspace updated` }
-        : {
-            type: "warning",
-            title: gt`Worktree ready, setup script failed`,
-            description: setupError,
-          },
-    );
+    toastManager.add({ type: "success", title: gt`Thread workspace updated` });
     close();
   };
 
@@ -321,7 +336,11 @@ function ThreadWorkspaceDialog({ request }: { readonly request: ThreadWorkspaceD
           <Button variant="outline" onClick={close} disabled={pending}>
             <T>Cancel</T>
           </Button>
-          <Button type="submit" form="thread-workspace-form" disabled={pending || target === null}>
+          <Button
+            type="submit"
+            form="thread-workspace-form"
+            disabled={pending || isolating || target === null}
+          >
             {pending ? (
               <T>Saving…</T>
             ) : creatingWorktree ? (

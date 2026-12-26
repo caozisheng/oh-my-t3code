@@ -1,7 +1,7 @@
 import { msg } from "gt-i18n";
 import { type MarkedText, markedTextEnglish } from "../errors/translatable.ts";
 import { type EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
-import type { ScopedProjectRef } from "@t3tools/contracts/environment";
+import type { ScopedProjectRef, ScopedThreadRef } from "@t3tools/contracts/environment";
 import type { ProjectReadFileResult } from "@t3tools/contracts/project";
 import { WS_METHODS } from "@t3tools/contracts/rpc";
 import * as SecureRandom from "effect/crypto/SecureRandom";
@@ -27,6 +27,7 @@ import {
 } from "./runtime.ts";
 import { createProject, deleteProject, updateProject } from "../operations/commands.ts";
 import type { EnvironmentRegistry } from "../connection/registry.ts";
+import { scopedThreadKey } from "../environment/scoped.ts";
 import { createFileMetadataAtoms } from "./fileMetadata.ts";
 import { normalizeProjectPathForComparison, resolveWorkspaceFilePath } from "@t3tools/shared/path";
 
@@ -94,6 +95,14 @@ export class ScratchProjectNotLoadedError extends Schema.TaggedError<ScratchProj
 
 const FILE_CACHE_IDLE_TTL_MS = 5 * 60_000;
 
+const worktreeIsolationCount = Atom.family((_key: string) => Atom.make(0));
+const worktreeIsolationPending = Atom.family((key: string) =>
+  Atom.make((get) => get(worktreeIsolationCount(key)) > 0),
+);
+
+export const worktreeIsolationPendingAtom = (thread: ScopedThreadRef) =>
+  worktreeIsolationPending(scopedThreadKey(thread));
+
 // Kept alive so a swept node does not reset the count and fake a refresh. Only directories a
 // diff preview has read are ever created.
 const fileWriteRevisions = Atom.family((_key: string) => Atom.make(0).pipe(Atom.keepAlive));
@@ -109,6 +118,15 @@ export function createProjectEnvironmentAtoms<R, E>(
   const fileMetadata = createFileMetadataAtoms(runtime);
   const projectScheduler = createAtomCommandScheduler();
   const fileScheduler = createAtomCommandScheduler();
+  const isolateThreadWorktree = createEnvironmentRpcCommand(runtime, {
+    label: "environment-data:threads:isolate-worktree",
+    tag: WS_METHODS.threadsIsolateWorktree,
+    scheduler: projectScheduler,
+    concurrency: {
+      mode: "serial",
+      key: ({ environmentId, input }) => `${environmentId}:${input.threadId}`,
+    },
+  });
   const optimisticFileFamily = Atom.family((key: string) =>
     Atom.make<OptimisticProjectFile | null>(null).pipe(
       // A saved overlay outlives a closed preview as long as the stale read it covers.
@@ -298,15 +316,33 @@ export function createProjectEnvironmentAtoms<R, E>(
         key: ({ environmentId, input }) => `${environmentId}:${input.threadId}`,
       },
     }),
-    isolateThreadWorktree: createEnvironmentRpcCommand(runtime, {
-      label: "environment-data:threads:isolate-worktree",
-      tag: WS_METHODS.threadsIsolateWorktree,
-      scheduler: projectScheduler,
-      concurrency: {
-        mode: "serial",
-        key: ({ environmentId, input }) => `${environmentId}:${input.threadId}`,
+    isolateThreadWorktree: {
+      ...isolateThreadWorktree,
+      run: (
+        registry: AtomRegistry.AtomRegistry,
+        input: Parameters<typeof isolateThreadWorktree.run>[1],
+      ) => {
+        const count = worktreeIsolationCount(
+          scopedThreadKey({
+            environmentId: input.environmentId,
+            threadId: input.input.threadId,
+          }),
+        );
+        return Effect.acquireUseRelease(
+          Effect.sync(() => {
+            const unmount = registry.mount(count);
+            registry.set(count, registry.get(count) + 1);
+            return unmount;
+          }),
+          () => isolateThreadWorktree.run(registry, input),
+          (unmount) =>
+            Effect.sync(() => {
+              registry.set(count, registry.get(count) - 1);
+              unmount();
+            }),
+        );
       },
-    }),
+    },
     createFromThread: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:projects:create-from-thread",
       tag: WS_METHODS.projectsCreateFromThread,
