@@ -345,6 +345,34 @@ layer("GitLabCli.layer", (it) => {
     }),
   );
 
+  it.effect.each(["http", "https"])(
+    "matches configured issue source logins by origin (%s)",
+    (protocol) =>
+      Effect.gen(function* () {
+        mockedRun
+          .mockReturnValueOnce(Effect.succeed(processOutput("192.0.2.77:8929")))
+          .mockReturnValueOnce(Effect.succeed(processOutput("http")))
+          .mockReturnValueOnce(Effect.succeed(processOutput("{}")));
+        const glab = yield* GitLabCli.GitLabCli;
+        yield* glab.execute({
+          cwd: "/repo",
+          host: protocol + "://192.0.2.77:8929",
+          configuredIssueSource: true,
+          args: ["api", "user"],
+        });
+        expect(mockedRun).toHaveBeenLastCalledWith(
+          expect.objectContaining({
+            env: expect.objectContaining({
+              GITLAB_HOST: protocol === "http" ? "192.0.2.77" : "192.0.2.77:8929",
+              GITLAB_API_HOST: "192.0.2.77:8929",
+              API_PROTOCOL: protocol,
+              GITLAB_TOKEN: "",
+            }),
+          }),
+        );
+      }),
+  );
+
   it.effect("uses the HTTP protocol for a named self-hosted IP host", () =>
     Effect.gen(function* () {
       mockedRun.mockReturnValueOnce(Effect.succeed(processOutput("{}")));

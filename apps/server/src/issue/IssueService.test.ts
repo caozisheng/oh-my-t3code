@@ -247,6 +247,7 @@ function makeService(input: {
   readonly trackers: ReadonlyArray<IssueTrackerApi>;
   readonly bindings?: Record<string, IssueTrackerProjectBinding>;
   readonly unreadableBindings?: boolean;
+  readonly issueSources?: Record<string, string[]>;
 }) {
   return Effect.gen(function* () {
     const bindingsLayer = Layer.effect(
@@ -277,7 +278,9 @@ function makeService(input: {
           bindingsLayer,
           Layer.succeed(
             IssueTrackerRegistry.IssueTrackerRegistry,
-            IssueTrackerRegistry.fromTrackers(input.trackers),
+            IssueTrackerRegistry.fromTrackers(input.trackers, {
+              gitlab: { issueSources: input.issueSources },
+            }),
           ),
           projectServiceLayer(input.projects),
           Layer.succeed(
@@ -295,6 +298,53 @@ function makeService(input: {
 }
 
 describe("IssueService", () => {
+  it.effect("lists configured GitLab repositories once and keeps their access read-only", () =>
+    Effect.gen(function* () {
+      const tracker = IssueTrackerKind.make("gitlab");
+      const origin = "http://192.0.2.77:8929";
+      const url = origin + "/team/platform/protocol/-/issues";
+      const service = yield* makeService({
+        projects: [project({ id: "multi" }), project({ id: "other" })],
+        issueSources: {
+          multi: [url, url + "/", origin + "/team/tools/-/issues", "invalid"],
+          other: [url],
+        },
+        trackers: [
+          fakeTracker({
+            kind: tracker,
+            listIssues: (input) =>
+              Effect.succeed({ items: [issue(input.scope)], nextCursor: null }),
+          }),
+        ],
+      });
+      const page = yield* service.list({ state: "open" });
+      expect(page.entries.map((entry) => entry.scope).sort()).toEqual([
+        "team/platform/protocol",
+        "team/tools",
+      ]);
+      expect(page.entries.every((entry) => entry.host === "192.0.2.77:8929")).toBe(true);
+      const other = yield* service.list({
+        state: "open",
+        excludeProjectIds: ["multi" as ProjectId],
+      });
+      expect(other.entries.map((entry) => entry.projectId)).toEqual(["other"]);
+      const ref = {
+        projectId: "multi" as ProjectId,
+        tracker,
+        host: "192.0.2.77:8929",
+        scope: "team/platform/protocol",
+        key: "1",
+      };
+      expect((yield* service.detail(ref)).writable).toBe(false);
+      expect(yield* service.comment({ ...ref, body: "no" }).pipe(Effect.result)).toMatchObject({
+        _tag: "Failure",
+      });
+      expect(yield* service.resolveUrl(url + "/1", ref.projectId)).toMatchObject({
+        ...ref,
+        writable: false,
+      });
+    }),
+  );
   it.effect("reads another repository on the same host but refuses to write to it", () =>
     Effect.gen(function* () {
       const writes: string[] = [];

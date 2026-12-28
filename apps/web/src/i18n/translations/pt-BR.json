@@ -13288,5 +13288,10 @@
   "fff4e0dabbb7668d": "Nova thread no grupo",
   "fffe0c4762768026": "Redefinir tudo",
   "089f27069bfa3f5e": "Remover referência à issue",
-  "81ece043b6b52b83": "Iniciar tarefa"
+  "81ece043b6b52b83": "Iniciar tarefa",
+  "5616867b2e0df4e9": "Fontes de issues",
+  "56a35a99f908382f": "Nenhum projeto",
+  "ffdd61bbecb6dbd7": "Fontes de issues",
+  "e0682fbb79131a2d": "Cole uma URL de issues do GitLab por linha. Essas fontes são somente leitura. Apague uma linha para remover a fonte.",
+  "0d7497fd23be28c2": "Use uma URL de projeto que termine em /-/issues sem credenciais ou filtros."
 }

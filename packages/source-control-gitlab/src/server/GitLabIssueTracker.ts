@@ -173,10 +173,9 @@ function reasonFor(error: GitLabCli.GitLabCliError): IssueTrackerError["reason"]
   }
 }
 
-export const make: Effect.Effect<IssueTrackerApi, never, GitLabCli.GitLabCli> = Effect.gen(
-  function* () {
-    const gitlab = yield* GitLabCli.GitLabCli;
-
+const trackerFor =
+  (gitlab: GitLabCli.GitLabCli["Service"]) =>
+  (origin?: string): IssueTrackerApi => {
     const fail = (operation: string) => (error: GitLabCli.GitLabCliError) =>
       new IssueTrackerError({
         tracker: KIND,
@@ -219,8 +218,9 @@ export const make: Effect.Effect<IssueTrackerApi, never, GitLabCli.GitLabCli> = 
       gitlab
         .execute({
           cwd: input.cwd,
-          host: input.host,
-          inferApiProtocolFromRemote: true,
+          host: origin ?? input.host,
+          inferApiProtocolFromRemote: origin === undefined,
+          configuredIssueSource: origin !== undefined,
           args: [
             "api",
             input.path,
@@ -484,6 +484,7 @@ export const make: Effect.Effect<IssueTrackerApi, never, GitLabCli.GitLabCli> = 
 
     return {
       kind: KIND,
+      forOrigin: trackerFor(gitlab),
       capabilities: CAPABILITIES,
 
       getViewer: (input) => viewer({ cwd: input.cwd, host: input.host, operation: "getViewer" }),
@@ -894,5 +895,6 @@ export const make: Effect.Effect<IssueTrackerApi, never, GitLabCli.GitLabCli> = 
           })),
         ),
     };
-  },
-);
+  };
+
+export const make = Effect.map(GitLabCli.GitLabCli, (gitlab) => trackerFor(gitlab)());

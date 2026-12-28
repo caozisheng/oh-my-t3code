@@ -426,6 +426,13 @@ when the relay reports that the environment has reached its limit.
 Linked GitLab issues refresh their summaries in bounded batches without loading
 each issue's discussion. Opening an issue still loads its full details on demand;
 self-hosted HTTP protocol and port resolution continue to apply to both paths.
+GitLab settings can add read-only project issue list URLs to an environment.
+Only GitLab exposes this editor. Each project retains its own list alongside
+automatic bindings. Sources use the URL's scheme, authority and nested namespace,
+deduplicate within the visible projects, and never grant write access. For an
+explicit port, a bare hostname login is reused only if its configured API
+authority and protocol match. Removing a URL ends that binding on the next read.
+
 For SSH remotes, the GitLab CLI uses the saved login's API endpoint without
 carrying the SSH port into API calls. Explicit API addresses keep their ports.
 The issue list skips inactive connections when another source is connected,

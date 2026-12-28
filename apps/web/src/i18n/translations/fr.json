@@ -13387,5 +13387,10 @@
   "fff4e0dabbb7668d": "Nouveau fil dans le groupe",
   "fffe0c4762768026": "Tout réinitialiser",
   "089f27069bfa3f5e": "Retirer la référence au ticket",
-  "81ece043b6b52b83": "Lancer la tâche"
+  "81ece043b6b52b83": "Lancer la tâche",
+  "5616867b2e0df4e9": "Sources des tickets",
+  "56a35a99f908382f": "Aucun projet",
+  "ffdd61bbecb6dbd7": "Sources des tickets",
+  "e0682fbb79131a2d": "Collez une URL de tickets GitLab par ligne. Ces sources sont en lecture seule. Supprimez une ligne pour retirer la source.",
+  "0d7497fd23be28c2": "Utilisez une URL de projet se terminant par /-/issues, sans identifiants ni filtres."
 }

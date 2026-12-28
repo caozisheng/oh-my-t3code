@@ -108,6 +108,8 @@ export type IssueInvolvementFilter =
   | { readonly involvement: Exclude<IssueInvolvement, "all">; readonly viewer: string };
 
 export interface IssueTrackerApi {
+  /** Pins reads of a configured source to its HTTP endpoint, independent of checkout remotes. */
+  readonly forOrigin?: (origin: string) => IssueTrackerApi;
   readonly kind: IssueTrackerKind;
   readonly capabilities: IssueCapabilities;
 

@@ -4,10 +4,25 @@ import {
 } from "@t3tools/source-control-core/shared/definition";
 import { describe, expect, it } from "vite-plus/test";
 
-import { definition } from "./definition.ts";
+import { definition, parseIssueSource } from "./definition.ts";
 import { gitLabUploadApiUrl, parseGitLabUpload } from "./gitLabMedia.ts";
 
 const parse = (url: string) => definition.parseChangeRequestUrl(new URL(url));
+
+it("validates GitLab issue lists without accepting credentials, filters, or individual issues", () => {
+  const origin = "http://gitlab.example:8929";
+  const url = origin + "/team/subgroup/project/-/issues";
+  expect(parseIssueSource(url + "/")).toEqual({ origin, scope: "team/subgroup/project", url });
+  for (const bad of [
+    url + "/12",
+    url + "?private_token=x",
+    url.replace("http://", "http://name:secret@"),
+    url.replace("team", ".."),
+    url.replace("/-/issues", "/-/merge_requests"),
+  ]) {
+    expect(parseIssueSource(bad)).toBeNull();
+  }
+});
 
 describe("GitLab change request URLs", () => {
   it("reads a merge request on any host, nested groups and all", () => {

@@ -37,6 +37,7 @@ import { mSource, msg, T, useGT, useMessages, Var } from "gt-react";
 import type { MessageResolver } from "../../i18n/messages";
 import { GitIcon, JujutsuIcon, type Icon } from "../Icons";
 import { IssueTrackerSettings } from "./IssueTrackerSettings";
+import { IssueSourceSettings } from "./IssueSourceSettings";
 import { SourceControlHostSettings } from "./SourceControlHostSettings";
 import { SourceControlAccountSettings } from "./SourceControlAccountSettings";
 import { SourceControlAppSignInSettings } from "./SourceControlAppSignInSettings";
@@ -511,6 +512,18 @@ export function SourceControlSettingsPanel() {
   const hostSettingsPanel = (item: SourceControlProviderDiscoveryItem) => {
     const definition = sourceControlClients.find(item.kind);
     if (!definition?.settings || environmentId === null) return undefined;
+    if (definition.issueSources) {
+      return (
+        <SettingsSearchTarget id={sourceControlHostSettingsSearchId(item.kind)}>
+          <IssueSourceSettings
+            key={environmentId}
+            environmentId={environmentId}
+            kind={item.kind}
+            sources={definition.issueSources}
+          />
+        </SettingsSearchTarget>
+      );
+    }
     const { credentials } = definition;
     if (credentials) {
       return (

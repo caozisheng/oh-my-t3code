@@ -1,3 +1,5 @@
+import { makeProviderSettingsSchema } from "@t3tools/contracts/settings";
+import * as Schema from "effect/Schema";
 import { SourceControlProviderKind } from "@t3tools/contracts/sourceControl";
 import {
   buildCommitUrl,
@@ -11,6 +13,7 @@ import {
   repositoryUrlFromPagePath,
   projectChangeRequestHost,
   remoteWebOrigin,
+  readSourceControlHostSettings,
 } from "@t3tools/source-control-core/shared/definition";
 import { gitLabMediaUrl, isGitLabProjectRelativePath } from "./gitLabMedia.ts";
 import { icon } from "./icon.ts";
@@ -62,7 +65,34 @@ function webHost(host: string): string {
   return host === "altssh.gitlab.com" ? "gitlab.com" : host;
 }
 
+export function parseIssueSource(value: string) {
+  const raw = value.trim();
+  if (!/^https?:\/\/[^/?#@\s\\]+\/[^?#\s\\]+$/iu.test(raw)) return null;
+  const url = URL.parse(raw);
+  if (
+    !url ||
+    url.username ||
+    url.password ||
+    raw.split("/").some((part) => part === "." || part === ".." || part.includes("%"))
+  )
+    return null;
+  const scope = /^\/(?!groups\/)([\w.-]+(?:\/[\w.-]+)+)\/-\/issues\/?$/u.exec(url.pathname)?.[1];
+  if (!scope || scope.split("/").includes("-")) return null;
+  return { origin: url.origin, scope, url: url.origin + "/" + scope + "/-/issues" };
+}
+
+const settings = makeProviderSettingsSchema({
+  issueSources: Schema.optionalKey(Schema.Record(Schema.String, Schema.Array(Schema.String))).pipe(
+    Schema.annotateKey({ providerSettingsForm: { hidden: true } }),
+  ),
+});
+
 export const definition = defineSourceControl({
+  settings,
+  issueSources: {
+    parse: parseIssueSource,
+    read: (fields) => readSourceControlHostSettings(settings, fields).issueSources ?? {},
+  },
   kind: KIND,
   label: "GitLab",
   pickerLabel: "GitLab",

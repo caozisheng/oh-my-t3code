@@ -13328,5 +13328,10 @@
   "fff4e0dabbb7668d": "Nuevo hilo en el grupo",
   "fffe0c4762768026": "Restablecer todo",
   "089f27069bfa3f5e": "Quitar referencia a la incidencia",
-  "81ece043b6b52b83": "Iniciar tarea"
+  "81ece043b6b52b83": "Iniciar tarea",
+  "5616867b2e0df4e9": "Fuentes de incidencias",
+  "56a35a99f908382f": "Sin proyectos",
+  "ffdd61bbecb6dbd7": "Fuentes de incidencias",
+  "e0682fbb79131a2d": "Pega una URL de incidencias de GitLab por línea. Estas fuentes son de solo lectura. Borra una línea para quitarla.",
+  "0d7497fd23be28c2": "Usa una URL de proyecto que termine en /-/issues sin credenciales ni filtros."
 }

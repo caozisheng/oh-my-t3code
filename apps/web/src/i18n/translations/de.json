@@ -13582,5 +13582,10 @@
   "fff4e0dabbb7668d": "Neuer Thread in Gruppe",
   "fffe0c4762768026": "Alle zurücksetzen",
   "089f27069bfa3f5e": "Issue-Verweis entfernen",
-  "81ece043b6b52b83": "Aufgabe starten"
+  "81ece043b6b52b83": "Aufgabe starten",
+  "5616867b2e0df4e9": "Issue-Quellen",
+  "56a35a99f908382f": "Keine Projekte",
+  "ffdd61bbecb6dbd7": "Issue-Quellen",
+  "e0682fbb79131a2d": "Füge pro Zeile eine GitLab-Issues-URL ein. Die Quellen sind schreibgeschützt. Lösche eine Zeile, um die Quelle zu entfernen.",
+  "0d7497fd23be28c2": "Verwende eine Projekt-URL mit der Endung /-/issues ohne Zugangsdaten oder Filter."
 }

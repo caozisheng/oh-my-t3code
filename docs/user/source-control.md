@@ -109,6 +109,8 @@ The Pull requests page displays stack layer positions and navigation:
 
 ## Issues
 
+For multi-repository projects, open **Settings ? Source control ? GitLab** on the environment that can access the repositories. Under **Issue sources**, select a project, paste one GitLab project Issues URL per line (for example, `https://gitlab.example.com/group/subgroup/project/-/issues`), and save. Refresh **Issues**. These extra sources are read-only and can be dispatched to a new thread. To stop listing a source, remove its line and save. This does not remove automatically detected repositories.
+
 Open **Issues** from the sidebar utility row or **Open issues** in the command palette to browse, filter, search, save views, comment, edit, and transition issues across GitHub, GitLab, Azure DevOps, Forgejo, Linear, and Jira Cloud.
 
 - **Linear**: Connect an API key in **Settings → Source control & issues** and bind one or more teams per project (supports multiple Linear accounts). Agents file new issues in the first bound team unless another is named. An issue linked by its full URL needs no binding: any thread, No project threads included, can open and change an issue from a connected workspace, as far as your Linear account allows.
