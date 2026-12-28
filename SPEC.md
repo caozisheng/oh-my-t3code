@@ -177,7 +177,9 @@ release's assets; new releases stay drafts until both uploads succeed and never
 replace the repository's latest release.
 
 The server serializes intent into durable events and runs side effects after the
-transaction commits. Provider adapters own protocol differences and load their
+transaction commits. Assistant citation markers are expanded centrally during
+prompt context assembly and continuation preparation before provider adapters
+receive turn text. Provider adapters own protocol differences and load their
 execution code and SDKs on first use; capability discovery does not initialize
 every provider. Lazy text generation forwards local review requests while the
 provider's existing read-only investigation declaration still gates reviewer
