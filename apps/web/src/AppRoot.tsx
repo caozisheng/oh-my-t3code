@@ -8,6 +8,7 @@ import { startBackgroundThreadAnnouncements } from "./components/BackgroundThrea
 import { startHostFreezeToasts } from "./components/HostFreezeToastCoordinator";
 import { startLegacyThreadMigrationToast } from "./components/LegacyThreadMigrationToast";
 import { startPermissionUpdateNotices } from "./components/PermissionUpdateNotice";
+import { IssueDraftLanguageSync } from "./components/issue/issueDispatchPrompt";
 import { startGuideRunNotifications } from "./components/pullRequest/guide/PullRequestGuideRunCoordinator";
 import { installChatRouteCommands } from "./shortcuts/chatRouteCommands";
 import { installCommandPaletteCommands } from "./shortcuts/commandPaletteCommands";
@@ -95,6 +96,7 @@ export function AppRoot({ router }: { readonly router: AppRouter }) {
     <I18nProvider>
       <AppAtomRegistryProvider>
         <AppNotifications router={router} />
+        <IssueDraftLanguageSync />
         <RouterProvider router={router} />
         <ElectronBrowserHost />
         <QuitHoldOverlay />

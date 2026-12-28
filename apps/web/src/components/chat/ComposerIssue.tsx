@@ -7,7 +7,8 @@ import {
   useComposerDraftStore,
 } from "~/composerDraftStore";
 import { useRightPanelStore } from "~/rightPanelStore";
-import { ISSUE_DISPATCH_PROMPT, issueTrackerPresentation } from "../issue/issuePresentation";
+import { ISSUE_DISPATCH_PROMPT } from "../issue/issueDispatchPrompt";
+import { issueTrackerPresentation } from "../issue/issuePresentation";
 import { Button } from "../ui/button";
 
 export function ComposerIssue({

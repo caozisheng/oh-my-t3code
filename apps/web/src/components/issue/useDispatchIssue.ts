@@ -5,7 +5,7 @@ import type { IssueListEntry } from "@t3tools/contracts/issue";
 import { msg, useMessages } from "gt-react";
 import { useNewThreadHandler } from "~/hooks/useHandleNewThread";
 import { useEnvironmentScope } from "~/state/session";
-import { ISSUE_DISPATCH_PROMPT } from "./issuePresentation";
+import { ISSUE_DISPATCH_PROMPT } from "./issueDispatchPrompt";
 import { toastManager } from "../ui/toast";
 
 export function useDispatchIssue(environmentId: EnvironmentId) {

@@ -408,7 +408,9 @@ projects.
 
 Web and desktop can dispatch an issue from its row or details into a normal
 new-thread draft. Dispatch fills an empty composer with an editable, localized
-request to address the issue and report the results and verification. Removing
+request to address the issue and report the results and verification. Changing
+the interface language updates unchanged suggestions in unsent issue drafts,
+including drafts outside the current view. Edited text stays as written. Removing
 the issue clears the unchanged suggestion and preserves edited instructions.
 The sidebar identifies drafts by issue key and title until the suggestion is
 edited. The reference keeps the source environment and project for viewing

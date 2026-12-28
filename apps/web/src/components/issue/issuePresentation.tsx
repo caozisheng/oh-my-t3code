@@ -2,17 +2,12 @@ import type { IssueState, IssueTrackerKind } from "@t3tools/contracts/issue";
 import { sourceControlClients } from "@t3tools/client-runtime/source-control-clients";
 import { CircleCheckIcon, CircleDotIcon, CircleSlashIcon, TicketIcon } from "lucide-react";
 
-import { msg } from "gt-react";
 import { cn } from "~/lib/utils";
 import { JiraIcon, LinearIcon, type Icon } from "~/components/Icons";
 import { getSourceControlPresentationForKind } from "~/sourceControlPresentation";
 
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { PULL_REQUEST_STATE_PRESENTATION } from "../pullRequest/pullRequestIcons";
-
-export const ISSUE_DISPATCH_PROMPT = msg(
-  "Read this issue and the discussion, complete the requested work, and summarize the outcome and how you verified it.",
-);
 
 export const IssueGlyph = { issue: CircleDotIcon } as const;
 
