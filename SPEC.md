@@ -399,6 +399,20 @@ Pull request lists and details and issue details load on
 demand, so opening a thread does not load those panels before they are needed.
 Public forge pull request links remain on their own host even inside self-hosted
 projects.
+
+Web and desktop can dispatch an issue from its row or details into a normal
+new-thread draft. The removable reference keeps the source environment and
+project for viewing the issue as the user changes the execution target. The
+usual project defaults and workspace choices apply. Opening the draft starts
+no work and makes no tracker changes.
+
+Sending includes the issue scope, key, title and URL alongside the user's
+instructions. Each successful launch independently requests a thread link on
+the execution server. A failed link must not retry the launch. Project IDs
+are local to a server, so a different execution server reads through its own
+target project. Issue details match visible loaded threads across environments
+by tracker identity without broadcasting the issue to other servers.
+
 Thread details expose Repositories as an independent visibility choice. Existing
 Git actions preferences seed its initial visibility; later changes to Git actions
 preserve the repository section's visibility. Todo and Specs remain available.

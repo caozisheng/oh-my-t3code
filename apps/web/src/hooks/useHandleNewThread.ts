@@ -13,6 +13,7 @@ import {
   composerDraftHasUserContent,
   markPromotedDraftThreadByRef,
   type DraftId,
+  type DraftIssue,
   type DraftThreadEnvMode,
   type DraftThreadState,
   useComposerDraftStore,
@@ -114,6 +115,7 @@ export function createNewThreadHandler(router: AnyRouter) {
       replace?: boolean;
       /** Composer text for the draft, set before it shows. A draft with user text keeps it. */
       prompt?: string;
+      issue?: DraftIssue;
       /**
        * Opens the project's draft for this thread group, which joins the group when sent. It is
        * never the project's ordinary draft, and an ordinary call never opens or changes it.
@@ -136,6 +138,7 @@ export function createNewThreadHandler(router: AnyRouter) {
       setDraftThreadContext,
       setLogicalProjectDraftThreadId,
       setModelSelection,
+      setIssue,
       setPrompt,
     } = useComposerDraftStore.getState();
     const hasContent = (id: DraftId) =>
@@ -143,10 +146,11 @@ export function createNewThreadHandler(router: AnyRouter) {
       countPreparingComposerImages(id) > 0 ||
       composerDraftHasUserContent(getComposerDraft(id));
     // Never over text the user wrote: a draft can gain some while this awaits.
-    const seedPrompt = (draftId: DraftId) => {
-      if (options?.prompt === undefined) return;
+    const seedDraft = (draftId: DraftId) => {
+      if (!options || (options.prompt === undefined && !options.issue)) return;
       if (hasContent(draftId)) return;
-      setPrompt(draftId, options.prompt);
+      if (options.issue) setIssue(draftId, options.issue);
+      if (options.prompt !== undefined) setPrompt(draftId, options.prompt);
     };
     const currentRouteTarget = getCurrentRouteTarget();
     const carrySourceShell =
@@ -362,7 +366,7 @@ export function createNewThreadHandler(router: AnyRouter) {
           draftId: emptyStoredDraftThread.draftId,
           threadId: emptyStoredDraftThread.threadId,
         };
-        seedPrompt(emptyStoredDraftThread.draftId);
+        seedDraft(emptyStoredDraftThread.draftId);
         applyProjectFile?.(emptyStoredDraftThread.draftId);
         const routeTargetAfterWrites = getCurrentRouteTarget();
         if (
@@ -404,7 +408,7 @@ export function createNewThreadHandler(router: AnyRouter) {
         interactionMode: latestActiveDraftThread.interactionMode,
         ...pickExplicitWorkspaceOptions(options),
       });
-      seedPrompt(currentRouteTarget.draftId);
+      seedDraft(currentRouteTarget.draftId);
       return Promise.resolve({
         draftId: currentRouteTarget.draftId,
         threadId: latestActiveDraftThread.threadId,
@@ -436,7 +440,7 @@ export function createNewThreadHandler(router: AnyRouter) {
       if (modelSelectionOverride) {
         setModelSelection(draftId, modelSelectionOverride, { replaceOptions: true });
       }
-      seedPrompt(draftId);
+      seedDraft(draftId);
       defaultEnvMode?.applyProjectFile(draftId);
       await router.navigate({
         to: "/draft/$draftId",

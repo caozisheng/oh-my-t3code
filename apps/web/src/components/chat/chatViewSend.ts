@@ -442,6 +442,7 @@ export function restoreComposerDraft(
     draftTarget,
     current?.prompt.trim() ? `${current.prompt}\n\n${snapshot.draftText}` : snapshot.draftText,
   );
+  if (snapshot.issue && !current?.issue) store.setIssue(draftTarget, snapshot.issue);
   store.setReplyTo(draftTarget, current?.replyTo ?? snapshot.replyTo);
   store.addImages(draftTarget, images);
   store.addFiles(draftTarget, snapshot.files);

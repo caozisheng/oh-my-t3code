@@ -2,6 +2,10 @@ import type { EnvironmentIssueEntry } from "@t3tools/client-runtime/issue-list";
 import { formatCount } from "@t3tools/shared/usageFormat";
 import { MessageSquareIcon } from "lucide-react";
 import { memo } from "react";
+import { useGT } from "gt-react";
+import { contextMenuSourceOf } from "~/contextMenuSource";
+import { readLocalApi } from "~/localApi";
+import { useDispatchIssue } from "./useDispatchIssue";
 
 import { useFormattingLocale } from "~/i18n/I18nProvider";
 import { cn } from "~/lib/utils";
@@ -46,6 +50,8 @@ function IssueRowImpl({
   onIntent?: (entry: IssueRowTarget | null) => void;
 }) {
   const locale = useFormattingLocale();
+  const gt = useGT();
+  const dispatchIssue = useDispatchIssue(entry.environmentId);
   const tracker = issueTrackerPresentation(entry.tracker);
   return (
     <div
@@ -62,6 +68,25 @@ function IssueRowImpl({
         type="button"
         aria-current={selected ? "true" : undefined}
         onClick={() => onSelect(entry)}
+        onContextMenu={(event) => {
+          const api = readLocalApi();
+          if (!dispatchIssue || !api) return;
+          event.preventDefault();
+          event.stopPropagation();
+          void api.contextMenu
+            .show(
+              [
+                { id: "dispatch", label: gt`Dispatch task` },
+                { id: "open", label: gt`Open issue` },
+              ],
+              { x: event.clientX, y: event.clientY },
+              contextMenuSourceOf(event),
+            )
+            .then((choice) => {
+              if (choice === "dispatch") void dispatchIssue(entry);
+              if (choice === "open") onSelect(entry);
+            });
+        }}
         onPointerEnter={() => onIntent?.(entry)}
         onPointerLeave={(event) => {
           if (event.currentTarget !== document.activeElement) onIntent?.(null);

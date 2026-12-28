@@ -13066,5 +13066,7 @@
   "ffe2543835965fb9": ["Uppdaterar ", ["provider"], "…"],
   "fff08167428f5fd4": ["Förklara den här ", ["term", "select", { "cr": "ändringsbegäran", "mr": "MR:en", "other": "PR:en" }]],
   "fff4e0dabbb7668d": "Ny tråd i gruppen",
-  "fffe0c4762768026": "Återställ alla"
+  "fffe0c4762768026": "Återställ alla",
+  "089f27069bfa3f5e": "Ta bort ärendereferens",
+  "81ece043b6b52b83": "Starta uppgift"
 }

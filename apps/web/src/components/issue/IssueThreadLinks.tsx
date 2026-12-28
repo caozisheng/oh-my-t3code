@@ -1,4 +1,9 @@
 import { useAtomValue } from "@effect/atom-react";
+import { scopeThreadRef, scopedThreadKey } from "@t3tools/client-runtime/environment";
+import {
+  hasUnseenCompletion,
+  resolveThreadListRowStatus,
+} from "@t3tools/client-runtime/state/thread-status";
 import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
 import { visibleLinkedThreads } from "@t3tools/client-runtime/state/threads";
 import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
@@ -9,13 +14,21 @@ import { Link2Icon, Link2OffIcon, MessageSquareIcon } from "lucide-react";
 import { useMessages, msg, T, useGT, plural, part } from "gt-react";
 import { useRef, useState } from "react";
 
+import { useNavigate } from "@tanstack/react-router";
 import { openCommandPalette } from "~/commandPaletteBus";
+import { resolveThreadOpenRoute } from "~/lib/sideChatPane";
+import { useOwnerWindow } from "~/lib/ownerWindow";
+import { resolveThreadStatusPresentation } from "../sidebar/SidebarThreadRow";
+import { useEnvironments } from "~/state/environments";
+import { buildThreadRouteParams } from "~/threadRoutes";
 
 import { appAtomRegistry } from "~/rpc/atomRegistry";
 import {
   useAnyEnvironmentHiding,
   useEnvironmentThreadRefs,
   useQuietThreadShellSelector,
+  useProjects,
+  useQuietThreadShells,
 } from "~/state/entities";
 import { issueEnvironment } from "~/state/issues";
 import { environmentPresentations } from "~/state/presentation";
@@ -30,6 +43,73 @@ import { Button } from "../ui/button";
 import { Dialog, DialogPopup, DialogTitle } from "../ui/dialog";
 import { toastManager } from "../ui/toast";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
+
+export function LinkedIssueThreads({ issue }: { issue: IssueDetail }) {
+  const gt = useGT();
+  const navigate = useNavigate();
+  const view = useOwnerWindow();
+  const projects = useProjects();
+  const { environments } = useEnvironments();
+  // Match visible shells locally so opening an issue never sends its key to other machines.
+  const threads = useQuietThreadShells()
+    .filter((thread) => thread.issues?.some((link) => threadIssueKeysEqual(link, issue)))
+    .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+  if (!threads.length) return null;
+  return (
+    <div className="mt-4">
+      <div className="mb-1 text-muted-foreground text-xs">
+        {gt`Linked threads`} · {threads.length}
+      </div>
+      <div className="max-h-40 overflow-y-auto">
+        {threads.map((thread) => {
+          const ref = scopeThreadRef(thread.environmentId, thread.id);
+          const status = resolveThreadStatusPresentation(gt, {
+            status: resolveThreadListRowStatus(thread),
+            goal: thread.goal?.status === "active",
+            woke: false,
+            unread: hasUnseenCompletion(thread),
+          });
+          const project = projects.find(
+            (p) => p.environmentId === thread.environmentId && p.id === thread.projectId,
+          );
+          const machine = environments.find((env) => env.environmentId === thread.environmentId);
+          return (
+            <button
+              type="button"
+              key={scopedThreadKey(ref)}
+              className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left hover:bg-accent"
+              onClick={() =>
+                void navigate({
+                  to: "/$environmentId/$threadId",
+                  params: buildThreadRouteParams(
+                    resolveThreadOpenRoute(ref, thread, view !== window),
+                  ),
+                })
+              }
+            >
+              <MessageSquareIcon aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
+              <span className="min-w-0">
+                <span className="block truncate text-sm">
+                  {thread.title || gt`Untitled thread`}
+                </span>
+                <span className="block truncate text-muted-foreground text-xs">
+                  {[machine?.label, project?.title, thread.branch, thread.modelSelection.model]
+                    .filter(Boolean)
+                    .join(" · ")}
+                </span>
+              </span>
+              {status && (
+                <span className={`ml-auto shrink-0 text-xs ${status.className}`}>
+                  {status.label}
+                </span>
+              )}
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
 
 /**
  * The threads an issue is linked to, and the control that links it to one more: the thread it is

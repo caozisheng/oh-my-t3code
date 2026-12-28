@@ -1,3 +1,4 @@
+import { IssueTrackerKind } from "@t3tools/contracts/issue";
 const CODEX_INSTANCE = ProviderInstanceId.make("codex");
 const CLAUDE_AGENT_INSTANCE = ProviderInstanceId.make("claudeAgent");
 const CODEX_DRIVER = ProviderDriverKind.make("codex");
@@ -1126,6 +1127,41 @@ describe("composerDraftStore project draft thread mapping", () => {
       localThreadKey,
     );
     upload.resolve();
+  });
+
+  it("keeps an issue-only draft and its source across a project move and reload", () => {
+    const store = useComposerDraftStore.getState();
+    const issue = {
+      ...projectRef,
+      tracker: IssueTrackerKind.make("gitlab"),
+      host: "gitlab.example.com",
+      scope: "team/project",
+      key: "7",
+      displayKey: "#7",
+      title: "Check the package",
+      url: "https://gitlab.example.com/team/project/-/issues/7",
+    };
+    store.setProjectDraftThreadId(projectRef, draftId, { threadId });
+    store.setIssue(draftId, issue);
+    store.setProjectDraftThreadId(projectRef, otherDraftId, { threadId: otherThreadId });
+    store.setLogicalProjectDraftThreadId(
+      scopedProjectKey(remoteProjectRef),
+      remoteProjectRef,
+      draftId,
+    );
+    const hydrated = useComposerDraftStore.persist.getOptions().merge!(
+      JSON.parse(
+        JSON.stringify(partializeComposerDraftStoreState(useComposerDraftStore.getState())),
+      ),
+      useComposerDraftStore.getInitialState(),
+    );
+    expect(hydrated.draftThreadsByThreadKey[draftId]?.environmentId).toBe(
+      OTHER_TEST_ENVIRONMENT_ID,
+    );
+    expect(hydrated.draftsByThreadKey[draftId]?.issue).toEqual(issue);
+    expect(hydrated.draftsByThreadKey[otherDraftId]?.issue).toBeUndefined();
+    store.clearComposerContent(draftId);
+    expect(store.getComposerDraft(draftId)?.issue).toBeUndefined();
   });
 
   it("keeps a group draft apart from the project's ordinary draft, through a reload", () => {

@@ -173,15 +173,17 @@ const SidebarDraftRow = memo(function SidebarDraftRow(props: {
   const preview =
     promptPreview.length > 0
       ? promptPreview
-      : attachmentCount === 0 && props.fallbackLabel !== null
-        ? props.fallbackLabel
-        : gt`${plural(
-            { count: attachmentCount },
-            {
-              one: part`${{ count: attachmentCount }} attachment`,
-              other: part`${{ count: attachmentCount }} attachments`,
-            },
-          )}`;
+      : props.composer?.issue
+        ? `${props.composer.issue.displayKey} ${props.composer.issue.title}`
+        : attachmentCount === 0 && props.fallbackLabel !== null
+          ? props.fallbackLabel
+          : gt`${plural(
+              { count: attachmentCount },
+              {
+                one: part`${{ count: attachmentCount }} attachment`,
+                other: part`${{ count: attachmentCount }} attachments`,
+              },
+            )}`;
   const accessibility = resolveSidebarRowAccessibility({
     title: preview,
     statusLabel: gt`Unsent draft`,
