@@ -2051,7 +2051,7 @@ const SETTINGS_SUBSECTIONS = {
   },
   about: {
     title: msg("App"),
-    rows: ["app-version", "update-track", "cli-command", "mobile-app", "welcome-page"],
+    rows: ["app-version", "cli-command", "mobile-app", "welcome-page"],
   },
 } satisfies Record<string, { title: string | Msg; rows: SettingsSearchItemId[] }>;
 

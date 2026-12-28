@@ -225,7 +225,7 @@ export function LocalReviewPanel({
           lockedProvider={null}
           instanceEntries={entries}
           modelOptionsByInstance={models}
-          triggerAriaLabel={gt`Reviewer model`}
+          settingLabel={gt`Reviewer model`}
           getModelDisabledReason={(instanceId) =>
             config?.providers.find((entry) => entry.instanceId === instanceId)
               ?.supportsLocalReview === true

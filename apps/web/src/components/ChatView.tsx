@@ -5159,6 +5159,7 @@ function WorktreeIsolationProgress({ threadRef }: { readonly threadRef: ScopedTh
     <div role="status" className="chat-content-lane py-1 text-sm text-muted-foreground">
       {snapshot?.phase === "running" && snapshot.threadId === threadRef.threadId ? (
         <WorktreeSetupCard
+          environmentId={threadRef.environmentId}
           snapshot={snapshot}
           onCancel={null}
           onWorkLocally={null}
