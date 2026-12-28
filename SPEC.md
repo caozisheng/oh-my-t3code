@@ -53,9 +53,11 @@ can replace the desktop renderer while the existing backend and agents continue
 running. Frontend selection is local to the device and preserves its connections.
 
 Browser tool guidance is delivered only to provider sessions with browser access,
-including when access changes during a conversation. The fork's session guidance
-continues on later prompts independently of browser and device guidance. Passkey
-requests in server-hosted browser tabs fail after a 30-second timeout rather than
+including when access changes during a conversation. ACP first-turn and mode-change
+prompts place `<user_request>` ahead of signed `<t3_code_instructions>` so provider
+compaction preserves the user's request, while the fork's `<t3_code_session>`
+guidance continues on later prompts independently of browser and device guidance.
+Passkey requests in server-hosted browser tabs fail after a 30-second timeout rather than
 hanging indefinitely. Desktop local environment sessions renew before expiry and
 re-authenticate when another device revokes the local session.
 
@@ -131,7 +133,11 @@ Linux assets while preserving Windows assets, compatibility metadata and latest
 release selection. Linux and Windows workflows serialize publication to shared
 stable releases through one concurrency group. Linux ARM64 is outside this
 workflow's scope. User-owned extracted AppImage installations offer a manual
-update from the fork's releases page instead of invoking the installer. The Linux release invokes the dedicated packaging command,
+update from the fork's releases page instead of invoking the installer, and Linux
+`.deb` automatic updates verify `dpkg` ownership of the running executable so
+repackaged or unmarked copies stay disabled. The shell installer parses minified
+GitHub release responses and preserves a desktop app's `t3` launcher when its
+release triplet is newer than the default stable channel. The Linux release invokes the dedicated packaging command,
 which selects x64; the workflow supplies version and output settings without
 repeating the command's architecture option.
 
@@ -171,7 +177,9 @@ release's assets; new releases stay drafts until both uploads succeed and never
 replace the repository's latest release.
 
 The server serializes intent into durable events and runs side effects after the
-transaction commits. Provider adapters own protocol differences and load their
+transaction commits. Assistant citation markers are expanded centrally during
+prompt context assembly and continuation preparation before provider adapters
+receive turn text. Provider adapters own protocol differences and load their
 execution code and SDKs on first use; capability discovery does not initialize
 every provider. Lazy text generation forwards local review requests while the
 provider's existing read-only investigation declaration still gates reviewer
@@ -219,7 +227,10 @@ Loopback hosts linked through T3 Connect expose listeners on available private
 interfaces only while the link is enabled. Linux virtual-machine detection and
 cloud metadata detection exclude virtual hosts' private LANs from automatic
 discovery while retaining tailnet addresses; an explicit LAN bind remains
-available. Only addresses with a successful listener are advertised. Metadata
+available. Only addresses with a successful listener are advertised, live config
+discovery streams updated endpoints as links open or close, and plain-HTTP
+Tailscale IP endpoints are omitted when Tailscale Serve owns the backend port
+over HTTPS. Metadata
 probing is a host dependency so listener tests cover cloud and local environments
 without contacting a real metadata endpoint.
 
@@ -335,7 +346,9 @@ isolated from retained launch snapshots and launch cancellation. The move ends
 when the workspace is bound and script startup has been handled, without waiting
 for the script to exit.
 
-During preparation the draft stays editable. The affected thread pauses sending to avoid routing
+During preparation the draft stays editable and inline worktree setup cards
+scope live elapsed-time ticks to the thread's owning environment. The affected
+thread pauses sending to avoid routing
 a turn to the old checkout. Other conversations keep their send controls.
 The pending state clears when the request settles, and a failed setup script has
 its own warning when the checkout is already ready.
@@ -588,7 +601,8 @@ with bounded connection waits and failover. Both hosted Ubuntu and Blacksmith
 mirror lists receive that configuration before package downloads begin.
 CI checks formatting, lint and types together using the workspace's Effect-aware
 checker, while desktop builds run independently. CI uses shallow sparse checkouts
-and fork test-result caching while retaining GitHub-hosted Ubuntu runners, bounded
+and fork test-result caching while gating sharded server tests through the shared
+`changes` job and retaining GitHub-hosted Ubuntu runners, bounded
 mirror failover for build dependencies, conditional release-script tests when
 upstream release workflows are absent, and the fork's `android_build` job.
 Contract consumers import their owning modules through explicit package subpaths,
@@ -618,9 +632,11 @@ workflow runs, live forks, timeline history, legacy command receipts, CJK messag
 search, provider native thread lookups, provider turn usage, pending merge-back
 transfers, remote delegated tasks, turn planning, live window reads, task-folder
 base branches, deleted worktrees, pull request watch candidates, remote results,
-deleted thread cleanup claims, latest authored messages, reduced event-index writes
-and resuming messages (through migration 186, with long-migration warnings for
-184–186). Upgrading through the current migration head preserves indexed webhook
+deleted thread cleanup claims, latest authored messages, reduced event-index writes,
+resuming messages, running native subagents, refreshed multiline and quoted
+inline-code message search text, shared-session subagent lookups and persisted
+agent thread-launch completion notices (through migration 190, with long-migration
+warnings for 184–186 and 188). Upgrading through the current migration head preserves indexed webhook
 delivery order without a temporary sort. Legacy OMT3 databases that already contain
 some or all of these indexes keep their progress during alignment. CLI access to a
 current database leaves WAL checkpointing and maintenance to its running server.
@@ -628,8 +644,11 @@ Schema upgrades, including legacy fork alignment, require the server ownership l
 before they change the database.
 
 Transport RPC groups share the same guarded domain services across clients, including the
-fork's specification and local review operations, while provider turns keep both
-scheduled response context and session delivery automation instructions. Maintenance
+fork's specification and local review operations and Settings guest-share management, while provider turns keep both
+scheduled response context and session delivery automation instructions. Committed
+agent context budgets track the combined system-prompt append, developer-context and
+MCP tool-list byte sizes across upstream and fork toolkits so instruction or schema
+growth stays explicit. Maintenance
 exposes agent feedback with on-request collection by default, and the CLI provides
 read-only usage commands. Managed policy compatibility baselines include the fork's
 local review, repository scan and project-local worktree settings so policy
@@ -761,7 +780,7 @@ in the review panel even when no review record was created. Shared client error
 messages explain missing checkpoint history and offer explicit alternative review
 ranges; a failed start remains retryable without implying that inspection began.
 
-Environment and project Local review settings select the session reviewer and automation policy; project settings override environment defaults. Retired thread overrides no longer affect this policy, and legacy attempts to save an override fail explicitly while resetting one remains supported. The review policy is persisted as one complete settings value so sparse default removal cannot discard fields required to reload it. Reviewer fallback models use the same project scope as the policy. Changes retains its AI review entry, manual model and range selection, and explicit start action. Automation switches and repair limits live in Settings instead of the review panel. Web and desktop session details, command palette and the configurable review.open keyboard command open that same review panel. Results show progress, verdict and failure states, outstanding findings by severity, file locations and finding actions; cancellation, repair and re-review remain available. Review history keeps earlier attempts inspectable. Design cards retain explicit read-only review with a per-invocation reviewer choice. Mobile keeps manual change review controls and displays the same result distinctions; Nitro UI consumes the shared server policy without a new configuration surface. Mobile findings open the owning repository's file and line through the existing file viewer.
+Environment and project Local review settings select the session reviewer and automation policy; project settings override environment defaults. Retired thread overrides no longer affect this policy, and legacy attempts to save an override fail explicitly while resetting one remains supported. The review policy is persisted as one complete settings value so sparse default removal cannot discard fields required to reload it. Reviewer fallback models use the same project scope as the policy, and Reviewer model pickers in both Settings and the Changes review panel announce their setting label ahead of the active model name while App settings search omits the removed update-track row. Changes retains its AI review entry, manual model and range selection, and explicit start action. Automation switches and repair limits live in Settings instead of the review panel. Web and desktop session details, command palette and the configurable review.open keyboard command open that same review panel. Results show progress, verdict and failure states, outstanding findings by severity, file locations and finding actions; cancellation, repair and re-review remain available. Review history keeps earlier attempts inspectable. Design cards retain explicit read-only review with a per-invocation reviewer choice. Mobile keeps manual change review controls and displays the same result distinctions; Nitro UI consumes the shared server policy without a new configuration surface. Mobile findings open the owning repository's file and line through the existing file viewer.
 
 Bulk reviewer selection checks model availability and review capability on each
 selected environment, and skips environments that cannot run the chosen reviewer.

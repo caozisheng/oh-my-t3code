@@ -52,7 +52,7 @@ export function LocalReviewSettings() {
                 selection.instanceId,
                 selection.model,
               )}
-              triggerAriaLabel={gt`Reviewer model`}
+              settingLabel={gt`Reviewer model`}
               getModelDisabledReason={(instanceId, model) =>
                 providers.find((entry) => entry.instanceId === instanceId)?.supportsLocalReview ===
                 true
