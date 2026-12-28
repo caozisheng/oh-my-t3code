@@ -427,7 +427,7 @@ Linked GitLab issues refresh their summaries in bounded batches without loading
 each issue's discussion. Opening an issue still loads its full details on demand;
 self-hosted HTTP protocol and port resolution continue to apply to both paths.
 GitLab settings can add read-only project issue list URLs to an environment.
-Only GitLab exposes this editor. Each project retains its own list alongside
+The GitLab provider row expands to show sources grouped by project. Adding several URLs previews new repositories and skips duplicates. Removal is confirmed per project. Each project retains its own list alongside
 automatic bindings. Sources use the URL's scheme, authority and nested namespace,
 deduplicate within the visible projects, and never grant write access. For an
 explicit port, a bare hostname login is reused only if its configured API

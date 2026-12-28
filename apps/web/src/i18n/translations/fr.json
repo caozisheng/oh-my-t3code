@@ -13388,9 +13388,11 @@
   "fffe0c4762768026": "Tout réinitialiser",
   "089f27069bfa3f5e": "Retirer la référence au ticket",
   "81ece043b6b52b83": "Lancer la tâche",
-  "5616867b2e0df4e9": "Sources des tickets",
-  "56a35a99f908382f": "Aucun projet",
   "ffdd61bbecb6dbd7": "Sources des tickets",
-  "e0682fbb79131a2d": "Collez une URL de tickets GitLab par ligne. Ces sources sont en lecture seule. Supprimez une ligne pour retirer la source.",
-  "0d7497fd23be28c2": "Utilisez une URL de projet se terminant par /-/issues, sans identifiants ni filtres."
+  "0d7497fd23be28c2": "Utilisez une URL de projet se terminant par /-/issues, sans identifiants ni filtres.",
+  "64af58bfb36a2f2c": "URL des tickets GitLab",
+  "70362b554b8cada7": "Consultez et distribuez les tickets d’autres dépôts en lecture seule.",
+  "269063f8f3c4f8db": "URL des tickets GitLab",
+  "883413a7d988cb07": "Une URL par ligne. Les doublons sont ignorés.",
+  "53fd6f1a8ec47a28": "Déjà ajoutée"
 }

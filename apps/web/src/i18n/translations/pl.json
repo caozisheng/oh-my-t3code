@@ -14143,9 +14143,11 @@
   "fffe0c4762768026": "Zresetuj wszystkie",
   "089f27069bfa3f5e": "Usuń odwołanie do zgłoszenia",
   "81ece043b6b52b83": "Uruchom zadanie",
-  "5616867b2e0df4e9": "Źródła zgłoszeń",
-  "56a35a99f908382f": "Brak projektów",
   "ffdd61bbecb6dbd7": "Źródła zgłoszeń",
-  "e0682fbb79131a2d": "Wklej po jednym adresie URL zgłoszeń GitLab w każdym wierszu. Źródła są tylko do odczytu. Usuń wiersz, aby usunąć źródło.",
-  "0d7497fd23be28c2": "Podaj adres URL projektu zakończony na /-/issues bez danych logowania ani filtrów."
+  "0d7497fd23be28c2": "Podaj adres URL projektu zakończony na /-/issues bez danych logowania ani filtrów.",
+  "64af58bfb36a2f2c": "Adres URL zgłoszeń GitLab",
+  "70362b554b8cada7": "Przeglądaj i przydzielaj zgłoszenia z innych repozytoriów. Dostęp tylko do odczytu.",
+  "269063f8f3c4f8db": "Adres URL zgłoszeń GitLab",
+  "883413a7d988cb07": "Jeden adres URL w wierszu. Duplikaty zostaną pominięte.",
+  "53fd6f1a8ec47a28": "Już dodano"
 }

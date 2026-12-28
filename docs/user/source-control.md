@@ -109,7 +109,7 @@ The Pull requests page displays stack layer positions and navigation:
 
 ## Issues
 
-For multi-repository projects, open **Settings ? Source control ? GitLab** on the environment that can access the repositories. Under **Issue sources**, select a project, paste one GitLab project Issues URL per line (for example, `https://gitlab.example.com/group/subgroup/project/-/issues`), and save. Refresh **Issues**. These extra sources are read-only and can be dispatched to a new thread. To stop listing a source, remove its line and save. This does not remove automatically detected repositories.
+For multi-repository projects, open **Settings > Source control > GitLab** on the environment that can access the repositories. Expand the GitLab row and choose **Add source**. Select a project and paste one GitLab project Issues URL per line (for example, `https://gitlab.example.com/group/subgroup/project/-/issues`). Review the repositories and choose **Add**. Refresh **Issues**. These extra sources are read-only and can be dispatched to a new thread. To stop listing a source, select the remove button beside the repository in its project and confirm **Remove**. This does not remove automatically detected repositories.
 
 Open **Issues** from the sidebar utility row or **Open issues** in the command palette to browse, filter, search, save views, comment, edit, and transition issues across GitHub, GitLab, Azure DevOps, Forgejo, Linear, and Jira Cloud.
 
