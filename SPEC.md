@@ -192,8 +192,16 @@ replacement session starts the resumed turn with the current delivery policy.
 Rewinding marks all discarded checkpoints stale, including failed snapshots and
 linked project roots, so later rewinds do not warn about already restored work.
 Rewinding past a clear boundary discards its native session and restores inherited
-context. Codex turns retain their source attribution across continuations, isolate
-slow session resumes per thread, send restart continuation prompts to the
+context. When proxy variables are configured, the server's HTTP/1.1 proxy
+dispatcher and merged provider instance environments preserve existing `NO_PROXY`
+entries and `*`, consolidate case-insensitive `NO_PROXY` spellings on Windows, and
+append missing IPv4 and IPv6 loopback hosts so local authenticated T3 MCP
+connections bypass HTTP proxies while proxy-free environments remain unchanged.
+Codex turns retain their source attribution across continuations, isolate
+slow session resumes per thread, ignore late MCP startup reports from already
+unloaded threads, unsubscribe and resume a native thread before the next turn
+after a T3 MCP startup failure without surfacing user sign-in notices or
+weakening MCP elicitation checks, send restart continuation prompts to the
 provider, and stop subagents that outlive their finished root turn. OpenCode turns
 close active blocks when the OpenCode server exits, let Stop end dropped turns,
 report lost background subagents without leaving threads waiting on them, and
@@ -489,7 +497,13 @@ command identity, startup recovery and an atomic current-run check prevent dupli
 reject stale work after Stop or a newer request. Delivery and PR-watch turns do
 not start another delivery cycle. Provider turns receive the current policy when
 their final prompt is composed, including portable history and session recovery,
-and use existing forge operations and persistent PR/MR watches.
+and use existing forge operations and persistent PR/MR watches. When creation and
+CI repair are enabled on an idle default-mode session with no non-watch background
+work, the host also ensures an active watch on the session's open branch or
+created PR/MR across run completion, PR sync and link updates, policy metadata
+updates, and startup recovery—upgrading checks watches to merge watches when
+automatic merge is enabled while skipping closed, merged, stack-dismissed, or
+previously ended watches.
 CI repair does not require a client to remain connected. Merge authorization still
 requires complete passing checks on the current head and respects repository
 approvals and branch protection. Missing credentials and unsupported forge

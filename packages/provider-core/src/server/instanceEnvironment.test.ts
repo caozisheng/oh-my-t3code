@@ -159,6 +159,7 @@ describe("mergeProviderInstanceEnvironment", () => {
 
   it.effect("replaces every inherited spelling of a name on Windows, and only there", () =>
     Effect.gen(function* () {
+      const path = yield* Path.Path;
       const merge = (platform: NodeJS.Platform) =>
         mergeProviderInstanceEnvironment(
           [{ name: "Https_Proxy", value: "http://gateway", sensitive: false }],
@@ -173,13 +174,53 @@ describe("mergeProviderInstanceEnvironment", () => {
           Effect.provideService(HostProcess.Platform, "win32"),
           Effect.provideService(HostProcess.HomeDirectory, "/home/ada"),
         ),
-      ).toEqual({ CODEX_HOME: "/home/ada/corp" });
+      ).toEqual({ CODEX_HOME: path.join("/home/ada", "corp") });
       // Upper case sorts first, so it also wins where a spawn merges the parent environment back.
-      expect(yield* merge("win32")).toEqual({ HTTPS_PROXY: "http://gateway", PATH: "/bin" });
+      expect(yield* merge("win32")).toEqual({
+        HTTPS_PROXY: "http://gateway",
+        NO_PROXY: "localhost,127.0.0.1,::1,[::1]",
+        PATH: "/bin",
+      });
       expect(yield* merge("linux")).toEqual({
         HTTPS_PROXY: "http://mine",
         Https_Proxy: "http://gateway",
+        NO_PROXY: "localhost,127.0.0.1,::1,[::1]",
+        no_proxy: "localhost,127.0.0.1,::1,[::1]",
         PATH: "/bin",
+      });
+    }).pipe(Effect.provide(NodeServices.layer)),
+  );
+
+  it.effect("exempts loopback hosts whenever a proxy variable is present", () =>
+    Effect.gen(function* () {
+      expect(
+        yield* mergeProviderInstanceEnvironment(undefined, {
+          HTTP_PROXY: "http://proxy.internal:8080",
+          no_proxy: ".corp.internal, 127.0.0.1",
+        }).pipe(Effect.provideService(HostProcess.Platform, "linux")),
+      ).toEqual({
+        HTTP_PROXY: "http://proxy.internal:8080",
+        NO_PROXY: ".corp.internal,127.0.0.1,localhost,::1,[::1]",
+        no_proxy: ".corp.internal,127.0.0.1,localhost,::1,[::1]",
+      });
+      expect(
+        yield* mergeProviderInstanceEnvironment(undefined, {
+          HTTP_PROXY: "http://proxy.internal:8080",
+          NO_PROXY: "*",
+        }).pipe(Effect.provideService(HostProcess.Platform, "win32")),
+      ).toEqual({
+        HTTP_PROXY: "http://proxy.internal:8080",
+        NO_PROXY: "*",
+      });
+      expect(
+        yield* mergeProviderInstanceEnvironment(undefined, {
+          http_proxy: "http://proxy.internal:8080",
+          No_Proxy: ".corp.internal",
+          no_proxy: "localhost",
+        }).pipe(Effect.provideService(HostProcess.Platform, "win32")),
+      ).toEqual({
+        http_proxy: "http://proxy.internal:8080",
+        NO_PROXY: ".corp.internal,localhost,127.0.0.1,::1,[::1]",
       });
     }),
   );

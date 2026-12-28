@@ -14,6 +14,20 @@ export const loadUndici = () => requireUndici("undici") as typeof Undici;
 export const builtinFetchUsesHttp2 = (bundledUndiciVersion: string | undefined) =>
   Number.parseInt(bundledUndiciVersion ?? "", 10) >= 8;
 
+const LOOPBACK_NO_PROXY_HOSTS = ["localhost", "127.0.0.1", "::1", "[::1]"] as const;
+
+function ensureLoopbackNoProxy(current: string | undefined): string {
+  const entries =
+    current
+      ?.split(",")
+      .map((entry) => entry.trim())
+      .filter(Boolean) ?? [];
+  if (entries.includes("*")) return current!.trim();
+  const present = new Set(entries.map((entry) => entry.toLowerCase()));
+  const missing = LOOPBACK_NO_PROXY_HOSTS.filter((host) => !present.has(host));
+  return [...entries, ...missing].join(",");
+}
+
 /**
  * A dispatcher on HTTP/1.1 that uses the proxy settings of --use-env-proxy / NODE_USE_ENV_PROXY
  * when fetch does. `connect` reaches only connections made from here, never a proxy's side.
@@ -27,10 +41,14 @@ export function makeHttp1Dispatcher(
     ? {}
     : undefined,
 ): Undici.Dispatcher {
+  const envNoProxy = process.env.no_proxy ?? process.env.NO_PROXY;
   return proxy === undefined
     ? new undici.Agent({ ...options, allowH2: false })
     : new undici.EnvHttpProxyAgent({
         ...proxy,
+        noProxy: ensureLoopbackNoProxy(
+          typeof proxy.noProxy === "string" ? proxy.noProxy : envNoProxy,
+        ),
         ...options,
         allowH2: false,
         // ProxyAgent's connector forces h2 and ignores allowH2; replace it for HTTPS proxies.

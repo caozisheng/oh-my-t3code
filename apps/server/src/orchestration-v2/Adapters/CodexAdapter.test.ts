@@ -2716,6 +2716,56 @@ describe("CodexAdapter model, approvals, MCP & steering", () => {
     }).pipe(Effect.scoped, Effect.provide(layerAdapterTest)),
   );
 
+  it.effect("reloads a native thread on the next turn after t3-code MCP startup fails", () =>
+    Effect.gen(function* () {
+      const scenario = "t3-mcp-startup-recovery";
+      const sessions = yield* McpProviderSessions.McpProviderSessions;
+      yield* sessions.set({
+        environmentId: EnvironmentId.make("environment-t3-mcp-recovery"),
+        threadId: ThreadId.make(`thread-${scenario}`),
+        providerSessionId: `provider-session-${scenario}`,
+        providerInstanceId: ProviderInstanceId.make("codex"),
+        endpoint: "http://127.0.0.1:43123/mcp",
+        authorizationHeader: "Bearer secret-codex-token",
+        browserToolsAvailable: true,
+      });
+      const { harness, thread, controller, nativeThreadId } = yield* openCodexHarness({
+        scenario,
+      });
+      yield* controller.emitNotification("mcpServer/startupStatus/updated", {
+        threadId: nativeThreadId(),
+        name: "t3-code",
+        status: "failed",
+        error: "MCP startup failed: handshaking with MCP server failed: HTTP status 502",
+        failureReason: null,
+      });
+
+      yield* thread.turn("recover t3 mcp");
+      assert.isEmpty(harness.turnItems().filter((item) => item.type === "system_notice"));
+      assert.isEmpty(yield* sessions.startupFailures);
+
+      const resumeRequests = () =>
+        controller.requests().filter((request) => request.method === "thread/resume");
+      assert.equal(resumeRequests().length, 1);
+      const resumeParams = resumeRequests()[0]?.params as {
+        readonly config?: Record<string, unknown>;
+      };
+      assert.deepInclude(
+        (resumeParams.config?.["mcp_servers.t3-code"] as Record<string, unknown> | undefined) ?? {},
+        {
+          url: "http://127.0.0.1:43123/mcp",
+          http_headers: { Authorization: "Bearer secret-codex-token" },
+        },
+      );
+      const methods = controller.requests().map((request) => request.method);
+      assert.isBelow(methods.indexOf("thread/unsubscribe"), methods.indexOf("thread/resume"));
+      assert.isBelow(methods.indexOf("thread/resume"), methods.lastIndexOf("turn/start"));
+
+      yield* thread.turn("already recovered");
+      assert.equal(resumeRequests().length, 1);
+    }).pipe(Effect.scoped, Effect.provide(layerAdapterTest)),
+  );
+
   it.effect("stops asking for commands the user allowed for the session", () =>
     Effect.gen(function* () {
       const decisions: Array<[string, unknown]> = [];
