@@ -17,6 +17,7 @@ import { isRuntimeModeAbove, type RuntimeMode } from "@t3tools/contracts/provide
 import type { ProviderRuntimeModeLimit } from "@t3tools/contracts/server";
 import {
   type WorktreeSetupStageId,
+  type WorktreeSetupSnapshot,
   worktreeSetupStageLabel as contractsWorktreeSetupStageLabel,
 } from "@t3tools/contracts/worktreeSetup";
 import type { IdleCompactionMode } from "@t3tools/contracts/settings";
@@ -37,6 +38,19 @@ const WORKTREE_SETUP_STAGE_LABELS: Readonly<Record<string, string>> = {
 export function worktreeSetupStageLabel(id: WorktreeSetupStageId, resolve: M = mSource): string {
   const english = contractsWorktreeSetupStageLabel(id);
   return resolve(WORKTREE_SETUP_STAGE_LABELS[english] ?? english);
+}
+
+export function worktreeIsolationLabel(
+  snapshot: WorktreeSetupSnapshot | null | undefined,
+  resolve: M,
+): string | null {
+  if (snapshot?.phase !== "running") return null;
+  const current = snapshot.stages.find((stage) => stage.status === "running");
+  if (!current) return null;
+  const label = worktreeSetupStageLabel(current.id, resolve);
+  return [label, current.percent === null ? null : String(current.percent) + "%", current.detail]
+    .filter(Boolean)
+    .join(" ");
 }
 
 // Other stop reasons are an agent's own words and show as written.

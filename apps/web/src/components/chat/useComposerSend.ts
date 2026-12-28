@@ -130,6 +130,7 @@ import {
   referencedThreadContexts,
 } from "./composerSend.logic";
 import { useMultipleModelSend } from "./useMultipleModelSend";
+import { useLinkDispatchedIssue } from "./useLinkDispatchedIssue";
 import type { SideChatMessage } from "./useSideChat";
 import {
   FORK_UNAVAILABLE,
@@ -437,6 +438,7 @@ export function useComposerSend(input: ComposerSendInput) {
   });
   const setComposerDraftPrompt = useComposerDraftStore((store) => store.setPrompt);
   const clearComposerDraftContent = useComposerDraftStore((store) => store.clearComposerContent);
+  const linkDispatchedIssue = useLinkDispatchedIssue(environmentId);
   const sendToMultipleModels = useMultipleModelSend({
     environmentId,
     routeThreadKey,
@@ -910,8 +912,9 @@ export function useComposerSend(input: ComposerSendInput) {
           previewAnnotationContextReference(directAnnotation.annotation),
         ])
       : promptAtSend;
-    const replyTo =
-      useComposerDraftStore.getState().getComposerDraft(composerDraftTarget)?.replyTo ?? null;
+    const currentDraft = useComposerDraftStore.getState().getComposerDraft(composerDraftTarget);
+    const replyTo = currentDraft?.replyTo ?? null;
+    const issue = currentDraft?.issue;
     const promptForSend = withReplyReference(draftPrompt, replyTo);
     if (warnStrandedThreadContext(promptForSend, composerThreadContexts)) return;
     if (queuedRunEdit.isEditing) {
@@ -964,6 +967,7 @@ export function useComposerSend(input: ComposerSendInput) {
         composerEnvironmentContexts.length,
     });
     const feedbackCommand =
+      !issue &&
       ctxSelectedProvider === "codex" &&
       composerImages.length === 0 &&
       composerFiles.length === 0 &&
@@ -1027,6 +1031,7 @@ export function useComposerSend(input: ComposerSendInput) {
       return;
     }
     const composerHoldsOnlyText =
+      !issue &&
       composerImages.length === 0 &&
       composerFiles.length === 0 &&
       sendableComposerTerminalContexts.length === 0 &&
@@ -1072,6 +1077,7 @@ export function useComposerSend(input: ComposerSendInput) {
     }
     const threadIdForSend = activeThread.id;
     const sendSnapshot = snapshotComposerSend({
+      issue,
       prompt: promptForSend,
       images: composerImages,
       files: composerFiles,
@@ -1274,7 +1280,7 @@ export function useComposerSend(input: ComposerSendInput) {
       if (isCurrentRouteThread() && composerRef.current?.hasPendingAttachments() === true)
         return true;
       const draft = useComposerDraftStore.getState().getComposerDraft(composerDraftTarget);
-      return composerDraftContentChanged(draftBeforePreparation, draft);
+      return draft?.issue !== issue || composerDraftContentChanged(draftBeforePreparation, draft);
     };
     sendInFlightRef.current = true;
     const sendGeneration = ++composerSendGenerationRef.current;
@@ -1799,6 +1805,7 @@ export function useComposerSend(input: ComposerSendInput) {
             },
           });
         }
+        if (issue) void linkDispatchedIssue(threadIdForSend, activeProject.id, issue);
         if (checkoutPullRequestUrl) {
           linkCheckoutPullRequest(
             scopeThreadRef(environmentId, threadIdForSend),

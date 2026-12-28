@@ -16,6 +16,7 @@ export function composerDraftContentChanged(
     left.length === right.length && left.every((item, index) => item.id === right[index]?.id);
   return (
     before.prompt !== after.prompt ||
+    before.issue !== after.issue ||
     !sameIds(before.images, after.images) ||
     before.images.some((image, index) => image.file !== after.images[index]?.file) ||
     !sameIds(before.files, after.files) ||

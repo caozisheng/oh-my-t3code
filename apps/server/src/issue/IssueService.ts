@@ -91,7 +91,13 @@ class DetailRead implements Equal.Equal {
 
 /** One issue as one tracker account sees it; the host's credential is the server's own. */
 function detailCacheKey(project: ProjectTrackerBinding, key: string, brief: boolean): string {
-  return [project.tracker, project.host, project.accountId ?? "", project.scope, key]
+  return [
+    project.tracker,
+    project.sourceOrigin ?? project.host,
+    project.accountId ?? "",
+    project.scope,
+    key,
+  ]
     .map((part) => part.toLowerCase())
     .concat(brief ? "brief" : [])
     .join(" ");
@@ -114,6 +120,7 @@ export function trackerDetail(error: IssueTrackerError): string {
 
 /** One project's resolved tracker: which driver, where it is served from, and its container. */
 interface ProjectTrackerBinding {
+  readonly sourceOrigin?: string;
   readonly tracker: IssueTrackerKind;
   readonly host: string;
   readonly scope: string;
@@ -350,6 +357,18 @@ const make = Effect.gen(function* () {
             (project) => !filter.excludeProjectIds?.includes(project.id),
           );
           if (shells.length === 0) return [];
+          const hosts = yield* registry.hosts;
+          const sources = sourceControlDefinitions.definitions.flatMap(({ kind, issueSources }) =>
+            issueSources && hosts[kind]
+              ? [
+                  {
+                    tracker: IssueTrackerKind.make(kind),
+                    parse: issueSources.parse,
+                    saved: issueSources.read(hosts[kind]),
+                  },
+                ]
+              : [],
+          );
           // One read per listing, not per project, and never cached so Settings changes apply.
           const bound = yield* bindings.list(filter.projectId).pipe(
             // A failed read is not an unbound project: that would list the git host's issues alone.
@@ -366,9 +385,34 @@ const make = Effect.gen(function* () {
             shells,
             (project) =>
               resolveProjectTracker(project, bound.get(project.id)).pipe(
-                Effect.map((candidates) =>
-                  candidates.map((candidate) => ({ project, ...candidate })),
-                ),
+                Effect.map((candidates) => {
+                  const result = candidates.map((candidate: ProjectTrackerBinding) => ({
+                    project,
+                    ...candidate,
+                  }));
+                  for (const source of sources) {
+                    const seen = new Set(
+                      result.filter((entry) => entry.tracker === source.tracker).map(listCursorKey),
+                    );
+                    for (const value of source.saved[project.id] ?? []) {
+                      const parsed = source.parse(value);
+                      if (!parsed) continue;
+                      const entry = {
+                        project,
+                        tracker: source.tracker,
+                        scope: parsed.scope,
+                        host: new URL(parsed.origin).host,
+                        sourceOrigin: parsed.origin,
+                        accountId: null,
+                      };
+                      const key = listCursorKey(entry);
+                      if (seen.has(key)) continue;
+                      seen.add(key);
+                      result.push(entry);
+                    }
+                  }
+                  return result;
+                }),
               ),
             { concurrency: SCOPE_CONCURRENCY },
           );
@@ -400,7 +444,13 @@ const make = Effect.gen(function* () {
               else counted.projectIds.add(candidate.project.id);
               continue;
             }
-            supported.push({ ...candidate, api: asIssueTrackerAccount(api, candidate.accountId) });
+            const scoped = candidate.sourceOrigin
+              ? (api.forOrigin?.(candidate.sourceOrigin) ?? api)
+              : api;
+            supported.push({
+              ...candidate,
+              api: asIssueTrackerAccount(scoped, candidate.accountId),
+            });
           }
           return { supported, unimplemented };
         }),
@@ -476,7 +526,11 @@ const make = Effect.gen(function* () {
           if (served === undefined) {
             return yield* new IssueUnavailableError({ reason: "tracker-unsupported" });
           }
-          return { ...served, scope, writable: own !== undefined };
+          return {
+            ...served,
+            scope,
+            writable: own !== undefined && own.sourceOrigin === undefined,
+          };
         }),
       ),
     );
@@ -1028,7 +1082,7 @@ const make = Effect.gen(function* () {
         const served = {
           ...lender,
           scope: own === undefined ? link.scope : lender.scope,
-          writable: own !== undefined,
+          writable: own !== undefined && own.sourceOrigin === undefined,
         };
         const resolved = {
           projectId: lender.project.id,

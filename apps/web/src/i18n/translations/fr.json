@@ -13385,5 +13385,15 @@
   "ffe2543835965fb9": ["Mise à jour de ", ["provider"], "…"],
   "fff08167428f5fd4": ["Expliquer cette ", ["term", "select", { "cr": "demande de modification", "mr": "MR", "other": "PR" }]],
   "fff4e0dabbb7668d": "Nouveau fil dans le groupe",
-  "fffe0c4762768026": "Tout réinitialiser"
+  "fffe0c4762768026": "Tout réinitialiser",
+  "089f27069bfa3f5e": "Retirer la référence au ticket",
+  "81ece043b6b52b83": "Lancer la tâche",
+  "ffdd61bbecb6dbd7": "Sources des tickets",
+  "0d7497fd23be28c2": "Utilisez une URL de projet se terminant par /-/issues, sans identifiants ni filtres.",
+  "64af58bfb36a2f2c": "URL des tickets GitLab",
+  "70362b554b8cada7": "Consultez et distribuez les tickets d’autres dépôts en lecture seule.",
+  "269063f8f3c4f8db": "URL des tickets GitLab",
+  "883413a7d988cb07": "Une URL par ligne. Les doublons sont ignorés.",
+  "53fd6f1a8ec47a28": "Déjà ajoutée",
+  "110fa357a11f824b": "Lis cette issue et les échanges, réalise le travail demandé et résume le résultat et la façon dont tu l’as vérifié."
 }

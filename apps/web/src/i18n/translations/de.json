@@ -13580,5 +13580,15 @@
   "ffe2543835965fb9": [["provider"], " wird aktualisiert…"],
   "fff08167428f5fd4": [["term", "select", { "cr": "Diese Änderungsanfrage erklären", "mr": "Diesen MR erklären", "other": "Diesen PR erklären" }]],
   "fff4e0dabbb7668d": "Neuer Thread in Gruppe",
-  "fffe0c4762768026": "Alle zurücksetzen"
+  "fffe0c4762768026": "Alle zurücksetzen",
+  "089f27069bfa3f5e": "Issue-Verweis entfernen",
+  "81ece043b6b52b83": "Aufgabe starten",
+  "ffdd61bbecb6dbd7": "Issue-Quellen",
+  "0d7497fd23be28c2": "Verwende eine Projekt-URL mit der Endung /-/issues ohne Zugangsdaten oder Filter.",
+  "64af58bfb36a2f2c": "GitLab-Issues-URL",
+  "70362b554b8cada7": "Issues aus weiteren Repositorys anzeigen und verteilen. Der Zugriff ist schreibgeschützt.",
+  "269063f8f3c4f8db": "GitLab-Issues-URL",
+  "883413a7d988cb07": "Eine URL pro Zeile. Duplikate werden übersprungen.",
+  "53fd6f1a8ec47a28": "Bereits hinzugefügt",
+  "110fa357a11f824b": "Lies dieses Issue und die Diskussion dazu, erledige die angeforderte Arbeit und fasse das Ergebnis und deine Überprüfung zusammen."
 }

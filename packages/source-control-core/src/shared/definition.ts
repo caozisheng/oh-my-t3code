@@ -464,6 +464,14 @@ export interface SourceControlDefinition {
     readonly sha: string;
     readonly path: string;
   }) => string | null;
+  readonly issueSources?: {
+    readonly parse: (
+      value: string,
+    ) => { readonly origin: string; readonly scope: string; readonly url: string } | null;
+    readonly read: (
+      fields: Readonly<Record<string, unknown>> | undefined,
+    ) => Readonly<Record<string, ReadonlyArray<string>>>;
+  };
   readonly settings?: SourceControlHostSettingsSchema;
 }
 

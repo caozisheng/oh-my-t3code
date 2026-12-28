@@ -12,12 +12,16 @@ import {
   type StandaloneIssueTrackerApi,
 } from "@t3tools/source-control-core/server/IssueTracker";
 
+import type { ServerSettings } from "@t3tools/contracts/settings";
+import { IssueOperationError } from "@t3tools/contracts/issue";
+import { ServerSettingsService } from "../serverSettings.ts";
 import * as BuiltInDrivers from "../sourceControl/builtInDrivers.ts";
 import * as IssueTrackerHostLive from "./IssueTrackerHostLive.ts";
 
 export class IssueTrackerRegistry extends Context.Service<
   IssueTrackerRegistry,
   {
+    readonly hosts: Effect.Effect<ServerSettings["sourceControlHosts"], IssueOperationError>;
     /** Null for a kind with no implementation, which the service reports as unsupported. */
     readonly get: (kind: IssueTrackerKind) => Effect.Effect<IssueTrackerApi | null>;
     /** The trackers a user connects with a credential of their own, in registration order. */
@@ -29,9 +33,11 @@ export class IssueTrackerRegistry extends Context.Service<
 /** Exported for tests, which stand a registry up from trackers they supply themselves. */
 export function fromTrackers(
   trackers: ReadonlyArray<IssueTrackerApi>,
+  hosts: ServerSettings["sourceControlHosts"] = {},
 ): IssueTrackerRegistry["Service"] {
   const byKind = new Map(trackers.map((tracker) => [tracker.kind, tracker]));
   return {
+    hosts: Effect.succeed(hosts),
     get: (kind) => Effect.succeed(byKind.get(kind) ?? null),
     standalone: Effect.succeed(trackers.filter(isStandaloneIssueTracker)),
     standaloneKinds: trackers.filter(isStandaloneIssueTracker).map((tracker) => tracker.kind),
@@ -45,6 +51,7 @@ const STANDALONE_TRACKERS = new Map([
 ]);
 
 const make = Effect.gen(function* () {
+  const settings = yield* ServerSettingsService;
   const drivers = yield* BuiltInDrivers.SourceControlDrivers;
   const standaloneKinds = [...STANDALONE_TRACKERS.keys()];
   const trackers = yield* Cache.makeWith(
@@ -57,6 +64,17 @@ const make = Effect.gen(function* () {
     },
   );
   return IssueTrackerRegistry.of({
+    hosts: settings.getSettings.pipe(
+      Effect.map((current) => current.sourceControlHosts),
+      Effect.mapError(
+        (cause) =>
+          new IssueOperationError({
+            operation: "listProjects",
+            detail: "Could not read issue sources.",
+            cause,
+          }),
+      ),
+    ),
     get: Effect.fn("IssueTrackerRegistry.get")((kind) =>
       STANDALONE_TRACKERS.has(kind)
         ? Cache.get(trackers, kind)

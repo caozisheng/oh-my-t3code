@@ -87,6 +87,7 @@ import {
   type ComposerFileAttachment,
   type ComposerImageAttachment,
   type DraftId,
+  type DraftIssue,
   type DraftThreadState,
 } from "../composerDraftStore";
 import * as Schema from "effect/Schema";
@@ -1473,6 +1474,7 @@ export function makeModelDisabledReason(
 
 /** What the composer held when the user pressed send, after a direct annotation merged in. */
 export interface ComposerSendContents {
+  readonly issue?: DraftIssue | undefined;
   readonly prompt: string;
   readonly images: ReadonlyArray<ComposerImageAttachment>;
   readonly files: ReadonlyArray<ComposerFileAttachment>;
@@ -1514,7 +1516,15 @@ export function snapshotComposerSend(contents: ComposerSendContents) {
     threadContexts: [...contents.threadContexts],
     environmentContexts: [...contents.environmentContexts],
     replyTo: contents.replyTo,
-    messageText,
+    ...(contents.issue ? { issue: contents.issue } : {}),
+    messageText: contents.issue
+      ? [
+          messageText,
+          `${contents.issue.scope} ${contents.issue.displayKey} · ${contents.issue.title}\n${contents.issue.url}`,
+        ]
+          .filter(Boolean)
+          .join("\n\n")
+      : messageText,
     /** What a failed send puts back in the composer: the reply returns above it, not in the text. */
     draftText: contents.replyTo
       ? trimMessageText(

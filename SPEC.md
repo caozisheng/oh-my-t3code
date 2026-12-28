@@ -328,8 +328,14 @@ mid-chat worktree isolation.
 
 Confirmation closes the dialog or sheet as soon as the request starts. The client
 tracks preparation by environment and thread, so navigation leaves the request
-running and returning to that thread restores its progress. During preparation,
-the draft stays editable and the affected thread pauses sending to avoid routing
+running and returning to that thread restores its progress. While a move is
+pending, clients subscribe to its latest project check, fetch, checkout, submodule
+and setup-script stages. Checkout percentages come from Git. Move progress is
+isolated from retained launch snapshots and launch cancellation. The move ends
+when the workspace is bound and script startup has been handled, without waiting
+for the script to exit.
+
+During preparation the draft stays editable. The affected thread pauses sending to avoid routing
 a turn to the old checkout. Other conversations keep their send controls.
 The pending state clears when the request settles, and a failed setup script has
 its own warning when the checkout is already ready.
@@ -399,6 +405,26 @@ Pull request lists and details and issue details load on
 demand, so opening a thread does not load those panels before they are needed.
 Public forge pull request links remain on their own host even inside self-hosted
 projects.
+
+Web and desktop can dispatch an issue from its row or details into a normal
+new-thread draft. Dispatch fills an empty composer with an editable, localized
+request to address the issue and report the results and verification. Changing
+the interface language updates unchanged suggestions in unsent issue drafts,
+including drafts outside the current view. Edited text stays as written. Removing
+the issue clears the unchanged suggestion and preserves edited instructions.
+The sidebar identifies drafts by issue key and title until the suggestion is
+edited. The reference keeps the source environment and project for viewing
+the issue as the user changes the execution target. The
+usual project defaults and workspace choices apply. Opening the draft starts
+no work and makes no tracker changes.
+
+Sending includes the issue scope, key, title and URL alongside the user's
+instructions. Each successful launch independently requests a thread link on
+the execution server. A failed link must not retry the launch. Project IDs
+are local to a server, so a different execution server reads through its own
+target project. Issue details match visible loaded threads across environments
+by tracker identity without broadcasting the issue to other servers.
+
 Thread details expose Repositories as an independent visibility choice. Existing
 Git actions preferences seed its initial visibility; later changes to Git actions
 preserve the repository section's visibility. Todo and Specs remain available.
@@ -412,6 +438,13 @@ when the relay reports that the environment has reached its limit.
 Linked GitLab issues refresh their summaries in bounded batches without loading
 each issue's discussion. Opening an issue still loads its full details on demand;
 self-hosted HTTP protocol and port resolution continue to apply to both paths.
+GitLab settings can add read-only project issue list URLs to an environment.
+The GitLab provider row expands to show sources grouped by project. Adding several URLs previews new repositories and skips duplicates. Removal is confirmed per project. Each project retains its own list alongside
+automatic bindings. Sources use the URL's scheme, authority and nested namespace,
+deduplicate within the visible projects, and never grant write access. For an
+explicit port, a bare hostname login is reused only if its configured API
+authority and protocol match. Removing a URL ends that binding on the next read.
+
 For SSH remotes, the GitLab CLI uses the saved login's API endpoint without
 carrying the SSH port into API calls. Explicit API addresses keep their ports.
 The issue list skips inactive connections when another source is connected,

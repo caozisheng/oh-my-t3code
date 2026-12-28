@@ -312,6 +312,7 @@ export class GitLabCli extends Context.Service<
       readonly host?: string | undefined;
       readonly apiProtocol?: "http" | "https" | undefined;
       readonly inferApiProtocolFromRemote?: boolean | undefined;
+      readonly configuredIssueSource?: boolean;
       /** A host named in the arguments instead of through `host`. See `ENVIRONMENT_TOKEN_VARIABLES`. */
       readonly callerNamedHost?: string | undefined;
       readonly args: ReadonlyArray<string>;
@@ -572,6 +573,32 @@ export const make = Effect.gen(function* () {
   const environment = yield* HostProcess.Environment;
   const defaultGitLabHost = defaultHost(environment);
   const defaultHostname = defaultGitLabHost.replace(/:\d+$/, "");
+  // glab may store an SSH login under the bare hostname with a different HTTP API port.
+  // Only select that login if its configured endpoint matches the entire source origin.
+  const issueLogins = yield* Cache.makeWith(
+    (origin: string) =>
+      Effect.gen(function* () {
+        const url = new URL(origin);
+        if (!url.port) return url.host;
+        const config = (name: string) =>
+          process
+            .run({
+              operation: "GitLabCli.issueLogin",
+              command: "glab",
+              args: ["config", "get", name, "--host", url.hostname],
+              cwd: ".",
+              timeoutMs: 3000,
+              maxOutputBytes: 2048,
+            })
+            .pipe(
+              Effect.map((result) => result.stdout.trim().toLowerCase()),
+              Effect.orElseSucceed(() => ""),
+            );
+        if ((yield* config("api_host")) !== url.host) return url.host;
+        return (yield* config("api_protocol")) + ":" === url.protocol ? url.hostname : url.host;
+      }),
+    { capacity: 64, timeToLive: () => Duration.minutes(1) },
+  );
   const remoteApiProtocols = yield* Cache.makeWith(
     (key: string) => {
       const separator = key.indexOf("\0");
@@ -652,6 +679,10 @@ export const make = Effect.gen(function* () {
       apiProtocolOf(input.callerNamedHost) ??
       apiProtocolOf(input.host) ??
       inferredApiHost?.protocol;
+    const loginHost =
+      input.configuredIssueSource && input.host
+        ? yield* Cache.get(issueLogins, input.host)
+        : apiHost;
     const namedHosts = [apiHost, input.host, input.callerNamedHost, inferredApiHost?.host].filter(
       (host) => host !== undefined,
     );
@@ -679,7 +710,7 @@ export const make = Effect.gen(function* () {
           ...(apiHost === undefined
             ? {}
             : {
-                GITLAB_HOST: apiHost,
+                GITLAB_HOST: loginHost ?? apiHost,
                 GITLAB_API_HOST: apiProtocol === undefined && !/:\d+$/.test(apiHost) ? "" : apiHost,
               }),
           ...(apiProtocol == null ? {} : { API_PROTOCOL: apiProtocol }),

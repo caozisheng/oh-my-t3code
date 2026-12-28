@@ -22,6 +22,7 @@ import {
 import { isLocalEnvironmentDisabled } from "../../localEnvironment";
 import { usePrimaryEnvironmentId } from "../../state/environments";
 import { useRightPanelStore } from "~/rightPanelStore";
+import { ComposerIssue } from "./ComposerIssue";
 import {
   importPastedComposerText,
   type PastedComposerClipboard,
@@ -3556,6 +3557,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   const replyTo = composerDraft?.replyTo ?? null;
   // A send waits for compressing images, so they count as attached.
   const holdsNoAttachedContext =
+    !composerDraft.issue &&
     composerImages.length + composerFiles.length + allPreparingComposerImages.length === 0 &&
     composerSendState.sendableTerminalContexts.length === 0 &&
     composerPreviewAnnotations.length === 0 &&
@@ -5354,6 +5356,13 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                     onRemove={onRemoveEditingQueuedAttachment}
                   />
                 )}
+                {!isComposerCollapsedMobile && composerDraft.issue ? (
+                  <ComposerIssue
+                    issue={composerDraft.issue}
+                    target={composerDraftTarget}
+                    threadRef={routeThreadRef}
+                  />
+                ) : null}
                 {composerAttachmentMediaRow}
                 {composerAttachmentFileList}
               </div>

@@ -38,6 +38,11 @@ import {
   type OrchestrationV2ThreadLaunchInput,
 } from "@t3tools/contracts/orchestrationV2";
 import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import {
+  pendingWorktreeSetupStage,
+  type WorktreeSetupSubscribeInput,
+  type WorktreeSetupSnapshot,
+} from "@t3tools/contracts/worktreeSetup";
 import { WS_METHODS } from "@t3tools/contracts/rpc";
 import {
   COMPOSER_CONTEXT_CLIPBOARD_MIME,
@@ -430,6 +435,40 @@ it("keeps the chat available while creating a worktree from an existing thread",
   const other = threadWithHistory("other-thread", 1);
   using _environment = installFakeEnvironment([thread, other]);
   const request = Promise.withResolvers<void>();
+  const checkout = Promise.withResolvers<void>();
+  using _progress = answerRpc(
+    WS_METHODS.subscribeWorktreeSetup,
+    (input: WorktreeSetupSubscribeInput) => {
+      if (!input.isolation || input.threadId !== thread.id) return Stream.never;
+      return Stream.fromEffect(Effect.promise(() => checkout.promise)).pipe(
+        Stream.map((): WorktreeSetupSnapshot => ({
+          threadId: thread.id,
+          phase: "running",
+          startedAt: "2026-01-01T00:00:00.000Z",
+          endedAt: null,
+          branch: "t3/test",
+          baseRef: "main",
+          worktreePath: null,
+          setupScript: null,
+          error: null,
+          sequence: 3,
+          stages: [
+            { ...pendingWorktreeSetupStage("check-project"), status: "done" },
+            { ...pendingWorktreeSetupStage("fetch"), status: "done" },
+            {
+              ...pendingWorktreeSetupStage("checkout"),
+              status: "running",
+              startedAt: "2026-01-01T00:00:00.000Z",
+              percent: 42,
+            },
+            pendingWorktreeSetupStage("submodules"),
+            pendingWorktreeSetupStage("setup-script"),
+          ],
+        })),
+        Stream.concat(Stream.never),
+      );
+    },
+  );
   using _isolate = answerRpc(WS_METHODS.threadsIsolateWorktree, () =>
     Effect.promise(() => request.promise).pipe(
       Effect.as({ worktreePath: "/workspace/isolate", setupError: null }),
@@ -454,8 +493,10 @@ it("keeps the chat available while creating a worktree from an existing thread",
     const dialog = page.getByRole("dialog");
     await dialog.getByRole("button", { name: "Create worktree" }).click();
     await expect.element(dialog).not.toBeInTheDocument();
-    const status = page.getByRole("status").filter({ hasText: "Preparing worktree" });
-    await expect.element(status).toBeVisible();
+    await expect.element(page.getByText("Preparing worktree", { exact: true })).toBeVisible();
+    checkout.resolve();
+    const status = page.getByRole("status").filter({ hasText: "Check out files" });
+    await expect.element(status.getByText("42%", { exact: true })).toBeVisible();
     await userEvent.click(editor);
     await insertText("Keep editing");
     await userEvent.keyboard("{Enter}");
@@ -464,13 +505,14 @@ it("keeps the chat available while creating a worktree from an existing thread",
     await router.navigate({ to: `/${ENVIRONMENT_ID}/${other.id}` });
     await expect.element(status).not.toBeInTheDocument();
     await router.navigate({ to: `/${ENVIRONMENT_ID}/${thread.id}` });
-    await expect.element(status).toBeVisible();
+    await expect.element(status.getByText("42%", { exact: true })).toBeVisible();
     await expect.element(editor).toHaveTextContent("Keep editing");
 
     request.resolve();
     await expect.element(status).not.toBeInTheDocument();
     await expect.element(page.getByText("Thread workspace updated", { exact: true })).toBeVisible();
   } finally {
+    checkout.resolve();
     request.resolve();
   }
 });

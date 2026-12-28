@@ -140,6 +140,9 @@ import {
 import { environmentPresentations } from "../../state/environments.ts";
 import { projectEnvironment } from "../../state/projects.ts";
 import { appAtomRegistry } from "../../state/registry.ts";
+import { worktreeIsolationLabel } from "@t3tools/client-runtime/contract-labels";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import { vcsEnvironment } from "../../state/vcs.ts";
 import { worktreeIsolationPendingAtom } from "@t3tools/client-runtime/state/projects";
 import { preferencesAtom, savePreferences } from "../../state/preferences.ts";
 import { getNativeVoice } from "../../state/voice.ts";
@@ -495,6 +498,23 @@ function ComposerNotice(props: {
         </Pressable>
       ) : null}
     </View>
+  );
+}
+
+function WorktreeIsolationProgress({ threadRef }: { readonly threadRef: ScopedThreadRef }) {
+  const m = useMessages();
+  const theme = useTheme();
+  const query = useAtomValue(
+    vcsEnvironment.worktreeSetup({
+      environmentId: threadRef.environmentId,
+      input: { threadId: threadRef.threadId, isolation: true },
+    }),
+  );
+  return (
+    <Text fontSize={13} color={theme.muted} layout={{ paddingLeft: 16, paddingRight: 16 }}>
+      {worktreeIsolationLabel(AsyncResult.isSuccess(query) ? query.value : null, m) ??
+        m(msg("Preparing worktree"))}
+    </Text>
   );
 }
 
@@ -2037,11 +2057,7 @@ export const Composer = memo(function Composer(props: {
           {message}
         </Text>
       )}
-      {isolatingWorktree ? (
-        <Text fontSize={13} color={theme.muted} layout={{ paddingLeft: 16, paddingRight: 16 }}>
-          {m(msg("Preparing worktree"))}
-        </Text>
-      ) : null}
+      {isolatingWorktree ? <WorktreeIsolationProgress threadRef={props.threadRef} /> : null}
       <ComposerSurface radius={pillRadius}>
         {showAttachmentStrip ? (
           <View layout={{ paddingLeft: 14, paddingRight: 14, paddingTop: 12, paddingBottom: 2 }}>

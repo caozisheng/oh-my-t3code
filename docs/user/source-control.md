@@ -109,10 +109,14 @@ The Pull requests page displays stack layer positions and navigation:
 
 ## Issues
 
+For multi-repository projects, open **Settings > Source control > GitLab** on the environment that can access the repositories. Expand the GitLab row and choose **Add source**. Select a project and paste one GitLab project Issues URL per line (for example, `https://gitlab.example.com/group/subgroup/project/-/issues`). Review the repositories and choose **Add**. Refresh **Issues**. These extra sources are read-only and can be dispatched to a new thread. To stop listing a source, select the remove button beside the repository in its project and confirm **Remove**. This does not remove automatically detected repositories.
+
 Open **Issues** from the sidebar utility row or **Open issues** in the command palette to browse, filter, search, save views, comment, edit, and transition issues across GitHub, GitLab, Azure DevOps, Forgejo, Linear, and Jira Cloud.
 
 - **Linear**: Connect an API key in **Settings → Source control & issues** and bind one or more teams per project (supports multiple Linear accounts). Agents file new issues in the first bound team unless another is named. An issue linked by its full URL needs no binding: any thread, No project threads included, can open and change an issue from a connected workspace, as far as your Linear account allows.
 - **Jira Cloud**: Connect your site (`yourteam.atlassian.net`), account email, and an [API token](https://id.atlassian.com/manage-profile/security/api-tokens) in **Settings → Source control & issues**, then bind Jira projects (supports multiple Jira sites and accounts). Issues move along their workflow's transitions; reactions and linked pull requests are not available, and new issues are filed as a Task. On a Jira Service Management issue, a comment is an **Internal note** the customer never sees unless you switch it to **Reply to customer** before sending.
+- On web and desktop, choose **Dispatch task** in the issue header or right-click the issue in the list. The new thread opens in the issue's project. You can switch projects, choose a worktree and model, and add instructions before sending. Click the issue card to read it or remove it to start an ordinary conversation.
+- Sending with the card includes the issue title, key, scope and link. The agent needs tracker access on the selected machine to read the full discussion. Each new thread is linked after it starts. **Linked threads** in issue details also shows matching threads loaded from other connected machines. Dispatch leaves the issue's state and assignees unchanged.
 - **Link to threads**: Click **Link to this thread** on an issue beside a thread (or let agents call `link_issue`) to track it in **Linked items**.
 - Remote issue writes require the `source-control:write` scope.
 

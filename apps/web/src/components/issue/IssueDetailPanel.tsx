@@ -35,6 +35,7 @@ import {
   CheckIcon,
   ChevronDownIcon,
   ExternalLinkIcon,
+  SquarePenIcon,
   TagIcon,
   UserPlusIcon,
   UsersIcon,
@@ -44,6 +45,7 @@ import { useContext, useLayoutEffect, useRef, useState, type ReactNode } from "r
 import { flushSync } from "react-dom";
 
 import { RefreshIcon } from "~/components/ui/refresh-icon";
+import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { preloadPullRequestDetailPanel } from "~/components/chat/rightPanelSurfacePreload";
 import { useFormattingLocale } from "~/i18n/I18nProvider";
 
@@ -86,7 +88,8 @@ import {
 } from "../pullRequest/pullRequestPresentation";
 import { IssueCommentComposer } from "./IssueCommentComposer";
 import { IssueDetailGhost } from "./IssueDetailGhost";
-import { IssueThreadLinks } from "./IssueThreadLinks";
+import { IssueThreadLinks, LinkedIssueThreads } from "./IssueThreadLinks";
+import { useDispatchIssue } from "./useDispatchIssue";
 import { WorkflowRunsAbout } from "../workflows/WorkflowRunsAbout";
 import { ReactionBar } from "../pullRequest/PullRequestReactions";
 import { PullRequestsUnavailableState } from "../pullRequest/PullRequestsUnavailableState";
@@ -472,6 +475,7 @@ export function IssueDetailPanel({
   const locale = useFormattingLocale();
   const detailAtom = issueEnvironment.detail({ environmentId, input: reference });
   const detailQuery = useEnvironmentQuery(detailAtom);
+  const dispatchIssue = useDispatchIssue(environmentId);
   const registry = useContext(RegistryContext);
   const [pager] = useState(() => createIssueCommentPager(detailAtom));
   const { comments, nextCursor, loadingOlder, canLoadOlder } = useAtomValue(pager.view);
@@ -727,7 +731,7 @@ export function IssueDetailPanel({
         )}
         data-pull-request-summary-scroll
       >
-        <div className="px-4 pb-1">
+        <div className="@container/issue-header px-4 pb-1">
           <PullRequestDetailTitleRow className="h-7 gap-1 text-sm sm:text-xs">
             <span className="min-w-0 truncate font-medium text-muted-foreground">
               {detail.scope}
@@ -746,6 +750,22 @@ export function IssueDetailPanel({
             </InlineButton>
             <span className="flex-1" />
             {stateControl}
+            {dispatchIssue ? (
+              <SharedTooltipTrigger
+                label={gt`Dispatch task`}
+                render={
+                  <Button
+                    size="xs"
+                    variant="outline"
+                    aria-label={gt`Dispatch task`}
+                    onClick={() => void dispatchIssue(detail)}
+                  />
+                }
+              >
+                <SquarePenIcon aria-hidden className="size-3.5" />
+                <span className="hidden @min-[22rem]/issue-header:inline">{gt`Dispatch task`}</span>
+              </SharedTooltipTrigger>
+            ) : null}
             <IssueThreadLinks
               key={`${environmentId}:${detail.url}`}
               environmentId={environmentId}
@@ -861,6 +881,7 @@ export function IssueDetailPanel({
             )}
           </PullRequestMetaLine>
 
+          <LinkedIssueThreads issue={detail} />
           <WorkflowRunsAbout item={workflowRunsAboutIssue(reference, detail)} />
         </div>
 
