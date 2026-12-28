@@ -1,5 +1,5 @@
 import type { ScopedThreadRef } from "@t3tools/contracts/environment";
-import { useGT } from "gt-react";
+import { useGT, useMessages } from "gt-react";
 import { XIcon } from "lucide-react";
 import {
   type ComposerThreadTarget,
@@ -7,7 +7,7 @@ import {
   useComposerDraftStore,
 } from "~/composerDraftStore";
 import { useRightPanelStore } from "~/rightPanelStore";
-import { issueTrackerPresentation } from "../issue/issuePresentation";
+import { ISSUE_DISPATCH_PROMPT, issueTrackerPresentation } from "../issue/issuePresentation";
 import { Button } from "../ui/button";
 
 export function ComposerIssue({
@@ -20,6 +20,7 @@ export function ComposerIssue({
   threadRef: ScopedThreadRef;
 }) {
   const gt = useGT();
+  const m = useMessages();
   const { Icon } = issueTrackerPresentation(issue.tracker);
   return (
     <div className="mb-2 flex w-fit max-w-full items-center gap-1 rounded-lg border bg-muted/40 pr-1">
@@ -43,7 +44,13 @@ export function ComposerIssue({
         size="icon-xs"
         variant="ghost"
         aria-label={gt`Remove issue reference`}
-        onClick={() => useComposerDraftStore.getState().setIssue(target, undefined)}
+        onClick={() => {
+          const store = useComposerDraftStore.getState();
+          if (store.getComposerDraft(target)?.prompt === m(ISSUE_DISPATCH_PROMPT)) {
+            store.setPrompt(target, "");
+          }
+          store.setIssue(target, undefined);
+        }}
       >
         <XIcon aria-hidden className="size-3.5" />
       </Button>

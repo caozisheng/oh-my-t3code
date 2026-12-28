@@ -5,6 +5,7 @@ import type { IssueListEntry } from "@t3tools/contracts/issue";
 import { msg, useMessages } from "gt-react";
 import { useNewThreadHandler } from "~/hooks/useHandleNewThread";
 import { useEnvironmentScope } from "~/state/session";
+import { ISSUE_DISPATCH_PROMPT } from "./issuePresentation";
 import { toastManager } from "../ui/toast";
 
 export function useDispatchIssue(environmentId: EnvironmentId) {
@@ -14,6 +15,7 @@ export function useDispatchIssue(environmentId: EnvironmentId) {
   if (!allowed) return null;
   return ({ projectId, tracker, host, scope, key, displayKey, title, url }: IssueListEntry) =>
     newThread(scopeProjectRef(environmentId, projectId), {
+      prompt: m(ISSUE_DISPATCH_PROMPT),
       issue: { environmentId, projectId, tracker, host, scope, key, displayKey, title, url },
     }).catch(() => {
       toastManager.add({ type: "error", title: m(msg("T3 Code could not open a new thread.")) });

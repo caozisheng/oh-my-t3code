@@ -12801,5 +12801,6 @@
   "70362b554b8cada7": "View and dispatch issues from additional repositories. Access is read-only.",
   "269063f8f3c4f8db": "GitLab Issues URL",
   "883413a7d988cb07": "One URL per line. Duplicates are skipped.",
-  "53fd6f1a8ec47a28": "Already added"
+  "53fd6f1a8ec47a28": "Already added",
+  "110fa357a11f824b": "Read this issue and the discussion, complete the requested work, and summarize the outcome and how you verified it."
 }

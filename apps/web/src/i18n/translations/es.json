@@ -13335,5 +13335,6 @@
   "70362b554b8cada7": "Consulta y asigna incidencias de otros repositorios. Acceso de solo lectura.",
   "269063f8f3c4f8db": "URL de incidencias de GitLab",
   "883413a7d988cb07": "Una URL por línea. Se omiten los duplicados.",
-  "53fd6f1a8ec47a28": "Ya añadida"
+  "53fd6f1a8ec47a28": "Ya añadida",
+  "110fa357a11f824b": "Lee este issue y la conversación, realiza el trabajo solicitado y resume el resultado y cómo lo verificaste."
 }

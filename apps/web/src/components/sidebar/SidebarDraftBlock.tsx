@@ -21,6 +21,7 @@ import { cn } from "~/lib/utils";
 import { markdownProseDirection, textDirection } from "~/textDirection";
 import { useTerminalLabelsByThreadKey } from "~/state/terminalSessions";
 import { resolveSidebarRowAccessibility, setFileDragActive } from "../Sidebar.logic";
+import { ISSUE_DISPATCH_PROMPT } from "../issue/issuePresentation";
 import { usePendingKeyOwners } from "../chat/pendingKeys";
 import { makeWorkspaceFileDropHandlers } from "../chat/workspaceFileDrop";
 import { ProjectFavicon, type ProjectFaviconProject } from "../ProjectFavicon";
@@ -171,7 +172,8 @@ const SidebarDraftRow = memo(function SidebarDraftRow(props: {
     composer.previewAnnotations.length +
     composer.reviewComments.length;
   const preview =
-    promptPreview.length > 0
+    promptPreview.length > 0 &&
+    (!props.composer?.issue || composer.prompt !== resolve(ISSUE_DISPATCH_PROMPT))
       ? promptPreview
       : props.composer?.issue
         ? `${props.composer.issue.displayKey} ${props.composer.issue.title}`

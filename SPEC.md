@@ -407,8 +407,12 @@ Public forge pull request links remain on their own host even inside self-hosted
 projects.
 
 Web and desktop can dispatch an issue from its row or details into a normal
-new-thread draft. The removable reference keeps the source environment and
-project for viewing the issue as the user changes the execution target. The
+new-thread draft. Dispatch fills an empty composer with an editable, localized
+request to address the issue and report the results and verification. Removing
+the issue clears the unchanged suggestion and preserves edited instructions.
+The sidebar identifies drafts by issue key and title until the suggestion is
+edited. The reference keeps the source environment and project for viewing
+the issue as the user changes the execution target. The
 usual project defaults and workspace choices apply. Opening the draft starts
 no work and makes no tracker changes.
 
