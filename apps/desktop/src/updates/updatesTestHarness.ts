@@ -11,6 +11,8 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as HttpClient from "effect/http/HttpClient";
 import * as HttpClientResponse from "effect/http/HttpClientResponse";
+import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
+
 import * as DesktopAlwaysOn from "../backend/DesktopAlwaysOn.ts";
 import * as DesktopBackendPool from "../backend/DesktopBackendPool.ts";
 import * as DesktopConfig from "../app/DesktopConfig.ts";
@@ -46,6 +48,10 @@ export interface UpdatesHarnessOptions {
   readonly platform?: NodeJS.Platform;
   readonly packageType?: string | undefined;
   readonly appUpdateYml?: string;
+  /** Whether `dpkg --search` finds the running executable. */
+  readonly dpkgSearchFinds?: boolean;
+  /** dpkg's file list for the t3code package. /opt links to /srv/opt, where the app runs. */
+  readonly dpkgFileList?: string;
   readonly extractedAppImage?: boolean;
   readonly installRecord?: string | undefined;
   readonly policy?: DesktopUpdatePolicy.UpdatePolicy;
@@ -287,6 +293,10 @@ export function makeHarness(options: UpdatesHarnessOptions = {}) {
   const updateMarkerContents = new Map<string, string>();
   const installRecords = new Map<string, string>();
   const deletedFiles = new Set<string>();
+  const packageFiles: Record<string, string | undefined> = {
+    "/missing/resources/package-type": options.packageType,
+    "/var/lib/dpkg/info/t3code.list": options.dpkgFileList,
+  };
   let previousInstallRecord = options.installRecord;
   const isInstallRecord = (path: string) =>
     path.endsWith(DesktopUpdates.DESKTOP_UPDATE_INSTALL_RECORD_FILE);
@@ -297,7 +307,7 @@ export function makeHarness(options: UpdatesHarnessOptions = {}) {
     const marker = updateMarkerContents.get(path);
     if (marker !== undefined) return marker;
     if (isInstallRecord(path)) return installRecords.get(path) ?? previousInstallRecord;
-    return path === "/missing/resources/package-type" ? options.packageType : undefined;
+    return packageFiles[path];
   };
   const layerFileSystem = FileSystem.layerNoop({
     stat: (path) =>
@@ -314,6 +324,7 @@ export function makeHarness(options: UpdatesHarnessOptions = {}) {
               pathOrDescriptor: path,
             }),
           ),
+    realPath: (path) => Effect.succeed(path.replace(/^\/opt\//, "/srv/opt/")),
     readFileString: (path) => {
       const contents = readMockFileString(path);
       return contents !== undefined
@@ -354,19 +365,26 @@ export function makeHarness(options: UpdatesHarnessOptions = {}) {
 
   const layer = DesktopUpdates.layer.pipe(
     Layer.provide(
-      Layer.succeed(
-        HttpClient.HttpClient,
-        HttpClient.make((request) => {
-          httpRequests.push(request.url);
-          return options.latestRelease === undefined
-            ? Effect.die("Unexpected update identity request")
-            : Effect.succeed(
-                HttpClientResponse.fromWeb(request, Response.json(options.latestRelease)),
-              );
+      Layer.mergeAll(
+        Layer.succeed(
+          HttpClient.HttpClient,
+          HttpClient.make((request) => {
+            httpRequests.push(request.url);
+            return options.latestRelease === undefined
+              ? Effect.die("Unexpected update identity request")
+              : Effect.succeed(
+                  HttpClientResponse.fromWeb(request, Response.json(options.latestRelease)),
+                );
+          }),
+        ),
+        Layer.mock(ChildProcessSpawner.ChildProcessSpawner, {
+          exitCode: () =>
+            Effect.succeed(ChildProcessSpawner.ExitCode(options.dpkgSearchFinds ? 0 : 1)),
         }),
       ),
     ),
     Layer.provide(Layer.succeed(HostProcess.UserId, 1000)),
+    Layer.provide(Layer.succeed(HostProcess.ExecutablePath, "/srv/opt/T3 Code/t3code")),
     Layer.provide(layerFileSystem),
     // Exercise legacy track transitions with an explicit policy; shipping policy disables nightly.
     Layer.provide(
@@ -416,6 +434,8 @@ export function makeHarness(options: UpdatesHarnessOptions = {}) {
     updateInProgressMarker: () =>
       [...updateMarkerContents].find(([path]) => path.endsWith("/desktop-update-in-progress"))?.[1],
     installRecords,
+    /** Contents of the other files the updater reads and writes. */
+    files: updateMarkerContents,
     /** Paths removed behind the app's back, as by a cache cleaner. */
     deletedFiles,
     previousInstallRecord: () => previousInstallRecord,
