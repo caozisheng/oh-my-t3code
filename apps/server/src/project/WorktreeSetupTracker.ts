@@ -172,6 +172,13 @@ export const make = Effect.gen(function* () {
       const stages = WORKTREE_SETUP_STAGE_ORDER.filter((id) => input.stages.includes(id)).map(
         pendingWorktreeSetupStage,
       );
+      if (input.stages.includes("check-project") && !input.projectCheckStartedAt) {
+        stages.unshift({
+          ...pendingWorktreeSetupStage("check-project"),
+          status: "running",
+          startedAt,
+        });
+      }
       if (input.projectCheckStartedAt) {
         stages.unshift({
           ...pendingWorktreeSetupStage("check-project"),

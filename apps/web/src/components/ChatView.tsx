@@ -160,6 +160,7 @@ import {
   useComposerSendHeld,
 } from "./chat/preparingComposerImages";
 import { useUsageLimitsPanel } from "./chat/useUsageLimitsPanel";
+import { WorktreeSetupCard } from "./chat/WorktreeSetupCard";
 import { useWorktreeSetup } from "./chat/useWorktreeSetup";
 import {
   runStateSelector,
@@ -3999,11 +4000,7 @@ export default function ChatView(props: ChatViewProps) {
       pendingHandoff
     ) : (
       <>
-        {isolatingWorktree ? (
-          <div role="status" className="chat-content-lane py-1 text-sm text-muted-foreground">
-            {gt`Preparing worktree`}
-          </div>
-        ) : null}
+        {isolatingWorktree ? <WorktreeIsolationProgress threadRef={routeThreadRef} /> : null}
         {pendingHandoff}
         {mergeBackPending ? (
           <div className="chat-content-lane">
@@ -5131,6 +5128,31 @@ function usePendingHandoffRow(
 function preventMiddleClickPasteOutsideEditable(event: ReactMouseEvent) {
   if (event.button !== 1 || isEditableFocused(event.target)) return;
   event.preventDefault();
+}
+
+function WorktreeIsolationProgress({ threadRef }: { readonly threadRef: ScopedThreadRef }) {
+  const gt = useGT();
+  const query = useEnvironmentQuery(
+    vcsEnvironment.worktreeSetup({
+      environmentId: threadRef.environmentId,
+      input: { threadId: threadRef.threadId, isolation: true },
+    }),
+  );
+  const snapshot = query.isSuccess ? query.data : null;
+  return (
+    <div role="status" className="chat-content-lane py-1 text-sm text-muted-foreground">
+      {snapshot?.phase === "running" && snapshot.threadId === threadRef.threadId ? (
+        <WorktreeSetupCard
+          snapshot={snapshot}
+          onCancel={null}
+          onWorkLocally={null}
+          onOpenTerminal={null}
+        />
+      ) : (
+        gt`Preparing worktree`
+      )}
+    </div>
+  );
 }
 
 function PreviewSessionSync(props: { readonly threadRef: ScopedThreadRef }) {

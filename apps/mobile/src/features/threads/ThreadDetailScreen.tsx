@@ -21,6 +21,9 @@ import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Atom from "effect/reactivity/Atom";
 import * as Dialog from "../../components/ui/Dialog";
 import { useAtomMount, useAtomValue } from "@effect/atom-react";
+import { worktreeIsolationLabel } from "@t3tools/client-runtime/contract-labels";
+import { useEnvironmentQuery } from "../../state/query";
+import { vcsEnvironment } from "../../state/vcs";
 import { worktreeIsolationPendingAtom } from "@t3tools/client-runtime/state/projects";
 import { mobilePreferencesAtom } from "../../state/preferences";
 import { parseThreadKey, threadKey } from "@t3tools/client-runtime/state/entities";
@@ -683,6 +686,14 @@ function ThreadDetailBody(
       environmentId: props.environmentId,
       threadId: props.selectedThread.id,
     }),
+  );
+  const isolation = useEnvironmentQuery(
+    isolatingWorktree
+      ? vcsEnvironment.worktreeSetup({
+          environmentId: props.environmentId,
+          input: { threadId: props.selectedThread.id, isolation: true },
+        })
+      : null,
   );
   const childThreadInputs = useChildThreadInputs({
     environmentId: props.environmentId,
@@ -1872,7 +1883,8 @@ function ThreadDetailBody(
       <>
         {isolatingWorktree ? (
           <Text accessibilityLiveRegion="polite" className="py-1 text-sm text-foreground-secondary">
-            {gt`Preparing worktree`}
+            {worktreeIsolationLabel(isolation.isSuccess ? isolation.data : null, messages) ??
+              gt`Preparing worktree`}
           </Text>
         ) : null}
         {props.selectedThreadDetailRef ? (

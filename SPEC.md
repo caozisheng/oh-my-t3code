@@ -328,8 +328,14 @@ mid-chat worktree isolation.
 
 Confirmation closes the dialog or sheet as soon as the request starts. The client
 tracks preparation by environment and thread, so navigation leaves the request
-running and returning to that thread restores its progress. During preparation,
-the draft stays editable and the affected thread pauses sending to avoid routing
+running and returning to that thread restores its progress. While a move is
+pending, clients subscribe to its latest project check, fetch, checkout, submodule
+and setup-script stages. Checkout percentages come from Git. Move progress is
+isolated from retained launch snapshots and launch cancellation. The move ends
+when the workspace is bound and script startup has been handled, without waiting
+for the script to exit.
+
+During preparation the draft stays editable. The affected thread pauses sending to avoid routing
 a turn to the old checkout. Other conversations keep their send controls.
 The pending state clears when the request settles, and a failed setup script has
 its own warning when the checkout is already ready.

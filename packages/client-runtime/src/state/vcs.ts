@@ -462,8 +462,8 @@ export function createVcsEnvironmentAtoms<R, E>(
     }),
     worktreeSetup: createEnvironmentSubscriptionAtomFamily(runtime, {
       label: "environment-data:vcs:worktree-setup",
-      subscribe: ({ threadId }: { readonly threadId: ThreadId }) =>
-        subscribe(WS_METHODS.subscribeWorktreeSetup, { threadId, includeProjectCheck: true }),
+      subscribe: (input: { readonly threadId: ThreadId; readonly isolation?: boolean }) =>
+        subscribe(WS_METHODS.subscribeWorktreeSetup, { ...input, includeProjectCheck: true }),
       idleTtlMs: VCS_STATUS_IDLE_TTL_MS,
     }),
     cancelWorktreeSetup: createEnvironmentRpcCommand(runtime, {

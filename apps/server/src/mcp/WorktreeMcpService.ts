@@ -20,6 +20,12 @@ import * as Cause from "effect/Cause";
 import * as Context from "effect/Context";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Effect from "effect/Effect";
+import * as Exit from "effect/Exit";
+import * as WorktreeSetupTracker from "../project/WorktreeSetupTracker.ts";
+import {
+  worktreeCheckoutProgress,
+  finishWorktreeCheckout,
+} from "../project/worktreeCheckoutProgress.ts";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
@@ -43,6 +49,7 @@ export class WorktreeMcpService extends Context.Service<
       input: WorktreeMcpHandoffInput,
       activeRunId: RunId | null,
     ) => Effect.Effect<WorktreeMcpHandoffResult, WorktreeMcpFailure>;
+    readonly isolationProgress: WorktreeSetupTracker.WorktreeSetupTracker["Service"]["stream"];
     readonly isolate: (
       threadId: ThreadId,
     ) => Effect.Effect<WorktreeMcpHandoffResult, WorktreeMcpFailure>;
@@ -82,6 +89,8 @@ const make = Effect.gen(function* () {
   const projects = yield* ProjectService.ProjectService;
   const serverSettings = yield* ServerSettings.ServerSettingsService;
   const gitWorkflow = yield* GitWorkflowService.GitWorkflowService;
+  // Keep mid-chat moves separate from retained launch snapshots and launch cancellation.
+  const isolationTracker = yield* WorktreeSetupTracker.make;
   const setupScriptRunner = yield* ProjectSetupScriptRunner.ProjectSetupScriptRunner;
   const vcsStatusBroadcaster = yield* VcsStatusBroadcaster.VcsStatusBroadcaster;
   const taskFolders = yield* TaskFolders.TaskFolders;
@@ -240,6 +249,28 @@ const make = Effect.gen(function* () {
       ),
     );
 
+    const tracker = agent === null ? isolationTracker : null;
+    if (tracker) {
+      yield* Effect.acquireRelease(
+        tracker.begin({
+          threadId,
+          branch: input.branch,
+          baseRef: input.baseRef ?? null,
+          stages: ["check-project", "fetch", "checkout", "submodules", "setup-script"],
+          fiber: null,
+        }),
+        (_, exit) =>
+          tracker.finish(
+            threadId,
+            Exit.isSuccess(exit)
+              ? "done"
+              : Cause.hasInterruptsOnly(exit.cause)
+                ? "cancelled"
+                : "failed",
+          ),
+      );
+    }
+
     // A project that tracks repositories moves into a task folder: its own folder, which need
     // not be a repository, and a worktree of each tracked one. The agent cannot pick repositories.
     const taskPlan = yield* taskFolders
@@ -307,13 +338,19 @@ const make = Effect.gen(function* () {
     const startFromOrigin =
       input.startFromOrigin ?? (yield* readDefaultStartFromOrigin(project.id));
 
+    const shouldFetch = startFromOrigin && projectIsRepository;
+    if (tracker) {
+      yield* tracker.update(threadId, (snapshot) => ({ ...snapshot, baseRef }));
+      yield* tracker.stageStatus(threadId, "check-project", "done");
+      yield* tracker.stageStatus(threadId, "fetch", shouldFetch ? "running" : "skipped");
+    }
     let worktreeBaseRef = baseRef;
     let baseRefName = baseRef;
     let startedFromOrigin = false;
     // Set when a repository the project only contains could not get its worktree.
     let leftOutDetail: string | undefined;
     let preparedCheckout: GitVcsDriver.CreateWorktreeOptions["preparedCheckout"];
-    if (startFromOrigin && projectIsRepository) {
+    if (shouldFetch) {
       if (taskPlan === null) {
         preparedCheckout = yield* gitWorkflow
           .prepareWorktreeCheckout(projectCwd, baseRef)
@@ -330,7 +367,11 @@ const make = Effect.gen(function* () {
         baseRefName = `refs/remotes/${resolvedRemoteBase.remoteRefName}`;
         startedFromOrigin = true;
       }
+      if (tracker) yield* tracker.stageStatus(threadId, "fetch", "done");
     }
+
+    if (tracker) yield* tracker.stageStatus(threadId, "checkout", "running");
+    const progress = tracker ? worktreeCheckoutProgress(tracker, threadId) : undefined;
 
     // Mask interruption after worktree creation through setup; binding can detach and interrupt the caller.
     return yield* Effect.uninterruptibleMask((restore) =>
@@ -355,7 +396,7 @@ const make = Effect.gen(function* () {
                         baseRefName,
                         path: null,
                       },
-                      { preparedCheckout },
+                      { preparedCheckout, ...(progress && { progress }) },
                     )
                     .pipe(Effect.map((created) => ({ ...created.worktree, taskFolder: null })))
                 : taskFolders
@@ -366,6 +407,14 @@ const make = Effect.gen(function* () {
                       baseBranch: input.baseRef,
                       startFromOrigin,
                       projectCommands: projectCommandsNow,
+                      ...(tracker &&
+                        progress && {
+                          projectProgress: progress,
+                          onRepository: ({ name, done, total }) =>
+                            tracker.stage(threadId, "checkout", {
+                              detail: `${name} (${done} of ${total})`,
+                            }),
+                        }),
                     })
                     .pipe(
                       Effect.map((created) => {
@@ -386,6 +435,9 @@ const make = Effect.gen(function* () {
           ).pipe(withRepositoryHooksNow, asOperationFailed("Unable to create the worktree")),
         );
         const worktreePath = worktree.path;
+        if (tracker) {
+          yield* finishWorktreeCheckout(tracker, threadId, worktree, leftOutDetail);
+        }
 
         const reportFailed = (logMessage: string) =>
           Effect.catchCause((cause: Cause.Cause<unknown>) => {
@@ -500,6 +552,7 @@ const make = Effect.gen(function* () {
         let setupScript: WorktreeMcpSetupScriptStatus = { status: "skipped" };
         const setupPermission = input.runSetupScript === false ? null : yield* projectCommandsNow;
         if (setupPermission === "permitted") {
+          if (tracker) yield* tracker.stageStatus(threadId, "setup-script", "running");
           setupScript = yield* setupScriptRunner
             .runForThread({
               threadId,
@@ -531,6 +584,17 @@ const make = Effect.gen(function* () {
             );
         }
 
+        if (tracker) {
+          yield* tracker.stageStatus(
+            threadId,
+            "setup-script",
+            setupScript.status === "started"
+              ? "done"
+              : setupScript.status === "failed"
+                ? "warning"
+                : "skipped",
+          );
+        }
         const result: WorktreeMcpHandoffResult = {
           worktreePath,
           branch: worktree.refName,
@@ -643,7 +707,13 @@ const make = Effect.gen(function* () {
     return yield* gitWorkflow.listRefs({ ...refs, cwd: workspaceRoot });
   });
 
-  return WorktreeMcpService.of({ handoff, isolate, status, listRefs });
+  return WorktreeMcpService.of({
+    handoff,
+    isolate,
+    isolationProgress: isolationTracker.stream,
+    status,
+    listRefs,
+  });
 });
 
 export const layer: Layer.Layer<

@@ -17,6 +17,7 @@ import type * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAda
 import * as Cause from "effect/Cause";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
+import * as Stream from "effect/Stream";
 import * as Exit from "effect/Exit";
 import * as FileSystem from "effect/FileSystem";
 import * as Fiber from "effect/Fiber";
@@ -85,6 +86,7 @@ interface ThreadFixture {
 }
 
 interface HarnessOptions {
+  readonly idle?: boolean;
   readonly realRefs?: boolean;
   readonly git?: Partial<GitWorkflowService.GitWorkflowService["Service"]>;
   readonly thread?: ThreadFixture;
@@ -257,6 +259,7 @@ const makeHarness = (options: HarnessOptions = {}) => {
         createdBy: "user",
         creationSource: "web",
       });
+      if (options.idle) return;
       yield* orchestrator.dispatch({
         type: "message.dispatch",
         commandId: CommandId.make("seed:run:worktree"),
@@ -402,6 +405,73 @@ it.effect("keeps a client-initiated worktree move from interrupting an active tu
     expect(harness.createWorktree).not.toHaveBeenCalled();
   }).pipe(Effect.provide(harness.layer));
 });
+
+it.effect("replays live checkout progress when retrying a failed mid-chat worktree move", () =>
+  Effect.gen(function* () {
+    const reached = yield* Deferred.make<void>();
+    const resume = yield* Deferred.make<void>();
+    let branch: string | null = null;
+    const harness = makeHarness({
+      idle: true,
+      projectNewWorktreesStartFromOrigin: true,
+      git: {
+        currentBranch: () => Effect.succeed(branch),
+        createWorktree: (input, options) =>
+          Effect.gen(function* () {
+            const progress = options?.progress;
+            yield* (
+              progress?.onCheckoutProgress?.({ percent: 42, completed: 42, total: 100 }) ??
+              Effect.void
+            );
+            yield* Deferred.succeed(reached, undefined);
+            yield* Deferred.await(resume);
+            yield* progress?.onSubmodulesStarted?.() ?? Effect.void;
+            yield* progress?.onSubmodulesFinished?.({ ok: true, detail: null }) ?? Effect.void;
+            return { worktree: { path: "/worktrees/test", refName: input.newRefName ?? "test" } };
+          }),
+      },
+    });
+    yield* Effect.gen(function* () {
+      const service = yield* WorktreeMcpService.WorktreeMcpService;
+      const latest = service
+        .isolationProgress({ threadId, includeProjectCheck: true, isolation: true })
+        .pipe(
+          Stream.runHead,
+          Effect.map((result) => (result._tag === "Some" ? result.value : null)),
+        );
+      expectTypedFailure(yield* Effect.exit(service.isolate(threadId)), {
+        code: "invalid_request",
+      });
+      const failed = yield* latest;
+      expect(failed?.phase).toBe("failed");
+
+      branch = "dev";
+      const move = yield* Effect.forkChild(service.isolate(threadId));
+      yield* Deferred.await(reached);
+      const checkout = yield* latest;
+      yield* Deferred.succeed(resume, undefined);
+      yield* Fiber.join(move);
+      expect(checkout?.attemptId).not.toBe(failed?.attemptId);
+      expect(checkout).toMatchObject({
+        phase: "running",
+        stages: [
+          { id: "check-project", status: "done" },
+          { id: "fetch", status: "done" },
+          { id: "checkout", status: "running", percent: 42 },
+          { id: "submodules", status: "pending" },
+          { id: "setup-script", status: "pending" },
+        ],
+      });
+      expect(yield* latest).toMatchObject({
+        phase: "done",
+        worktreePath: "/worktrees/test",
+        stages: expect.arrayContaining([
+          expect.objectContaining({ id: "submodules", status: "done" }),
+        ]),
+      });
+    }).pipe(Effect.provide(harness.layer));
+  }),
+);
 
 describe("t3_worktree_handoff", () => {
   it.effect("rolls back a late handoff when another run has taken over the thread", () => {
