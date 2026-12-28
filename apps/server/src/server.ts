@@ -199,6 +199,7 @@ import * as ReviewService from "./review/ReviewService.ts";
 import * as LocalReviewService from "./review/LocalReviewService.ts";
 import * as LocalReviewAutomation from "./review/LocalReviewAutomation.ts";
 import * as PullRequestAutomation from "./pullRequest/PullRequestAutomation.ts";
+import * as PullRequestWatchService from "./pullRequest/PullRequestWatchService.ts";
 import * as LocalReviewSnapshot from "./review/LocalReviewSnapshot.ts";
 import * as LocalReviews from "./persistence/LocalReviews.ts";
 import * as SourceControlProviderRegistry from "./sourceControl/SourceControlProviderRegistry.ts";
@@ -1138,7 +1139,14 @@ const layerMakeRoutes = Layer.mergeAll(
     PullRequestAutomation.PullRequestAutomation.pipe(
       Effect.flatMap((automation) => automation.start),
     ),
-  ).pipe(Layer.provide(PullRequestAutomation.layer.pipe(Layer.provide(ProjectionStoreV2.layer)))),
+  ).pipe(
+    Layer.provide(
+      PullRequestAutomation.layer.pipe(
+        Layer.provide(ProjectionStoreV2.layer),
+        Layer.provide(PullRequestWatchService.layer),
+      ),
+    ),
+  ),
   // Shares the WebSocket's ProviderMaintenanceRunner, so its updates queue behind manual ones.
   ProviderAutoUpdate.layer,
 ).pipe(

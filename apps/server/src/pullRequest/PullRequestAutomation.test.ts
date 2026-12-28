@@ -12,6 +12,8 @@ import * as Deferred from "effect/Deferred";
 import * as Projections from "../orchestration-v2/ProjectionStore.ts";
 import * as Threads from "../orchestration-v2/ThreadManagementService.ts";
 import * as Automation from "./PullRequestAutomation.ts";
+import type { PullRequestTarget } from "./pullRequestTarget.ts";
+import * as PullRequestWatchService from "./PullRequestWatchService.ts";
 
 it.effect(
   "queues one guarded delivery continuation only after successful, settled implementation",
@@ -74,6 +76,11 @@ it.effect(
               ),
           }),
         ),
+        Layer.provide(
+          Layer.mock(PullRequestWatchService.PullRequestWatchService)({
+            setWatching: () => Effect.die("unexpected watch"),
+          }),
+        ),
       );
       yield* Effect.gen(function* () {
         const automation = yield* Automation.PullRequestAutomation;
@@ -126,6 +133,171 @@ it.effect(
         } as import("@t3tools/contracts/orchestrationV2").OrchestrationV2DomainEvent);
         yield* Deferred.await(delivered);
         assert.equal(commands.length, 3);
+      }).pipe(Effect.provide(layer));
+    }),
+);
+
+it.effect(
+  "registers and upgrades the host PR watch when repair automation settles without restarting ended watches",
+  () =>
+    Effect.gen(function* () {
+      const threadId = ThreadId.make("delivery-watch");
+      const runId = RunId.make("delivery-run");
+      const watchCalls: Array<{
+        readonly threadId: ThreadId;
+        readonly target: PullRequestTarget;
+        readonly watching: boolean;
+        readonly until?: "checks" | "merged" | undefined;
+      }> = [];
+      const prUrl = "https://github.com/t3tools/t3code/pull/42";
+      const branchPullRequest = {
+        number: 42,
+        title: "Fix host PR watch",
+        url: prUrl,
+        baseBranch: "main",
+        headBranch: "feat/watch",
+        state: "open",
+        repository: "t3tools/t3code",
+      };
+      const baseline = {
+        id: threadId,
+        branch: "feat/watch",
+        latestRunId: runId,
+        activeRunId: null,
+        archivedAt: null,
+        deletedAt: null,
+        settledOverride: null,
+        interactionMode: "default",
+        runtimeMode: "full-access",
+        lineage: { relationshipToParent: null },
+        pullRequestAutomation: { create: true, fixCi: true, merge: false },
+        branchPullRequest,
+        pullRequests: [],
+        pendingBackgroundTasks: [],
+        latestRunStopRequested: false,
+        pendingRuntimeRequest: null,
+      } as unknown as OrchestrationV2ThreadShell;
+      let thread = baseline;
+      let messageId = "pr-automation:implementation";
+      const events =
+        yield* Queue.unbounded<
+          import("@t3tools/contracts/orchestrationV2").OrchestrationV2DomainEvent
+        >();
+      let watched = yield* Deferred.make<void>();
+      const layer = Automation.layer.pipe(
+        Layer.provide(
+          Layer.mock(Projections.ProjectionStoreV2)({
+            getThreadShell: () => Effect.succeed(thread),
+            listPullRequestAutomationThreadIds: () => Effect.succeed([]),
+            getThreadRecords: <K extends Projections.ProjectionRecordField>() =>
+              Effect.succeed({
+                runs: [
+                  {
+                    id: runId,
+                    status: "completed",
+                    checkpointId: "checkpoint",
+                    userMessageId: messageId,
+                  },
+                ],
+                checkpoints: [
+                  { runId, scopeId: "scope", ordinalWithinScope: 1, files: ["src/app.ts"] },
+                ],
+                checkpointScopes: [{ id: "scope", kind: "root_run" }],
+              } as unknown as Projections.ProjectionRecords<K>),
+          }),
+        ),
+        Layer.provide(
+          Layer.mock(Threads.ThreadManagementService)({
+            streamDomainEvents: Stream.fromQueue(events),
+            dispatch: () => Effect.die("unexpected continuation dispatch"),
+          }),
+        ),
+        Layer.provide(
+          Layer.mock(PullRequestWatchService.PullRequestWatchService)({
+            setWatching: (input) =>
+              Effect.sync(() => {
+                watchCalls.push(input);
+                return {
+                  providerId: "github",
+                  host: "github.com",
+                  repository: "t3tools/t3code",
+                  number: 42,
+                  url: prUrl,
+                  watching: true,
+                  wasWatching: false,
+                } as unknown as Effect.Success<
+                  ReturnType<
+                    PullRequestWatchService.PullRequestWatchService["Service"]["setWatching"]
+                  >
+                >;
+              }).pipe(Effect.tap(() => Deferred.succeed(watched, undefined))),
+          }),
+        ),
+      );
+      yield* Effect.gen(function* () {
+        const automation = yield* Automation.PullRequestAutomation;
+        yield* automation.start;
+
+        yield* automation.afterRun(threadId, runId);
+        assert.deepEqual(watchCalls, [
+          {
+            threadId,
+            target: { url: prUrl, repository: "t3tools/t3code", number: 42 },
+            watching: true,
+            until: "checks",
+          },
+        ]);
+
+        const storedChecksLink = {
+          providerId: "github",
+          host: "github.com",
+          repository: "t3tools/t3code",
+          number: 42,
+          url: prUrl,
+          source: "created",
+          createdAt: "2026-12-28T00:00:00.000Z",
+          updatedAt: "2026-12-28T00:00:00.000Z",
+          snapshot: null,
+          watch: { startedAt: "2026-12-28T00:00:00.000Z", lastFingerprint: "fp-1" },
+        };
+        thread = {
+          ...baseline,
+          pullRequests: [storedChecksLink],
+          pendingBackgroundTasks: [
+            { taskId: "pull-request-watch:github:t3tools/t3code#42", kind: "monitor" },
+          ],
+        } as unknown as OrchestrationV2ThreadShell;
+        yield* automation.afterRun(threadId, runId);
+        assert.equal(watchCalls.length, 1);
+
+        watched = yield* Deferred.make<void>();
+        messageId = "user-message";
+        thread = {
+          ...thread,
+          pullRequestAutomation: { create: true, fixCi: true, merge: true },
+        } as unknown as OrchestrationV2ThreadShell;
+        yield* Queue.offer(events, {
+          type: "thread.metadata-updated",
+          threadId,
+        } as import("@t3tools/contracts/orchestrationV2").OrchestrationV2DomainEvent);
+        yield* Deferred.await(watched);
+        assert.equal(watchCalls.length, 2);
+        assert.equal(watchCalls[1]?.until, "merged");
+
+        thread = {
+          ...baseline,
+          pullRequestAutomation: { create: true, fixCi: true, merge: true },
+          pullRequests: [
+            {
+              ...storedChecksLink,
+              watch: undefined,
+              endedWatch: { endedAt: "2026-12-28T00:05:00.000Z", reason: "manual" },
+            },
+          ],
+        } as unknown as OrchestrationV2ThreadShell;
+        messageId = "pr-automation:implementation";
+        yield* automation.afterRun(threadId, runId);
+        assert.equal(watchCalls.length, 2);
       }).pipe(Effect.provide(layer));
     }),
 );

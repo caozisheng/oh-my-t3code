@@ -3077,6 +3077,7 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
           string,
           { servers: ReadonlySet<string>; backgroundCompaction: boolean; hasT3Mcp: boolean }
         >();
+        const failedT3McpServers = new Map<string, Set<string>>();
         // Codex answers thread/archive for an archived thread with "no rollout found".
         const archivedThreads = new Set<string>();
         const recordLoad = (
@@ -6620,8 +6621,27 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
               startingMcpServers.delete(payload.threadId);
             else startingMcpServers.set(payload.threadId, starting);
             yield* reportStartupPhase();
-            if (CODEX_T3_MCP_SERVERS.has(payload.name)) return;
             if (mcpStartupLoads.get(payload.threadId)?.ended) return;
+            if (CODEX_T3_MCP_SERVERS.has(payload.name)) {
+              if (payload.status === "failed") {
+                let failed = failedT3McpServers.get(payload.threadId);
+                if (failed === undefined) {
+                  failed = new Set();
+                  failedT3McpServers.set(payload.threadId, failed);
+                }
+                failed.add(payload.name);
+                yield* Effect.logWarning("Codex failed to start T3 Code MCP server", {
+                  server: payload.name,
+                });
+              } else if (payload.status === "ready") {
+                const failed = failedT3McpServers.get(payload.threadId);
+                if (failed !== undefined) {
+                  failed.delete(payload.name);
+                  if (failed.size === 0) failedT3McpServers.delete(payload.threadId);
+                }
+              }
+              return;
+            }
             beginMcpStartupLoad(payload.threadId);
             const pending =
               pendingMcpStartup.get(payload.threadId) ?? new Map<string, boolean | null>();
@@ -6964,6 +6984,7 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
             threadClosings.delete(payload.threadId);
             loadedConfig.delete(payload.threadId);
             endMcpStartupLoad(payload.threadId);
+            failedT3McpServers.delete(payload.threadId);
             const closedThread = rootProviderThreads.get(payload.threadId);
             if (closedThread !== undefined) threadCwds.delete(closedThread.id);
             yield* endOrphanTurn(payload.threadId);
@@ -9432,6 +9453,7 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
           params: Record<string, unknown> & ReturnType<typeof codexThreadRuntimeParams>,
         ) {
           let startedLoad: McpProviderSessions.StartupLoad | undefined;
+          failedT3McpServers.delete(threadId);
           const resume = Effect.acquireUseRelease(
             Effect.sync(() => {
               nativeResumesInFlight++;
@@ -9533,6 +9555,7 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
                 threadClosings.delete(nativeThreadId);
                 loadedConfig.delete(nativeThreadId);
                 endMcpStartupLoad(nativeThreadId);
+                failedT3McpServers.delete(nativeThreadId);
               }
               yield* Deferred.succeed(closing, undefined);
             }
@@ -9582,12 +9605,14 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
             const configuredReasoningSummary = config?.model_reasoning_summary ?? undefined;
             const mcpServerNames = config === undefined ? undefined : codexMcpServerNames(config);
             const pinned = loadedConfig.get(threadId);
+            const hasFailedT3Mcp = (failedT3McpServers.get(threadId)?.size ?? 0) > 0;
             const asyncCompaction = yield* backgroundCompactionEnabled;
             // Reloading without the server list would lose the user's disabled MCP overrides.
             if (
               pinned !== undefined &&
               mcpServerNames !== undefined &&
               (pinned.backgroundCompaction !== asyncCompaction ||
+                (mcpSession !== undefined && (!pinned.hasT3Mcp || hasFailedT3Mcp)) ||
                 [...pinned.servers].some((name) => !mcpServerNames.all.includes(name)))
             ) {
               // Only a fresh load drops the removed server's override or changes async compaction.
@@ -10777,6 +10802,7 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
                 }
                 loadedConfig.delete(nativeThreadId);
                 endMcpStartupLoad(nativeThreadId);
+                failedT3McpServers.delete(nativeThreadId);
               } else {
                 const closing = yield* unsubscribeNativeThread(nativeThreadId);
                 if (unloadInput.awaitClosed === true) yield* Deferred.await(closing);

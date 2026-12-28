@@ -70,6 +70,8 @@ const versionViaBuiltinFetch = () =>
   );
 
 describe("installHttp1FetchDispatcher", () => {
+  afterEach(() => vi.unstubAllEnvs());
+
   it("makes the global dispatcher negotiate HTTP/1.1 and keeps the env proxy agent", async () => {
     Undici.setGlobalDispatcher(new Undici.Agent());
     expect(await versionViaGlobalDispatcher()).toBe("2.0");
@@ -77,9 +79,14 @@ describe("installHttp1FetchDispatcher", () => {
     installHttp1FetchDispatcher();
     expect(await versionViaGlobalDispatcher()).toBe("1.1");
 
+    vi.stubEnv("https_proxy", "http://127.0.0.1:1");
+    vi.stubEnv("no_proxy", ".corp.internal");
     Undici.setGlobalDispatcher(new Undici.EnvHttpProxyAgent());
+    await expect(versionViaGlobalDispatcher()).rejects.toThrow();
+
     installHttp1FetchDispatcher();
     expect(Undici.getGlobalDispatcher()).toBeInstanceOf(Undici.EnvHttpProxyAgent);
+    expect(await versionViaGlobalDispatcher()).toBe("1.1");
   });
 
   // Only bundled undici 8 (Node 26+) offers fetch h2 and can prove dispatcher replacement.
