@@ -641,7 +641,10 @@ before they change the database.
 
 Transport RPC groups share the same guarded domain services across clients, including the
 fork's specification and local review operations and Settings guest-share management, while provider turns keep both
-scheduled response context and session delivery automation instructions. Maintenance
+scheduled response context and session delivery automation instructions. Committed
+agent context budgets track the combined system-prompt append, developer-context and
+MCP tool-list byte sizes across upstream and fork toolkits so instruction or schema
+growth stays explicit. Maintenance
 exposes agent feedback with on-request collection by default, and the CLI provides
 read-only usage commands. Managed policy compatibility baselines include the fork's
 local review, repository scan and project-local worktree settings so policy
