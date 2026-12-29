@@ -3009,8 +3009,6 @@
   "3156e97be5954f86": "Aktueller Worktree",
   "cd3933c4d1740135": "Worktree",
   "beb2286a4d9c291d": "Lokaler Checkout",
-  "b1c1e5a7e24221a9": ["Vorheriger Worktree (", ["branch"], ")"],
-  "f21a2cf51b1d4f5b": "Vorheriger Worktree",
   "08313078e159e90b": "Ref auswählen",
   "f652df7b3176c9d3": ["Von ", ["branch"], " (Remote)"],
   "26219f91e1ed3059": ["Von ", ["branch"]],
@@ -3612,7 +3610,6 @@
   "b811b5f23bd8c714": ["Die Berechtigungen für ", ["label"], " haben sich geändert"],
   "84e3d9146dd3e79f": "Diese Verbindung verwendet noch die alten Berechtigungen, daher sind einige Aktionen möglicherweise nicht mehr verfügbar. Kopple erneut über einen neuen Link mit den benötigten Berechtigungen.",
   "0456cc6a5159b7f9": "Freigabe & Zugriff öffnen",
-  "5f1f54e42cd5b57a": "Vorheriger Worktree",
   "68b22e747355ffc4": [["name"], " wird geklont"],
   "744985ab3a0d1e4e": "Abbrechen",
   "60bbf444f2350154": "Klonen konnte nicht abgebrochen werden",
@@ -13627,5 +13624,6 @@
   "269063f8f3c4f8db": "GitLab-Issues-URL",
   "883413a7d988cb07": "Eine URL pro Zeile. Duplikate werden übersprungen.",
   "53fd6f1a8ec47a28": "Bereits hinzugefügt",
-  "110fa357a11f824b": "Lies dieses Issue und die Diskussion dazu, erledige die angeforderte Arbeit und fasse das Ergebnis und deine Überprüfung zusammen."
+  "110fa357a11f824b": "Lies dieses Issue und die Diskussion dazu, erledige die angeforderte Arbeit und fasse das Ergebnis und deine Überprüfung zusammen.",
+  "1423fe32fb83e981": "Zuletzt verwendete Worktrees"
 }

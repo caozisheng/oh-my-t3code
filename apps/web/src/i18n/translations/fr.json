@@ -2921,8 +2921,6 @@
   "3156e97be5954f86": "Worktree actuel",
   "cd3933c4d1740135": "Worktree",
   "beb2286a4d9c291d": "Checkout local",
-  "b1c1e5a7e24221a9": ["Worktree précédent (", ["branch"], ")"],
-  "f21a2cf51b1d4f5b": "Worktree précédent",
   "08313078e159e90b": "Sélectionner une ref",
   "f652df7b3176c9d3": ["Depuis ", ["branch"], " (distante)"],
   "26219f91e1ed3059": ["Depuis ", ["branch"]],
@@ -3482,7 +3480,6 @@
   "b811b5f23bd8c714": ["Les autorisations de ", ["label"], " ont changé"],
   "84e3d9146dd3e79f": "Cette connexion utilise encore les anciennes autorisations ; certaines actions peuvent donc ne plus être disponibles. Appairez-la à nouveau avec un nouveau lien qui a les autorisations nécessaires.",
   "0456cc6a5159b7f9": "Ouvrir Partage et accès",
-  "5f1f54e42cd5b57a": "Worktree précédent",
   "68b22e747355ffc4": ["Clonage de ", ["name"]],
   "744985ab3a0d1e4e": "Annuler",
   "60bbf444f2350154": "Échec de l’annulation du clonage",
@@ -13432,5 +13429,6 @@
   "269063f8f3c4f8db": "URL des tickets GitLab",
   "883413a7d988cb07": "Une URL par ligne. Les doublons sont ignorés.",
   "53fd6f1a8ec47a28": "Déjà ajoutée",
-  "110fa357a11f824b": "Lis cette issue et les échanges, réalise le travail demandé et résume le résultat et la façon dont tu l’as vérifié."
+  "110fa357a11f824b": "Lis cette issue et les échanges, réalise le travail demandé et résume le résultat et la façon dont tu l’as vérifié.",
+  "1423fe32fb83e981": "Worktrees récents"
 }

@@ -1,22 +1,17 @@
-import { T } from "gt-react";
 import { HistoryIcon } from "lucide-react";
 
+import { previousWorktreeName, type PreviousWorktreeSeed } from "./BranchToolbar.logic";
+import { SharedTooltipTrigger } from "./ui/shared-tooltip";
 import { MiddleTruncate } from "./ui/middle-truncate";
 
-export function PreviousWorktreeItemContent({ branch }: { branch: string | null }) {
+export function PreviousWorktreeItemContent({ worktree }: { worktree: PreviousWorktreeSeed }) {
   return (
-    <span className="flex min-w-0 items-start gap-1.5">
-      <HistoryIcon className="mt-1 size-3" />
-      <span className="flex min-w-0 flex-col">
-        <span>
-          <T>Previous worktree</T>
-        </span>
-        {branch ? (
-          <span className="min-w-0 text-xs text-muted-foreground">
-            <MiddleTruncate value={branch} />
-          </span>
-        ) : null}
-      </span>
-    </span>
+    <SharedTooltipTrigger
+      render={<span className="flex min-w-0 items-center gap-1.5" />}
+      label={<bdi dir="ltr">{worktree.worktreePath}</bdi>}
+    >
+      <HistoryIcon className="size-3 shrink-0" />
+      <MiddleTruncate value={previousWorktreeName(worktree)} showTitle={false} />
+    </SharedTooltipTrigger>
   );
 }

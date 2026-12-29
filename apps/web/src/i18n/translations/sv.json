@@ -2665,8 +2665,6 @@
   "3156e97be5954f86": "Aktuell worktree",
   "cd3933c4d1740135": "Worktree",
   "beb2286a4d9c291d": "Lokal utcheckning",
-  "b1c1e5a7e24221a9": ["Föregående worktree (", ["branch"], ")"],
-  "f21a2cf51b1d4f5b": "Föregående worktree",
   "08313078e159e90b": "Välj ref",
   "f652df7b3176c9d3": ["Från ", ["branch"], " (fjärr)"],
   "26219f91e1ed3059": ["Från ", ["branch"]],
@@ -3226,7 +3224,6 @@
   "b811b5f23bd8c714": ["Behörigheterna har ändrats för ", ["label"]],
   "84e3d9146dd3e79f": "Den här anslutningen använder fortfarande de gamla behörigheterna, så vissa åtgärder kanske inte längre är tillgängliga. Parkoppla igen med en ny länk med de behörigheter du behöver.",
   "0456cc6a5159b7f9": "Öppna Delning och åtkomst",
-  "5f1f54e42cd5b57a": "Föregående worktree",
   "68b22e747355ffc4": ["Klonar ", ["name"]],
   "744985ab3a0d1e4e": "Avbryt",
   "60bbf444f2350154": "Det gick inte att avbryta kloningen",
@@ -13113,5 +13110,6 @@
   "269063f8f3c4f8db": "URL till GitLab-ärenden",
   "883413a7d988cb07": "En URL per rad. Dubbletter hoppas över.",
   "53fd6f1a8ec47a28": "Redan tillagd",
-  "110fa357a11f824b": "Läs ärendet och diskussionen, utför det efterfrågade arbetet och sammanfatta resultatet och hur du verifierade det."
+  "110fa357a11f824b": "Läs ärendet och diskussionen, utför det efterfrågade arbetet och sammanfatta resultatet och hur du verifierade det.",
+  "1423fe32fb83e981": "Senaste worktrees"
 }

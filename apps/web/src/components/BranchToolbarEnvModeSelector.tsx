@@ -5,6 +5,8 @@ import { memo, type MouseEvent as ReactMouseEvent } from "react";
 import { T, useGT, useMessages } from "gt-react";
 
 import {
+  previousWorktreeName,
+  type PreviousWorktreeSeed,
   resolveEnvModeLabel,
   resolveLockedWorkspaceLabel,
   type EnvMode,
@@ -25,8 +27,6 @@ import { shortcutLabelForCommand } from "../keybindings";
 import { primaryServerKeybindingsAtom } from "../state/server";
 import { SharedTooltipTrigger } from "./ui/shared-tooltip";
 
-const PREVIOUS_WORKTREE_SELECT_VALUE = "previous-worktree";
-
 interface BranchToolbarEnvModeSelectorProps {
   forceNewWorktree?: boolean;
   envLocked: boolean;
@@ -34,9 +34,8 @@ interface BranchToolbarEnvModeSelectorProps {
   activeWorktreePath: string | null;
   currentWorkspaceLabel: string;
   onEnvModeChange: (mode: EnvMode) => void;
-  previousWorktreeLabel?: string | null;
-  previousWorktreeBranch?: string | null;
-  onUsePreviousWorktree?: () => void;
+  previousWorktrees: readonly PreviousWorktreeSeed[];
+  onUsePreviousWorktree: (seed: PreviousWorktreeSeed) => void;
 }
 
 export const BranchToolbarEnvModeSelector = memo(function BranchToolbarEnvModeSelector({
@@ -46,8 +45,7 @@ export const BranchToolbarEnvModeSelector = memo(function BranchToolbarEnvModeSe
   activeWorktreePath,
   currentWorkspaceLabel,
   onEnvModeChange,
-  previousWorktreeLabel,
-  previousWorktreeBranch = null,
+  previousWorktrees,
   onUsePreviousWorktree,
 }: BranchToolbarEnvModeSelectorProps) {
   const gt = useGT();
@@ -57,16 +55,17 @@ export const BranchToolbarEnvModeSelector = memo(function BranchToolbarEnvModeSe
     useAtomValue(primaryServerKeybindingsAtom),
     "composer.workspace",
   );
-  const showPreviousWorktree = Boolean(previousWorktreeLabel && onUsePreviousWorktree);
+  const showPreviousWorktree = previousWorktrees.length > 0;
   const envModeItems = [
     {
       value: "local",
       label: currentWorkspaceLabel,
     },
     { value: "worktree", label: resolveEnvModeLabel("worktree", m) },
-    ...(showPreviousWorktree && previousWorktreeLabel
-      ? [{ value: PREVIOUS_WORKTREE_SELECT_VALUE, label: previousWorktreeLabel }]
-      : []),
+    ...previousWorktrees.map((worktree) => ({
+      value: worktree.worktreePath,
+      label: previousWorktreeName(worktree),
+    })),
   ];
 
   const stopContextMenuMouseDown = (event: ReactMouseEvent) => {
@@ -119,11 +118,12 @@ export const BranchToolbarEnvModeSelector = memo(function BranchToolbarEnvModeSe
       modal={false}
       value={effectiveEnvMode}
       onValueChange={(value: string | null) => {
-        if (value === PREVIOUS_WORKTREE_SELECT_VALUE) {
-          onUsePreviousWorktree?.();
+        if (value === "local" || value === "worktree") {
+          onEnvModeChange(value);
           return;
         }
-        onEnvModeChange(value as EnvMode);
+        const worktree = previousWorktrees.find((seed) => seed.worktreePath === value);
+        if (worktree) onUsePreviousWorktree(worktree);
       }}
       items={envModeItems}
     >
@@ -183,12 +183,24 @@ export const BranchToolbarEnvModeSelector = memo(function BranchToolbarEnvModeSe
               {resolveEnvModeLabel("worktree", m)}
             </span>
           </SelectItem>
-          {showPreviousWorktree && previousWorktreeLabel ? (
-            <SelectItem value={PREVIOUS_WORKTREE_SELECT_VALUE}>
-              <PreviousWorktreeItemContent branch={previousWorktreeBranch} />
-            </SelectItem>
-          ) : null}
         </SelectGroup>
+        {showPreviousWorktree ? (
+          <SelectGroup>
+            <SelectGroupLabel>
+              <T>Recent worktrees</T>
+            </SelectGroupLabel>
+            {previousWorktrees.map((worktree) => (
+              <SelectItem
+                key={worktree.worktreePath}
+                value={worktree.worktreePath}
+                aria-label={previousWorktreeName(worktree)}
+                label={previousWorktreeName(worktree)}
+              >
+                <PreviousWorktreeItemContent worktree={worktree} />
+              </SelectItem>
+            ))}
+          </SelectGroup>
+        ) : null}
       </SelectPopup>
     </Select>
   );

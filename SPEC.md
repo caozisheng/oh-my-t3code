@@ -333,7 +333,12 @@ workspace setting and the workspace choices in both mobile clients. Explicit
 per-session choices remain authoritative. Existing non-Git fallback and the first
 thread exception for newly created name-only projects continue to apply.
 
-In web and desktop drafts, selecting a previous worktree shows its branch in
+In web and desktop drafts, the workspace menu and details panel list worktrees
+from loaded, unarchived conversations in the same project and environment.
+Each path appears once, newest activity first, excluding the current worktree.
+The previous-worktree shortcut selects the first entry. Reusing a worktree
+changes the draft target without checking out a branch or creating a worktree.
+Selecting a previous worktree shows its branch in
 the current workspace control and menu. When the branch is unknown, the
 worktree folder identifies the selection. The full path remains available on
 hover, and the details panel can copy it without changing the selection.

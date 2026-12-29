@@ -3353,8 +3353,6 @@
   "3156e97be5954f86": "Bieżący worktree",
   "cd3933c4d1740135": "Worktree",
   "beb2286a4d9c291d": "Lokalny checkout",
-  "b1c1e5a7e24221a9": ["Poprzedni worktree (", ["branch"], ")"],
-  "f21a2cf51b1d4f5b": "Poprzedni worktree",
   "08313078e159e90b": "Wybierz referencję",
   "f652df7b3176c9d3": ["Z ", ["branch"], " (remote)"],
   "26219f91e1ed3059": ["Z ", ["branch"]],
@@ -3933,7 +3931,6 @@
   "b811b5f23bd8c714": ["Uprawnienia dla ", ["label"], " uległy zmianie"],
   "84e3d9146dd3e79f": "To połączenie nadal używa starych uprawnień, więc niektóre działania mogą już być niedostępne. Sparuj ponownie, używając nowego linku z potrzebnymi uprawnieniami.",
   "0456cc6a5159b7f9": "Otwórz Udostępnianie i dostęp",
-  "5f1f54e42cd5b57a": "Poprzedni katalog roboczy",
   "68b22e747355ffc4": ["Klonowanie ", ["name"]],
   "744985ab3a0d1e4e": "Anuluj",
   "60bbf444f2350154": "Nie udało się anulować klonowania",
@@ -14208,5 +14205,6 @@
   "269063f8f3c4f8db": "Adres URL zgłoszeń GitLab",
   "883413a7d988cb07": "Jeden adres URL w wierszu. Duplikaty zostaną pominięte.",
   "53fd6f1a8ec47a28": "Już dodano",
-  "110fa357a11f824b": "Przeczytaj to zgłoszenie i dyskusję, wykonaj opisane zadanie i podsumuj wynik oraz sposób jego weryfikacji."
+  "110fa357a11f824b": "Przeczytaj to zgłoszenie i dyskusję, wykonaj opisane zadanie i podsumuj wynik oraz sposób jego weryfikacji.",
+  "1423fe32fb83e981": "Ostatnio używane worktree"
 }

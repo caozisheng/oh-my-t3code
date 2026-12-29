@@ -2413,8 +2413,6 @@
   "3156e97be5954f86": "Current worktree",
   "cd3933c4d1740135": "Worktree",
   "beb2286a4d9c291d": "Local checkout",
-  "b1c1e5a7e24221a9": ["Previous worktree (", ["branch"], ")"],
-  "f21a2cf51b1d4f5b": "Previous worktree",
   "08313078e159e90b": "Select ref",
   "f652df7b3176c9d3": ["From ", ["branch"], " (remote)"],
   "26219f91e1ed3059": ["From ", ["branch"]],
@@ -2974,7 +2972,6 @@
   "b811b5f23bd8c714": ["Permissions have changed for ", ["label"]],
   "84e3d9146dd3e79f": "This connection still uses the old permissions, so some actions may no longer be available. Pair again using a new link with the permissions you need.",
   "0456cc6a5159b7f9": "Open Sharing & access",
-  "5f1f54e42cd5b57a": "Previous worktree",
   "68b22e747355ffc4": ["Cloning ", ["name"]],
   "744985ab3a0d1e4e": "Cancel",
   "60bbf444f2350154": "Failed to cancel clone",
@@ -12839,5 +12836,6 @@
   "269063f8f3c4f8db": "GitLab Issues URL",
   "883413a7d988cb07": "One URL per line. Duplicates are skipped.",
   "53fd6f1a8ec47a28": "Already added",
-  "110fa357a11f824b": "Read this issue and the discussion, complete the requested work, and summarize the outcome and how you verified it."
+  "110fa357a11f824b": "Read this issue and the discussion, complete the requested work, and summarize the outcome and how you verified it.",
+  "1423fe32fb83e981": "Recent worktrees"
 }

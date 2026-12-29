@@ -149,7 +149,7 @@ export interface PreviousWorktreeSeed {
   worktreePath: string;
 }
 
-export function resolvePreviousWorktreeSeed(input: {
+export function resolvePreviousWorktrees(input: {
   threads: ReadonlyArray<{
     branch: string | null;
     worktreePath: string | null;
@@ -157,38 +157,24 @@ export function resolvePreviousWorktreeSeed(input: {
     archivedAt?: string | null;
   }>;
   currentWorktreePath: string | null;
-}): PreviousWorktreeSeed | null {
-  let latest: { branch: string | null; worktreePath: string; updatedAt: number } | null = null;
+}): readonly PreviousWorktreeSeed[] {
+  const byPath = new Map<string, PreviousWorktreeSeed & { updatedAt: number }>();
   for (const thread of input.threads) {
-    if (
-      !thread.worktreePath ||
-      thread.worktreePath === input.currentWorktreePath ||
-      (thread.archivedAt ?? null) !== null
-    ) {
+    const { worktreePath, branch } = thread;
+    if (!worktreePath || worktreePath === input.currentWorktreePath || thread.archivedAt != null)
       continue;
-    }
     const updatedAt = toSortableTimestamp(thread.updatedAt);
-    if (updatedAt === null) {
-      continue;
-    }
-    if (latest === null || updatedAt > latest.updatedAt) {
-      latest = {
-        branch: thread.branch,
-        worktreePath: thread.worktreePath,
-        updatedAt,
-      };
+    if (updatedAt === null) continue;
+    const previous = byPath.get(worktreePath);
+    if (!previous || updatedAt > previous.updatedAt) {
+      byPath.set(worktreePath, { branch, worktreePath, updatedAt });
     }
   }
-  return latest === null ? null : { branch: latest.branch, worktreePath: latest.worktreePath };
+  return Array.from(byPath.values()).sort((a, b) => b.updatedAt - a.updatedAt);
 }
 
-export function resolvePreviousWorktreeLabel(
-  seed: PreviousWorktreeSeed,
-  resolve: MessageResolver = mSource,
-): string {
-  return seed.branch
-    ? resolve(msg`Previous worktree (${{ branch: seed.branch }})`)
-    : resolve(msg("Previous worktree"));
+export function previousWorktreeName({ branch, worktreePath }: PreviousWorktreeSeed) {
+  return branch || worktreePath.split(/[\\/]/).findLast(Boolean) || worktreePath;
 }
 
 export function resolveEffectiveEnvMode(input: {
