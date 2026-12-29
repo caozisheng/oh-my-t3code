@@ -79,7 +79,8 @@ jobs:
           export GIT_TERMINAL_PROMPT=0
           git init -q .
           git remote add origin "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git"
-          fetch() { git fetch --no-tags --depth=1 origin "$GITHUB_SHA"; }
+          # A hung HTTPS fetch otherwise consumes the whole job without reaching the retries.
+          fetch() { timeout -k 5 45 git fetch --no-tags --depth=1 origin "$GITHUB_SHA"; }
           fetch || { sleep 5 && fetch; } || { sleep 10 && fetch; }
           git sparse-checkout set --no-cone --stdin <<< "$SPARSE_PATTERNS"
           git -c checkout.workers=0 checkout --detach FETCH_HEAD
@@ -313,11 +314,22 @@ jobs:
   test:
     permissions:
       contents: read
-    name: Test
+    name: ${{ matrix.suite == 'mobile' && 'Test Mobile' || 'Test' }}
     needs: changes
     if: ${{ !cancelled() && needs.changes.outputs.test != 'false' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
+    # Mobile's compiler and React transforms compete with the desktop build.
+    # Split only when both packages are selected. Match the whole name so
+    # @t3tools/mobile-nitro alone never schedules @t3tools/mobile.
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: >-
+          ${{ fromJSON((needs.changes.outputs.test_packages == '' ||
+            (contains(needs.changes.outputs.test_packages, '@t3tools/desktop') &&
+             contains(format(' {0} ', needs.changes.outputs.test_packages), ' @t3tools/mobile ')))
+            && '["packages","mobile"]' || '["packages"]') }}
     steps:
       - name: Checkout
         env:
@@ -327,12 +339,15 @@ jobs:
             !/apps/mobile/modules/t3-terminal/Vendor/**/*.a
         run: *shallow_checkout
 
-      - name: Configure APT mirror failover
-        uses: ./.github/actions/setup-apt-mirrors
+      - uses: ./.github/actions/setup-apt-mirrors
+        if: &test_desktop >-
+          matrix.suite == 'packages' &&
+          (needs.changes.outputs.test_packages == '' ||
+          contains(needs.changes.outputs.test_packages, '@t3tools/desktop'))
 
       # The desktop tests compile the browser secret helper.
       - name: Install browser secret helper build libraries
-        id: apt
+        if: *test_desktop
         run: |
           sudo apt-get update
           sudo apt-get install -y libsecret-1-dev pkg-config
@@ -342,19 +357,23 @@ jobs:
 
       # electron's install.js (run by ensure:electron) reads this cache before it
       # downloads from GitHub. The key changes only with the Electron version.
-      - name: Cache Electron download
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      - name: Restore Electron download
+        if: *test_desktop
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/electron
           key: electron-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('node_modules/.pnpm/electron@*/node_modules/electron/package.json') }}
 
       - name: Ensure Electron runtime is installed
+        if: *test_desktop
         run: vp run --filter @t3tools/desktop ensure:electron
 
       - name: Test preview artifact validation
+        if: matrix.suite == 'packages'
         run: python3 -B .github/scripts/stage-preview-bundle.test.py
 
       - name: Test release checks
+        if: matrix.suite == 'packages'
         run: |
           tests=(
             .github/scripts/asc-next-build-number.test.mjs
@@ -372,11 +391,16 @@ jobs:
           fi
           node --test "${tests[@]}"
 
+      # Main saves mobile separately. On a single runner prefer its compiler
+      # results; restoring both archives would overwrite the same Vite+ database.
       - name: Restore fork test results
         uses: ./.github/actions/fork-test-results
         with:
           mode: restore
-          suite: packages
+          suite: >-
+            ${{ strategy.job-total == 1 &&
+              contains(format(' {0} ', needs.changes.outputs.test_packages), ' @t3tools/mobile ')
+              && 'mobile' || matrix.suite }}
 
       # `changes` lists the affected packages, or nothing when all of them are.
       - name: Test
@@ -389,6 +413,11 @@ jobs:
             filters=()
             for package in $TEST_PACKAGES; do filters+=(--filter "$package"); done
           fi
+          if [[ "${{ matrix.suite }}" == mobile ]]; then
+            filters=(--filter @t3tools/mobile)
+          elif [[ "${{ strategy.job-total }}" == 2 ]]; then
+            filters+=(--filter '!@t3tools/mobile')
+          fi
           # The runner's trace writer can crash on surrogate pairs in test output.
           vp run --parallel --concurrency-limit 4 "${filters[@]}" test 2>&1 | python3 -u -c '
           import sys
@@ -400,14 +429,14 @@ jobs:
         uses: ./.github/actions/fork-test-results
         with:
           mode: save
-          suite: packages
+          suite: ${{ matrix.suite }}
 
       # `@t3tools/client-runtime#test` is remotely cached, so run the wire benchmark
       # uncached whenever client-runtime is in scope so `Check` always gets its artifact.
       # It also runs after a failed suite: a budget regression must still publish its numbers.
       - name: Measure client wire benchmark
         if: >-
-          !cancelled() &&
+          !cancelled() && matrix.suite == 'packages' &&
           (needs.changes.outputs.test_packages == '' ||
           contains(needs.changes.outputs.test_packages, '@t3tools/client-runtime'))
         working-directory: packages/client-runtime
@@ -418,7 +447,7 @@ jobs:
 
       - name: Detect client wire benchmark report
         id: client_wire_benchmark
-        if: always()
+        if: always() && matrix.suite == 'packages'
         run: |
           if test -f "${{ runner.temp }}/client-wire-benchmark.json"; then
             echo "present=true" >> "$GITHUB_OUTPUT"
