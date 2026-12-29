@@ -333,7 +333,12 @@ workspace setting and the workspace choices in both mobile clients. Explicit
 per-session choices remain authoritative. Existing non-Git fallback and the first
 thread exception for newly created name-only projects continue to apply.
 
-In web and desktop drafts, selecting a previous worktree shows its branch in
+In web and desktop drafts, the workspace menu and details panel list worktrees
+from loaded, unarchived conversations in the same project and environment.
+Each path appears once, newest activity first, excluding the current worktree.
+The previous-worktree shortcut selects the first entry. Reusing a worktree
+changes the draft target without checking out a branch or creating a worktree.
+Selecting a previous worktree shows its branch in
 the current workspace control and menu. When the branch is unknown, the
 worktree folder identifies the selection. The full path remains available on
 hover, and the details panel can copy it without changing the selection.
@@ -445,6 +450,23 @@ the execution server. A failed link must not retry the launch. Project IDs
 are local to a server, so a different execution server reads through its own
 target project. Issue details match visible loaded threads across environments
 by tracker identity without broadcasting the issue to other servers.
+
+Web and desktop keep personal issue tracking and archives in client-local
+storage, scoped to the source environment and tracker identity. The project
+panel shows only its own references. Saving a link requires a successful
+preview through an existing project on the same tracker host. A new repository
+on that host can be read without changing the project's sources. Only the
+issue reference, display key, title, URL, last known issue state and tracking
+state are retained.
+Successful dispatch links start or resume tracking. Archiving, restoring and
+removing a tracked issue leave the remote issue, conversations and worktrees
+unchanged.
+
+When the composer context strip is visible, web and desktop show the last
+completed turn's average output rate immediately before the repository badges
+and branch control. At every width the strip shows just the number and TPS
+unit, with the full localized label on hover. With the strip hidden, the timeline retains the rate.
+The two placements share the same complete root usage and elapsed-time checks.
 
 Thread details expose Repositories as an independent visibility choice. Existing
 Git actions preferences seed its initial visibility; later changes to Git actions

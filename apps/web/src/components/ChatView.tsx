@@ -4416,7 +4416,7 @@ export default function ChatView(props: ChatViewProps) {
                   {...(onOpenWorktreeSetupTerminal ? { onOpenWorktreeSetupTerminal } : {})}
                   isPreparingWorktree={isPreparingWorktree}
                   footer={timelineFooter}
-                  lastTurnOutputRate={lastTurnOutputRate}
+                  lastTurnOutputRate={showComposerContextStrip ? null : lastTurnOutputRate}
                   footerStatus={
                     shownThreadSyncPhase === null ? null : (
                       <ThreadSyncStatus phase={shownThreadSyncPhase} loadError={threadLoadError} />
@@ -4773,6 +4773,7 @@ export default function ChatView(props: ChatViewProps) {
                                   isServerThread={isServerThread}
                                   showGitControls={workspaceModesOffered}
                                   showBranchControls={isGitRepo}
+                                  lastTurnRate={lastTurnOutputRate?.rate ?? null}
                                   {...(routeKind === "draft" && draftId ? { draftId } : {})}
                                   onEnvModeChange={onEnvModeChangeStable}
                                   startFromOrigin={startFromOrigin}

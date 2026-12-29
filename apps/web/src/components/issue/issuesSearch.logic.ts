@@ -1,8 +1,15 @@
+import { resolveIssueLinkTarget } from "@t3tools/client-runtime/issue-links";
+import { sourceControlClients } from "@t3tools/client-runtime/source-control-clients";
 import type { EnvironmentConnectionPhase } from "@t3tools/client-runtime/connection";
 import { pullRequestFilterProjects } from "@t3tools/client-runtime/pull-request-project-filter";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/models";
 import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
-import { ISSUE_LIST_MAX_EXCLUDED_PROJECTS, type IssueListInput } from "@t3tools/contracts/issue";
+import {
+  ISSUE_LIST_MAX_EXCLUDED_PROJECTS,
+  type IssueListInput,
+  type IssueRef,
+  type IssueScopeRef,
+} from "@t3tools/contracts/issue";
 import type { IssueListTarget } from "@t3tools/client-runtime/state/issues";
 import { boundIssueFilterText } from "./issueListPreferences";
 import type { IssuesSearch } from "./IssuesPage";
@@ -109,4 +116,49 @@ export function issueListTargets(
       ? [target]
       : [],
   );
+}
+
+export function issueImportTargets(
+  value: string,
+  projects: readonly EnvironmentProject[],
+  pages: readonly { environmentId: EnvironmentId; scopes: readonly IssueScopeRef[] }[],
+) {
+  const url = URL.parse(value);
+  if (!url || url.username || url.password || !/^https?:$/.test(url.protocol)) return [];
+  const parsed = sourceControlClients.parseIssueUrl(value);
+  const targets: { environmentId: EnvironmentId; input: IssueRef }[] = [];
+  for (const { environmentId, scopes } of pages) {
+    // Server scopes also include GitLab sources that have no corresponding checkout.
+    const onHost = parsed
+      ? scopes.filter(
+          (scope) =>
+            String(scope.tracker) === parsed.definition.kind &&
+            (scope.host === url.host || scope.host === parsed.link.host),
+        )
+      : [];
+    const exact = onHost.filter((scope) => scope.host === url.host);
+    const candidates = exact.length ? exact : onHost;
+    const match =
+      candidates.find((scope) => scope.scope.toLowerCase() === parsed?.link.scope.toLowerCase()) ??
+      candidates[0];
+    if (match && parsed) {
+      targets.push({
+        environmentId,
+        input: {
+          projectId: match.projectId,
+          tracker: match.tracker,
+          ...(match.host ? { host: match.host } : {}),
+          scope: parsed.link.scope,
+          key: parsed.link.key,
+        },
+      });
+      continue;
+    }
+    const resolved = resolveIssueLinkTarget({
+      url: value,
+      projects: projects.filter((project) => project.environmentId === environmentId),
+    });
+    if (resolved) targets.push({ environmentId, input: resolved.ref });
+  }
+  return targets;
 }

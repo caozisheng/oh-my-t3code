@@ -5,6 +5,7 @@ import { describe, expect, it } from "vite-plus/test";
 import { dedupeRemoteBranchesWithLocalMatches } from "@t3tools/shared/git";
 import {
   isWorktreeChangeBlocked,
+  resolvePreviousWorktrees,
   resolveBranchSelectionTarget,
   resolveDraftEnvModeAfterBranchChange,
   resolveEnvironmentSelectionAfterBranchChange,
@@ -15,6 +16,26 @@ import {
   shouldIncludeBranchPickerItem,
   isBranchHoldCurrent,
 } from "./BranchToolbar.logic";
+
+it("offers each previous worktree once with its latest branch in activity order", () => {
+  const older = "2026-02-01T00:00:00Z";
+  const newer = "2026-03-01T00:00:00Z";
+  const worktrees = resolvePreviousWorktrees({
+    currentWorktreePath: "/current",
+    threads: [
+      { worktreePath: "/a", branch: "old-name", updatedAt: older },
+      { worktreePath: "/current", branch: "main", updatedAt: newer },
+      { worktreePath: "/b", branch: null, updatedAt: older },
+      { worktreePath: "/archived", branch: "archived", archivedAt: newer, updatedAt: newer },
+      { worktreePath: "/a", branch: "new-name", updatedAt: newer },
+      { worktreePath: null, branch: "local", updatedAt: newer },
+    ],
+  });
+  expect(worktrees.map(({ worktreePath, branch }) => [worktreePath, branch])).toEqual([
+    ["/a", "new-name"],
+    ["/b", null],
+  ]);
+});
 
 describe("resolveDraftEnvModeAfterBranchChange", () => {
   it("switches to local mode when returning from an existing worktree to the main worktree", () => {

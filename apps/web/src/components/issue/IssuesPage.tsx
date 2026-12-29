@@ -1,4 +1,4 @@
-import { useAtom, useAtomValue } from "@effect/atom-react";
+import { RegistryContext, useAtom, useAtomValue } from "@effect/atom-react";
 import {
   applyIssueContinuations,
   groupIssues,
@@ -27,6 +27,7 @@ import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import {
   ArrowDownUpIcon,
+  PlusIcon,
   AtSignIcon,
   CalendarArrowDownIcon,
   CircleCheckIcon,
@@ -41,6 +42,7 @@ import * as Atom from "effect/reactivity/Atom";
 import { msg, T, useGT, useMessages, Var, plural, part } from "gt-react";
 import {
   Fragment,
+  useContext,
   useEffect,
   useEffectEvent,
   useLayoutEffect,
@@ -49,6 +51,10 @@ import {
   type ReactNode,
 } from "react";
 import { RefreshIcon } from "~/components/ui/refresh-icon";
+import { IssueImportDialog } from "./IssueImportDialog";
+import { TrackedIssueList } from "./TrackedIssueList";
+import { trackingKey, useTrackedIssues, type TrackingStage } from "./issueTracking";
+import { cn } from "~/lib/utils";
 import { IssueDetailPanel } from "~/components/issue/IssueDetailPanel";
 import { IssueRow, type IssueRowTarget } from "~/components/issue/IssueRow";
 import {
@@ -253,6 +259,17 @@ function IssuesView({
   const resolve = useMessages();
   const { environments } = useEnvironments();
   const allProjects = useProjects();
+  const [view, setView] = useState<"all" | TrackingStage>("all");
+  const [localQuery, setLocalQuery] = useState("");
+  const [importUrl, setImportUrl] = useState<string | null>(null);
+  const tracked = useTrackedIssues().filter((item) =>
+    projectContext
+      ? item.environmentId === projectContext.threadRef.environmentId &&
+        item.projectId === projectContext.projectId
+      : environments.some((env) => env.environmentId === item.environmentId),
+  );
+  const stages = new Map(tracked.map((item) => [trackingKey(item), item.stage]));
+  const trackingCount = tracked.filter((item) => item.stage === "tracking").length;
   const projects = projectContext
     ? allProjects.filter(
         (project) =>
@@ -770,6 +787,7 @@ function IssuesView({
                   {index > 0 ? <Separator /> : null}
                   <IssueRow
                     entry={row}
+                    stage={stages.get(trackingKey(row))}
                     selected={row === panelListEntry}
                     showScope={showScope}
                     showTracker={showTracker}
@@ -814,94 +832,232 @@ function IssuesView({
     </div>
   );
 
+  const personal = view !== "all";
+  const registry = useContext(RegistryContext);
+  const summaries = new Map(
+    personal
+      ? [...held].flatMap(([environmentId, page]) =>
+          page.entries.map((row) => [trackingKey({ ...row, environmentId }), row] as const),
+        )
+      : [],
+  );
+  const summaryEnabled = new Set(
+    capableEnvironments
+      .filter(
+        (e) =>
+          e.serverConfig?.environment.capabilities.gitLabIssueSummaries &&
+          !leftOut.has(e.environmentId),
+      )
+      .map((e) => e.environmentId),
+  );
+  const refreshIssues = () => {
+    list.refresh();
+    if (!personal) return;
+    for (const item of tracked) {
+      if (
+        item.stage === view &&
+        item.tracker === "gitlab" &&
+        summaryEnabled.has(item.environmentId) &&
+        !summaries.has(trackingKey(item))
+      ) {
+        registry.refresh(
+          issueEnvironment.summary({
+            environmentId: item.environmentId,
+            input: issuePanelReference(item),
+          }),
+        );
+      }
+    }
+  };
+  const submitSearch = (value: string) => {
+    if (!/^https?:\/\//i.test(value.trim())) return;
+    setImportUrl(value.trim());
+    if (personal) setLocalQuery("");
+    else updateQuery("");
+    return true;
+  };
   const listContent = (
     <div className="topbar-scroll-fade scrollbar-gutter-both min-h-0 flex-1 overflow-y-auto">
       <WorkspacePageContainer
         width="expanded"
         className={projectContext ? "min-h-full gap-4 px-3 pt-3 pb-4 sm:px-3" : "min-h-full gap-4"}
       >
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 border-b text-sm @md/issue-list:gap-x-4">
+          {(
+            [
+              ["all", gt`All issues`],
+              ["tracking", gt({ context: "issue tracking" })`Tracking`],
+              ["archived", gt({ context: "issue tracking" })`Archived`],
+            ] as const
+          ).map(([id, label]) => (
+            <button
+              key={id}
+              type="button"
+              aria-pressed={view === id}
+              className={cn(
+                "flex items-center gap-1.5 border-b-2 px-0.5 pb-2 font-medium",
+                view === id
+                  ? "border-primary text-foreground"
+                  : "border-transparent text-muted-foreground hover:text-foreground",
+              )}
+              onClick={() => {
+                setView(id);
+                setLocalQuery("");
+              }}
+            >
+              {label}
+              {id === "tracking" && trackingCount > 0 && (
+                <span className="rounded-full bg-muted px-1.5 text-xs tabular-nums">
+                  {trackingCount}
+                </span>
+              )}
+            </button>
+          ))}
+          <div className="ml-auto pb-2">
+            <Button
+              size="xs"
+              variant="outline"
+              aria-label={gt`Add issue by link`}
+
+              onClick={() => setImportUrl("")}
+            >
+              <PlusIcon aria-hidden />
+              <span className="hidden @md/issue-list:inline">{gt`Add issue by link`}</span>
+            </Button>
+          </div>
+        </div>
+        {importUrl !== null && (
+          <IssueImportDialog
+            initialUrl={importUrl}
+            projects={projects}
+            pages={held}
+            labels={environmentLabels}
+            items={tracked}
+            onClose={() => setImportUrl(null)}
+            onTrack={() => {
+              setImportUrl(null);
+              setLocalQuery("");
+              setView("tracking");
+            }}
+          />
+        )}
         <div className="flex flex-wrap items-center gap-2">
           <div
             className={
-              projectContext
-                ? "min-w-0 basis-full"
-                : "min-w-0 basis-full @lg/issue-list:min-w-48 @lg/issue-list:basis-0 @lg/issue-list:flex-1"
+              personal
+                ? "min-w-0 basis-0 flex-1"
+                : projectContext
+                  ? "min-w-0 basis-full"
+                  : "min-w-0 basis-full @lg/issue-list:min-w-48 @lg/issue-list:basis-0 @lg/issue-list:flex-1"
             }
           >
             <PullRequestSearchInput
-              value={search.q ?? ""}
+              key={view}
+              value={personal ? localQuery : (search.q ?? "")}
               label={gt`Search issues`}
-              placeholder={gt`Search issues`}
+              placeholder={gt`Search issues or paste a link`}
               busy={
-                (search.q ?? "") !== debouncedQuery || (debouncedQuery.length > 0 && list.isPending)
+                !personal &&
+                ((search.q ?? "") !== debouncedQuery ||
+                  (debouncedQuery.length > 0 && list.isPending))
               }
-              onChange={updateQuery}
-              onSubmit={updateQuery}
+              onChange={(value) => {
+                if (personal) setLocalQuery(value);
+                else if (!/^https?:\/\//i.test(value.trim())) updateQuery(value);
+              }}
+              onSubmit={submitSearch}
             />
           </div>
-          <PullRequestCompactFilterMenu
-            label={gt`Sort issues`}
-            triggerIcon={<ArrowDownUpIcon aria-hidden className="size-4" />}
-            triggerLabel={gt({ context: "verb, button that sorts a list" })`Sort`}
-            outlined
-            value={search.order ?? "updated"}
-            options={resolveFilterOptions(SORT_OPTIONS, resolve)}
-            onChange={(order) =>
-              updateSearch({ order: order === "created" ? "created" : undefined })
-            }
-          />
-          <IssueFiltersMenu
-            state={search.status}
-            stateOptions={resolveFilterOptions(STATE_TABS, resolve)}
-            onState={(status) => updateSearch({ status })}
-            involvement={search.who}
-            involvementOptions={resolveFilterOptions(INVOLVEMENT_TABS, resolve)}
-            onInvolvement={(who) => updateSearch({ who })}
-            scopes={filterScopes}
-            labels={search.label ?? []}
-            onLabels={(label) => updateSearch({ label })}
-            assignee={search.assignee}
-            onAssignee={(assignee) => updateSearch({ assignee })}
-            projects={filterProjects}
-            hiddenProjects={hiddenProjects}
-            onHiddenProjects={(hideProjects) => updateSearch({ hideProjects })}
-          />
-          <SavedViewsMenu
-            kind={ISSUE_SAVED_VIEWS}
-            preferences={search}
-            onApply={(view) =>
-              // Explicit clears replace the old list scope; the selected issue stays open.
-              updateSearch({
-                who: view.who,
-                status: view.status,
-                hideProjects: view.hideProjects,
-                host: view.host,
-                q: view.q,
-                label: view.label,
-                assignee: view.assignee,
-                order: view.order,
-              })
-            }
-          />
-          {hostOptions.length > 1 ? (
-            <FilterMenu
-              label={gt`Filter by tracker`}
-              value={search.host ?? ""}
-              options={hostOptions}
-              onChange={(host) => updateSearch({ host: host || undefined })}
-            />
-          ) : null}
+          {!personal && (
+            <>
+              <PullRequestCompactFilterMenu
+                label={gt`Sort issues`}
+                triggerIcon={<ArrowDownUpIcon aria-hidden className="size-4" />}
+                triggerLabel={gt({ context: "verb, button that sorts a list" })`Sort`}
+                outlined
+                value={search.order ?? "updated"}
+                options={resolveFilterOptions(SORT_OPTIONS, resolve)}
+                onChange={(order) =>
+                  updateSearch({ order: order === "created" ? "created" : undefined })
+                }
+              />
+              <IssueFiltersMenu
+                state={search.status}
+                stateOptions={resolveFilterOptions(STATE_TABS, resolve)}
+                onState={(status) => updateSearch({ status })}
+                involvement={search.who}
+                involvementOptions={resolveFilterOptions(INVOLVEMENT_TABS, resolve)}
+                onInvolvement={(who) => updateSearch({ who })}
+                scopes={filterScopes}
+                labels={search.label ?? []}
+                onLabels={(label) => updateSearch({ label })}
+                assignee={search.assignee}
+                onAssignee={(assignee) => updateSearch({ assignee })}
+                projects={filterProjects}
+                hiddenProjects={hiddenProjects}
+                onHiddenProjects={(hideProjects) => updateSearch({ hideProjects })}
+              />
+              <SavedViewsMenu
+                kind={ISSUE_SAVED_VIEWS}
+                preferences={search}
+                onApply={(view) =>
+                  // Explicit clears replace the old list scope; the selected issue stays open.
+                  updateSearch({
+                    who: view.who,
+                    status: view.status,
+                    hideProjects: view.hideProjects,
+                    host: view.host,
+                    q: view.q,
+                    label: view.label,
+                    assignee: view.assignee,
+                    order: view.order,
+                  })
+                }
+              />
+              {hostOptions.length > 1 ? (
+                <FilterMenu
+                  label={gt`Filter by tracker`}
+                  value={search.host ?? ""}
+                  options={hostOptions}
+                  onChange={(host) => updateSearch({ host: host || undefined })}
+                />
+              ) : null}
+            </>
+          )}
           <Button
             size="icon"
             variant="outline"
             aria-label={gt`Refresh issues`}
-            onClick={list.refresh}
+            onClick={refreshIssues}
             disabled={list.isPending}
           >
             <RefreshIcon size="md" refreshing={list.isPending} />
           </Button>
         </div>
-        {listBody}
+        {view === "all" ? (
+          listBody
+        ) : (
+          <TrackedIssueList
+            stage={view}
+            items={tracked}
+            query={localQuery}
+            labels={environmentLabels}
+            selected={
+              renderedSurface?.kind === "issue" && panelEnvironmentId && renderedSurface.host
+                ? trackingKey({
+                    environmentId: panelEnvironmentId,
+                    tracker: renderedSurface.tracker as IssueTrackerKind,
+                    host: renderedSurface.host,
+                    scope: renderedSurface.scope,
+                    key: renderedSurface.key,
+                  })
+                : null
+            }
+            summaries={summaries}
+            summaryEnabled={summaryEnabled}
+            onSelect={selectEntry}
+          />
+        )}
       </WorkspacePageContainer>
     </div>
   );

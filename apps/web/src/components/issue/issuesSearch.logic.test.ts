@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 import { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
-import { issueListTargets } from "./issuesSearch.logic";
+import { IssueTrackerKind } from "@t3tools/contracts/issue";
+import { issueImportTargets, issueListTargets } from "./issuesSearch.logic";
 
 describe("issueListTargets", () => {
   it("leaves hidden projects out and skips an environment with every project hidden", () => {
@@ -56,4 +57,29 @@ describe("issueListTargets", () => {
       laptopTarget,
     ]);
   });
+});
+
+it("previews a nested GitLab link through a configured source only on the matching host and port", () => {
+  const environmentId = EnvironmentId.make("server");
+  const source = {
+    tracker: IssueTrackerKind.make("gitlab"),
+    projectId: ProjectId.make("web"),
+    host: "gitlab.example.org:8929",
+    scope: "group/web",
+  };
+  const pages = [
+    {
+      environmentId,
+      scopes: [{ ...source, host: "gitlab.example.org", projectId: ProjectId.make("ssh") }, source],
+    },
+  ];
+  const path = "/dev/bsp_dev/protocol/-/issues/36#note_7";
+  expect(issueImportTargets("http://gitlab.example.org:8929" + path, [], pages)).toEqual([
+    { environmentId, input: { ...source, scope: "dev/bsp_dev/protocol", key: "36" } },
+  ]);
+  expect(issueImportTargets("http://other.example.org:8929" + path, [], pages)).toEqual([]);
+  expect(issueImportTargets("http://user@gitlab.example.org:8929" + path, [], pages)).toEqual([]);
+  expect(
+    issueImportTargets("http://gitlab.example.org:8929/dev/bsp_dev/protocol/-/issues", [], pages),
+  ).toEqual([]);
 });

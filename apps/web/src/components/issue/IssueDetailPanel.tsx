@@ -50,6 +50,7 @@ import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { preloadPullRequestDetailPanel } from "~/components/chat/rightPanelSurfacePreload";
 import { useFormattingLocale } from "~/i18n/I18nProvider";
 
+import { DetailTrackingButton } from "./IssueTrackingButton";
 import { issueEnvironment, refreshIssueLists } from "~/state/issues";
 import { useProjects } from "~/state/entities";
 import { useEnvironmentQuery } from "~/state/query";
@@ -748,6 +749,7 @@ export function IssueDetailPanel({
             </InlineButton>
             <span className="flex-1" />
             {stateControl}
+            <DetailTrackingButton issue={{ ...detail, environmentId }} />
             {dispatchIssue ? (
               <SharedTooltipTrigger
                 label={gt`Dispatch task`}
