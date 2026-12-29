@@ -462,6 +462,12 @@ Successful dispatch links start or resume tracking. Archiving, restoring and
 removing a tracked issue leave the remote issue, conversations and worktrees
 unchanged.
 
+When the composer context strip is visible, web and desktop show the last
+completed turn's average output rate immediately before the repository badges
+and branch control. Narrow strips keep the number and TPS unit with the full
+localized label on hover. With the strip hidden, the timeline retains the rate.
+The two placements share the same complete root usage and elapsed-time checks.
+
 Thread details expose Repositories as an independent visibility choice. Existing
 Git actions preferences seed its initial visibility; later changes to Git actions
 preserve the repository section's visibility. Todo and Specs remain available.

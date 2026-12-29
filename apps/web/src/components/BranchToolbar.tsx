@@ -13,7 +13,8 @@ import { stackedThreadToast, toastManager } from "./ui/toast";
 import { ComposerContextLabel } from "./ComposerContextLabel";
 import { scopeProjectRef, scopeThreadRef } from "@t3tools/client-runtime/environment";
 import type { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
-import { type M, msg, T, useGT, useMessages } from "gt-react";
+import { lastTurnOutputRateLabel } from "@t3tools/client-runtime/state/thread-execution";
+import { type M, msg, T, useGT, useLocale, useMessages } from "gt-react";
 import { FolderGit2Icon, FolderGitIcon, FolderIcon, PlusIcon, ScaleIcon } from "lucide-react";
 import {
   Fragment,
@@ -150,6 +151,7 @@ interface BranchToolbarProps {
   showGitControls: boolean;
   /** False when the project folder has no branch of its own to pick. Defaults to `showGitControls`. */
   showBranchControls?: boolean;
+  lastTurnRate?: number | null;
   draftId?: DraftId;
   onEnvModeChange: (mode: EnvMode) => void;
   onCreateWorktree?: (() => void) | undefined;
@@ -768,6 +770,23 @@ function useLabelsOverflow(): readonly [
   return [attach, overflows] as const;
 }
 
+function LastTurnRate({ rate }: { rate: number }) {
+  const locale = useLocale();
+  const m = useMessages();
+  const label = m(lastTurnOutputRateLabel(rate, locale));
+  return (
+    <span className="ms-auto shrink-0 whitespace-nowrap px-1.5 tabular-nums">
+      <span className="hidden @xl/composer-surface:inline">{label}</span>
+      <SharedTooltipTrigger
+        label={label}
+        render={<span aria-label={label} className="@xl/composer-surface:hidden" />}
+      >
+        {rate.toLocaleString(locale, { maximumFractionDigits: 1 })} TPS
+      </SharedTooltipTrigger>
+    </span>
+  );
+}
+
 export const BranchToolbar = memo(function BranchToolbar({
   layout = "composer",
   panelSection = "all",
@@ -782,6 +801,7 @@ export const BranchToolbar = memo(function BranchToolbar({
   isServerThread,
   showGitControls,
   showBranchControls = showGitControls,
+  lastTurnRate = null,
   draftId,
   onEnvModeChange,
   onCreateWorktree,
@@ -1009,6 +1029,7 @@ export const BranchToolbar = memo(function BranchToolbar({
           offersBaseBranch={!showBranchControls}
         />
       ) : null}
+      {lastTurnRate !== null && <LastTurnRate rate={lastTurnRate} />}
       {!showGitControls ? null : !showBranchControls ? (
         startsNewWorktree ? (
           <span
@@ -1026,7 +1047,10 @@ export const BranchToolbar = memo(function BranchToolbar({
         <BranchToolbarBranchSelector
           forceNewWorktree={forceNewWorktree}
           ref={branchSelectorRef}
-          className="min-w-0 flex-initial justify-end @xl/composer-surface:ml-auto"
+          className={cn(
+            "min-w-0 flex-initial justify-end",
+            lastTurnRate === null && "@xl/composer-surface:ml-auto",
+          )}
           environmentId={environmentId}
           threadId={threadId}
           {...(draftId ? { draftId } : {})}
