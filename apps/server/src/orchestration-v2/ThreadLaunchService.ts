@@ -13,7 +13,7 @@ import {
   type ScheduledTaskId,
 } from "@t3tools/contracts/baseSchemas";
 import type { ChatAttachment } from "@t3tools/contracts/chatAttachment";
-import { TextGenerationError, type GitCommandError } from "@t3tools/contracts/git";
+import { GitCommandError, TextGenerationError } from "@t3tools/contracts/git";
 import type { ModelSelection } from "@t3tools/contracts/modelSelection";
 import type {
   OrchestrationV2Actor,
@@ -388,6 +388,18 @@ function branchRenameFailureDetail(error: unknown): string {
   return lastLine.length <= MAX_BRANCH_RENAME_FAILURE_LENGTH
     ? lastLine
     : `${graphemePrefix(lastLine, MAX_BRANCH_RENAME_FAILURE_LENGTH - 1)}…`;
+}
+
+const isGitCommandError = Schema.is(GitCommandError);
+
+/** Whether the Git driver marked the failure behind a preparation as temporary. */
+function isRetryableGitFailure(error: unknown): boolean {
+  for (let cause = error, depth = 0; depth < 4; depth++) {
+    if (isGitCommandError(cause)) return cause.retryable === true;
+    if (typeof cause !== "object" || cause === null || !("cause" in cause)) return false;
+    cause = cause.cause;
+  }
+  return false;
 }
 
 function failureDetail(error: unknown): string {
@@ -1511,7 +1523,7 @@ const make = Effect.gen(function* () {
         cause,
         message: failureDetail(cause),
         class: "validation_error",
-        retryable: false,
+        retryable: isRetryableGitFailure(cause),
       }),
     });
     const runIsPreparing = threads.getThreadRecords(threadId, ["runs"], { runIds: [runId] }).pipe(

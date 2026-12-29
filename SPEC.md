@@ -614,7 +614,9 @@ CI build and test dependency installation uses responsive HTTPS Ubuntu mirrors
 with bounded connection waits and failover. Both hosted Ubuntu and Blacksmith
 mirror lists receive that configuration before package downloads begin.
 CI checks formatting, lint and types together using the workspace's Effect-aware
-checker, while desktop builds run independently. CI uses shallow sparse checkouts
+checker, while desktop builds run independently. Mobile tests run separately when
+both mobile and desktop packages are selected, preventing their transforms from
+competing with desktop compilation. CI uses shallow sparse checkouts
 and fork test-result caching while gating sharded server tests through the shared
 `changes` job and retaining GitHub-hosted Ubuntu runners, bounded
 mirror failover for build dependencies, conditional release-script tests when
@@ -676,6 +678,12 @@ their coverage while new suites use real layers, Story tests or scenarios.
 CI jobs whose sparse checkouts omit native mobile modules run filtered workspace
 installs matching the checked-out desktop, web, server, script and root packages
 so frozen-lockfile installation succeeds without fetching excluded local modules.
+
+Temporary Git failures during scheduled thread preparation remain retryable, so a
+one-time task is not lost when fetching its worktree fails. Cleaning up a resumable
+thread's worktree records its checked-out branch or detached commit, and continuing
+the thread restores that checkout. Checkpoint rollback preserves local files the
+turn did not change, including files protected by earlier ignore rules.
 
 ## Local review
 
