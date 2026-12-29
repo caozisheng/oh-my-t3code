@@ -776,11 +776,7 @@ function LastTurnRate({ rate }: { rate: number }) {
   const label = m(lastTurnOutputRateLabel(rate, locale));
   return (
     <span className="ms-auto shrink-0 whitespace-nowrap px-1.5 tabular-nums">
-      <span className="hidden @xl/composer-surface:inline">{label}</span>
-      <SharedTooltipTrigger
-        label={label}
-        render={<span aria-label={label} className="@xl/composer-surface:hidden" />}
-      >
+      <SharedTooltipTrigger label={label} render={<span aria-label={label} />}>
         {rate.toLocaleString(locale, { maximumFractionDigits: 1 })} TPS
       </SharedTooltipTrigger>
     </span>
