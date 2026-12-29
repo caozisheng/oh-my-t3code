@@ -451,6 +451,17 @@ are local to a server, so a different execution server reads through its own
 target project. Issue details match visible loaded threads across environments
 by tracker identity without broadcasting the issue to other servers.
 
+Web and desktop keep personal issue tracking and archives in client-local
+storage, scoped to the source environment and tracker identity. The project
+panel shows only its own references. Saving a link requires a successful
+preview through an existing project on the same tracker host. A new repository
+on that host can be read without changing the project's sources. Only the
+issue reference, display key, title, URL, last known issue state and tracking
+state are retained.
+Successful dispatch links start or resume tracking. Archiving, restoring and
+removing a tracked issue leave the remote issue, conversations and worktrees
+unchanged.
+
 Thread details expose Repositories as an independent visibility choice. Existing
 Git actions preferences seed its initial visibility; later changes to Git actions
 preserve the repository section's visibility. Todo and Specs remain available.

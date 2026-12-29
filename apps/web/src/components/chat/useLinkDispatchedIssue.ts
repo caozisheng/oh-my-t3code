@@ -5,6 +5,7 @@ import { appAtomRegistry } from "~/rpc/atomRegistry";
 import { issueEnvironment } from "~/state/issues";
 import { threadEnvironment } from "~/state/threads";
 import { useAtomCommand } from "~/state/use-atom-command";
+import { setIssueTracking } from "../issue/issueTracking";
 import { toastManager } from "../ui/toast";
 
 export function useLinkDispatchedIssue(environmentId: EnvironmentId) {
@@ -39,6 +40,7 @@ export function useLinkDispatchedIssue(environmentId: EnvironmentId) {
       });
       return;
     }
+    setIssueTracking(issue, "tracking");
     appAtomRegistry.refresh(issueEnvironment.linkedThreads({ environmentId, input: key }));
   };
 }

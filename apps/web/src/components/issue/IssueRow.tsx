@@ -1,6 +1,8 @@
 import type { EnvironmentIssueEntry } from "@t3tools/client-runtime/issue-list";
 import { formatCount } from "@t3tools/shared/usageFormat";
 import { MessageSquareIcon } from "lucide-react";
+import { IssueTrackingButton } from "./IssueTrackingButton";
+import { setIssueTracking, type TrackingStage } from "./issueTracking";
 import { memo } from "react";
 import { useGT } from "gt-react";
 import { contextMenuSourceOf } from "~/contextMenuSource";
@@ -32,6 +34,7 @@ export type IssueRowTarget = Pick<
 function IssueRowImpl({
   entry,
   selected,
+  stage,
   showScope,
   showTracker,
   environmentLabel,
@@ -40,6 +43,7 @@ function IssueRowImpl({
 }: {
   entry: EnvironmentIssueEntry;
   selected: boolean;
+  stage: TrackingStage | undefined;
   /** Only when the list spans more than one scope, where the key alone is ambiguous. */
   showScope: boolean;
   /** Only when the list spans more than one tracker or host. */
@@ -56,7 +60,7 @@ function IssueRowImpl({
   return (
     <div
       className={cn(
-        "flex items-center rounded-md [content-visibility:auto] [contain-intrinsic-block-size:56.5px]",
+        "group/issue flex items-center rounded-md [content-visibility:auto] [contain-intrinsic-block-size:56.5px]",
         // The browser anchors scrolling on the selected row; a write that moves it to the top
         // would drag the list there with it.
         selected
@@ -70,20 +74,33 @@ function IssueRowImpl({
         onClick={() => onSelect(entry)}
         onContextMenu={(event) => {
           const api = readLocalApi();
-          if (!dispatchIssue || !api) return;
+          if (!api) return;
           event.preventDefault();
           event.stopPropagation();
           void api.contextMenu
             .show(
               [
-                { id: "dispatch", label: gt`Dispatch task` },
+                ...(dispatchIssue ? [{ id: "dispatch", label: gt`Dispatch task` }] : []),
+                {
+                  id: "track",
+                  label:
+                    stage === "archived"
+                      ? gt`Resume tracking`
+                      : stage === "tracking"
+                        ? gt`Archive issue`
+                        : gt`Track issue`,
+                },
+                ...(stage ? [{ id: "remove", label: gt`Stop tracking` }] : []),
                 { id: "open", label: gt`Open issue` },
               ],
               { x: event.clientX, y: event.clientY },
               contextMenuSourceOf(event),
             )
             .then((choice) => {
-              if (choice === "dispatch") void dispatchIssue(entry);
+              if (choice === "dispatch") void dispatchIssue?.(entry);
+              if (choice === "track")
+                setIssueTracking(entry, stage === "tracking" ? "archived" : "tracking");
+              if (choice === "remove") setIssueTracking(entry, null);
               if (choice === "open") onSelect(entry);
             });
         }}
@@ -158,6 +175,15 @@ function IssueRowImpl({
           layout="page"
         />
       </button>
+      <div
+        className={cn(
+          "mr-1",
+          !stage &&
+            "[@media(hover:hover)]:opacity-0 group-hover/issue:opacity-100 group-focus-within/issue:opacity-100",
+        )}
+      >
+        <IssueTrackingButton stage={stage} issue={entry} />
+      </div>
     </div>
   );
 }

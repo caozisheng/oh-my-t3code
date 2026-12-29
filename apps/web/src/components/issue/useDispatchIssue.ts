@@ -13,7 +13,19 @@ export function useDispatchIssue(environmentId: EnvironmentId) {
   const newThread = useNewThreadHandler();
   const allowed = useEnvironmentScope(environmentId, AuthOrchestrationOperateScope);
   if (!allowed) return null;
-  return ({ projectId, tracker, host, scope, key, displayKey, title, url }: IssueListEntry) =>
+  return ({
+    projectId,
+    tracker,
+    host,
+    scope,
+    key,
+    displayKey,
+    title,
+    url,
+  }: Pick<
+    IssueListEntry,
+    "projectId" | "tracker" | "host" | "scope" | "key" | "displayKey" | "title" | "url"
+  >) =>
     newThread(scopeProjectRef(environmentId, projectId), {
       prompt: m(ISSUE_DISPATCH_PROMPT),
       issue: { environmentId, projectId, tracker, host, scope, key, displayKey, title, url },
