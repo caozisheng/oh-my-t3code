@@ -127,12 +127,31 @@ it.effect(
                               input: { number: 123 },
                               output: {
                                 acceptance: "A failed save must not discard the original bytes.",
+                                verboseLog: "noise-".repeat(20_000),
+                                tailMarker: "issue-tail-marker",
                               },
                             },
                           ),
                         },
+                        {
+                          position: 2,
+                          sourceThreadId: threadId,
+                          sourceItemId: TurnItemId.make("command-context"),
+                          visibility: "local",
+                          item: makeTurnItem(
+                            threadId,
+                            TurnItemId.make("command-context"),
+                            capturedAt,
+                            {
+                              type: "command_execution",
+                              input: "vp test",
+                              exitCode: 0,
+                              output: `${"stdout-line\n".repeat(8_000)}all focused tests passed`,
+                            },
+                          ),
+                        },
                       ],
-                totalItems: 2,
+                totalItems: 3,
                 hasMore: options.afterPosition === -1,
                 hasEarlier: false,
               } satisfies Projections.ProjectionTimelinePage),
@@ -154,11 +173,16 @@ it.effect(
             Snapshot.LocalReviewSnapshot,
             Snapshot.LocalReviewSnapshot.of({
               prepare: (input) => {
+                assert.isAtMost(new TextEncoder().encode(input.taskContext ?? "").length, 64_000);
                 assert.include(input.taskContext, requirement);
                 assert.include(
                   input.taskContext,
                   "A failed save must not discard the original bytes.",
                 );
+                assert.include(input.taskContext, "issue-tail-marker");
+                assert.include(input.taskContext, "all focused tests passed");
+                assert.notInclude(input.taskContext, "noise-".repeat(2_000));
+                assert.notInclude(input.taskContext, "stdout-line\n".repeat(1_000));
                 return Effect.succeed({
                   cwd: "/snapshot",
                   version: snapshotVersion,

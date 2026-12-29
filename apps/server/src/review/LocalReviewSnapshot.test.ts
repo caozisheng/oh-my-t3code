@@ -191,13 +191,14 @@ it.live("splits a single file patch above 1 MB into ordered bounded review batch
       let patchSize = 0;
       while (nextOffset !== null) {
         const page = decodePatchPage(
-          yield* prepared.evidence.call({ operation: "patch", offset: nextOffset }),
+          yield* prepared.evidence.call({ operation: "patch", offset: nextOffset, limit: 65_536 }),
         );
+        assert.isAtMost(new TextEncoder().encode(page.text).length, 16_384);
         patchText += page.text;
         patchSize = page.size;
         nextOffset = page.nextOffset;
       }
-      assert.isAtMost(patchSize, 1_000_000);
+      assert.isAtMost(patchSize, 200_000);
       yield* prepared.evidence.assertComplete;
       partTexts.push(patchText);
     }

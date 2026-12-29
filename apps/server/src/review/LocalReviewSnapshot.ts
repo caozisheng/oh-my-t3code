@@ -72,10 +72,10 @@ const encodeBinaryMetadata = Schema.encodeEffect(
     ),
   ),
 );
-const MAX_BATCH_PATHS = 128;
-const MAX_BATCH_PATCH_BYTES = 1_000_000;
+const MAX_BATCH_PATHS = 32;
+const MAX_BATCH_PATCH_BYTES = 200_000;
 const MAX_SINGLE_FILE_PATCH_BYTES = 32_000_000;
-const MAX_ESTIMATED_BATCH_LINES = 8_000;
+const MAX_ESTIMATED_BATCH_LINES = 2_500;
 const isLocalReviewError = Schema.is(LocalReviewError);
 
 const scopeDirectory = (file: string) =>

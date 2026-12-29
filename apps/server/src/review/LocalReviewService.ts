@@ -28,6 +28,7 @@ import {
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
 import {
   historicalMessage,
+  limitCommandOutput,
   renderHistory,
   selectHistory,
 } from "@t3tools/provider-core/server/handoffBudget";
@@ -74,6 +75,15 @@ const encodeFindings = Schema.encodeEffect(Schema.fromJsonString(Schema.Array(Lo
 const encodeFindingKey = Schema.encodeEffect(Schema.fromJsonString(Schema.Array(Schema.Unknown)));
 const decodeOutput = Schema.decodeEffect(LocalReviewOutput);
 const encodeContext = Schema.encodeEffect(Schema.fromJsonString(Schema.Unknown));
+const TASK_CONTEXT_BUDGET_BYTES = 64_000;
+const MAX_REVIEW_DYNAMIC_TOOL_CHARS = 4_000;
+const limitDynamicToolText = (text: string): string => {
+  if (text.length <= MAX_REVIEW_DYNAMIC_TOOL_CHARS) return text;
+  const half = Math.floor((MAX_REVIEW_DYNAMIC_TOOL_CHARS - 16) / 2);
+  const head = text.slice(0, half).replace(/[\uD800-\uDBFF]$/u, "");
+  const tail = text.slice(-half).replace(/^[\uDC00-\uDFFF]/u, "");
+  return `${head}\n[truncated]\n${tail}`;
+};
 const terminal = (status: LocalReview["status"]) => status !== "queued" && status !== "running";
 const checkedReview = (review: LocalReview): LocalReview =>
   review.status === "completed" &&
@@ -211,7 +221,7 @@ const make = Effect.gen(function* () {
     let selected = selectHistory({
       messages: [],
       coverage,
-      budget: 256_000,
+      budget: TASK_CONTEXT_BUDGET_BYTES,
     });
     let afterPosition = -1;
     let throughPosition: number | undefined;
@@ -225,18 +235,20 @@ const make = Effect.gen(function* () {
       const messages = [];
       for (const row of page.items) {
         if (row.position >= throughPosition) break;
-        const message = historicalMessage(row.item);
+        const message = historicalMessage(limitCommandOutput(row.item));
         if (!message) continue;
         messages.push(
           row.item.type === "dynamic_tool"
             ? {
                 ...message,
-                text: yield* encodeContext({
-                  tool: row.item.toolName,
-                  input: row.item.input,
-                  output: row.item.output,
-                  outputExpired: row.item.outputExpired,
-                }),
+                text: limitDynamicToolText(
+                  yield* encodeContext({
+                    tool: row.item.toolName,
+                    input: row.item.input,
+                    output: row.item.output,
+                    outputExpired: row.item.outputExpired,
+                  }),
+                ),
               }
             : message,
         );
@@ -245,7 +257,8 @@ const make = Effect.gen(function* () {
         messages: [...selected.messages, ...messages],
         coverage,
         omittedItems: selected.omittedItems,
-        budget: 256_000,
+        omittedItemIds: selected.omittedItemIds,
+        budget: TASK_CONTEXT_BUDGET_BYTES,
       });
       const last = page.items.at(-1);
       if (!page.hasMore || !last || last.position >= throughPosition - 1) break;

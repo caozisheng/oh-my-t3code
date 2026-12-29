@@ -709,7 +709,7 @@ turn did not change, including files protected by earlier ignore rules.
 
 ## Local review
 
-Complete patches stream to temporary files tied to the immutable snapshot. The review domain serves those patches, repository manifests and pinned source through a scoped read-only evidence interface with explicit pagination. Repository keys separate equal paths, and Git object reads provide both base and head content without following checkout symlinks or exposing arbitrary filesystem paths. Changed-path, numstat and binary inventories are parsed as streams; a single file's patch exceeding the per-batch patch budget splits on hunk, line or UTF-8 boundaries into ordered, bounded patch-part batches with file headers, continuation line numbers and manifest part metadata rather than failing or truncating. Splitting advances past file and opening hunk headers before falling back to UTF-8 codepoint boundaries, so a single oversized line never emits a header-only batch or corrupts multi-byte characters. Exceeding the inventory or single-file safety cap produces a scope-limit failure with measured values and the bounded scope directory rather than truncating the range. A review records selected and explicitly excluded path counts and the largest directories, omitting batch totals until batching completes and surfacing the bounded limit directory in translated web and React Native scope-limit diagnostics. User-selected path exclusions apply consistently to the patch and required evidence; reference repositories remain included by default. Large ranges split into ordered, bounded model invocations against the same pinned snapshot, isolating high-line-count files before binary splitting so neighboring small files stay grouped. Every batch must complete its evidence protocol before findings can be reconciled or approval granted. A changed path's findings belong to the batch or patch-part batches that own that path for finding reconciliation and resolution; findings discovered through related source in non-owning batches do not duplicate that path’s findings. Failed and cancelled later batches retain predecessor findings without granting approval. Combined legacy text context exceeding the inline budget remains available as a scoped file. Clients distinguish snapshot preparation, interruption, reviewer invocation and invalid results so a failure before invocation does not advise changing models.
+Complete patches stream to temporary files tied to the immutable snapshot. The review domain serves those patches, repository manifests and pinned source through a scoped read-only evidence interface with explicit pagination. Repository keys separate equal paths, and Git object reads provide both base and head content without following checkout symlinks or exposing arbitrary filesystem paths. Changed-path, numstat and binary inventories are parsed as streams; a single file's patch exceeding the per-batch patch budget splits on hunk, line or UTF-8 boundaries into ordered, bounded patch-part batches with file headers, continuation line numbers and manifest part metadata rather than failing or truncating. Splitting advances past file and opening hunk headers before falling back to UTF-8 codepoint boundaries, so a single oversized line never emits a header-only batch or corrupts multi-byte characters. Exceeding the inventory or single-file safety cap produces a scope-limit failure with measured values and the bounded scope directory rather than truncating the range. A review records selected and explicitly excluded path counts and the largest directories, omitting batch totals until batching completes and surfacing the bounded limit directory in translated web and React Native scope-limit diagnostics. User-selected path exclusions apply consistently to the patch and required evidence; reference repositories remain included by default. Large ranges split into ordered, bounded model invocations against the same pinned snapshot, isolating high-line-count files before binary splitting so neighboring small files stay grouped while keeping each batch's path count, line count and patch byte budget within a single reviewer turn's inspection capacity. Every batch must complete its evidence protocol before findings can be reconciled or approval granted. A changed path's findings belong to the batch or patch-part batches that own that path for finding reconciliation and resolution; findings discovered through related source in non-owning batches do not duplicate that path’s findings. Failed and cancelled later batches retain predecessor findings without granting approval. Combined legacy text context exceeding the inline budget remains available as a scoped file. Clients distinguish snapshot preparation, interruption, reviewer invocation and invalid results so a failure before invocation does not advise changing models.
 
 The large-patch file inventory uses Schema encoding so filenames remain unambiguous
 and encoding failures remain part of snapshot preparation's typed error channel.
@@ -726,23 +726,32 @@ Metadata or headers alone do not prove correctness; content checks beyond the in
 capabilities remain blocked. A policy denial never authorizes a different access path.
 
 Evidence page limits are desired sizes that the server caps before allocating or
-reading, rather than permission checks that reject a larger request. Mandatory
+reading, rather than permission checks that reject a larger request. Server-capped
+UTF-8 text pages stay well within the dedicated adapter's raised tool-output
+token budget, so native truncation cannot silently replace the paging contract.
+The evidence tool description, dedicated developer instructions and shared
+evidence-protocol review prompt all require bounded one-or-two-page outputs per
+tool or JavaScript execution rather than concatenating multi-page context,
+patches or files into a single output that host truncation would clip. Mandatory
 manifest and patch pagination carries explicit continuation offsets before page
 content. Binary queries return a targeted range from both versions and do not
 advertise a cursor that requires reading the entire asset; header-only tasks need
-only their specified bytes. The dedicated adapter's tool-output budget accommodates
-a complete bounded page, so native truncation cannot silently replace the paging
-contract. Its execution module loads only when a dedicated review is invoked.
+only their specified bytes. Its execution module loads only when a dedicated review is invoked.
 
 Codex review uses a dedicated ephemeral app-server session in a scratch directory,
 with no execution environment, a read-only sandbox and no interactive approvals.
 Only the review evidence callback is handled by the host. Existing MCP servers,
 plugins and hooks are disabled, and the session receives review-specific base and
 developer instructions rather than the coding conversation or delivery policy.
-The owning environment captures a bounded digest of the thread's visible messages,
-plans and tool results for manual and automatic reviews. The digest preserves
-earlier task requirements as well as recent outcomes, marks omitted history, and
-is served as paginated evidence in every review batch. Reviewers must finish
+The owning environment captures a handoff-sized bounded digest of the thread's
+visible messages, plans and tool results for manual and automatic reviews,
+applying shared command-output tail truncation and UTF-16-safe head-and-tail
+excerpts on dynamic-tool payloads before incremental timeline selection so
+verbose tool logs cannot crowd out task requirements or overload per-batch
+inspection. Incremental selection carries omitted item counts and omitted item
+identities across timeline pages, preserves earlier task requirements as well as
+recent outcomes, marks omitted history, and serves the resulting digest as
+paginated evidence in every review batch. Reviewers must finish
 reading this context before concluding, but do not execute workflow commands from
 it. Missing essential requirements remain a blocker. Cached conclusions also bind
 to the captured context, so unchanged code cannot reuse approval after the task
