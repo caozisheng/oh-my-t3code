@@ -23,5 +23,6 @@ export function decide(
     rust: boolean;
     release_smoke: boolean;
     android_build: boolean;
+    ghostty: boolean;
   };
 };

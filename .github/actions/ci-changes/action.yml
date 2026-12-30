@@ -19,6 +19,8 @@ outputs:
     value: ${{ steps.detect.outputs.release_smoke }}
   android_build:
     value: ${{ steps.detect.outputs.android_build }}
+  ghostty:
+    value: ${{ steps.detect.outputs.ghostty }}
 runs:
   using: composite
   steps:
