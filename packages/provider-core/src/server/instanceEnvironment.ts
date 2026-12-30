@@ -96,13 +96,9 @@ export const mergeProviderInstanceEnvironment = Effect.fn(function* (
   // Commands the agent runs inherit this env; the AppImage mount's libraries would shadow the system's.
   const hostEnv = stripAppImageRuntimeEnv(baseEnv);
   const windows = (yield* HostProcess.Platform) === "win32";
-  if (!environment || environment.length === 0) {
-    return withLoopbackNoProxy(hostEnv, windows);
-  }
-
   const home = yield* HostProcess.HomeDirectory;
   const next: NodeJS.ProcessEnv = { ...hostEnv };
-  for (const variable of environment) {
+  for (const variable of environment ?? []) {
     // Windows reads names without regard to case, and a child gets the first spelling in sort
     // order. Upper case sorts first, so the configured value wins even where a spawn merges the
     // parent environment back in.
@@ -120,7 +116,7 @@ export const mergeProviderInstanceEnvironment = Effect.fn(function* (
   const merged = withLoopbackNoProxy(next, windows);
   // Drivers keep this copy for the instance's lifetime, while the server re-reads its own PATH
   // when a CLI is installed. An inherited PATH stays live so the instance finds that CLI too.
-  if (windows && !environment.some((variable) => variable.name.toUpperCase() === "PATH")) {
+  if (windows && !environment?.some((variable) => variable.name.toUpperCase() === "PATH")) {
     const key = Object.keys(merged).find((name) => name.toUpperCase() === "PATH");
     if (key !== undefined) {
       Object.defineProperty(merged, key, {

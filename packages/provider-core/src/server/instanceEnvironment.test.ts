@@ -226,18 +226,19 @@ describe("mergeProviderInstanceEnvironment", () => {
     }),
   );
 
-  it.effect(
-    "keeps inherited Windows PATH live when loopback proxy exemptions copy the environment",
-    () =>
+  it.effect.each([
+    { environment: undefined },
+    { environment: [] },
+    { environment: [{ name: "GITLAB_HOST", value: "gitlab.internal", sensitive: false }] },
+  ])(
+    "keeps inherited Windows PATH live with proxy exemptions and $environment",
+    ({ environment }) =>
       Effect.gen(function* () {
         const host: NodeJS.ProcessEnv = {
           Path: "C:\\Windows",
           HTTPS_PROXY: "http://proxy.internal:8080",
         };
-        const merged = yield* mergeProviderInstanceEnvironment(
-          [{ name: "GITLAB_HOST", value: "gitlab.internal", sensitive: false }],
-          host,
-        );
+        const merged = yield* mergeProviderInstanceEnvironment(environment, host);
         setWindowsPath(host, "C:\\Windows;C:\\glab");
         const paths = Object.entries({ ...merged }).filter(([key]) => key.toUpperCase() === "PATH");
         expect(paths.map(([, value]) => value)).toEqual(["C:\\Windows;C:\\glab"]);
