@@ -185,7 +185,10 @@ every provider. Lazy text generation forwards local review requests while the
 provider's existing read-only investigation declaration still gates reviewer
 selection. Clients render shared contracts and persisted state rather than independently deciding when a
 task has settled. Provider execution ending and workspace finalization are separate
-milestones; finalization must preserve Stop, cancellation and rollback behavior.
+milestones; finalization must preserve Stop, cancellation and rollback behavior,
+recording late-captured interrupt and completion timestamps at the provider
+turn's terminal timestamp while failed `SPEC.md` synchronization still settles
+the run as failed and schedules bounded correction.
 When rollback replaces a provider's native session, recovery carries forward only
 kept runs and their history. Handoff coverage ends at the last kept run, and the
 replacement session starts the resumed turn with the current delivery policy.
@@ -480,12 +483,17 @@ when the relay reports that the environment has reached its limit.
 
 Linked GitLab issues refresh their summaries in bounded batches without loading
 each issue's discussion. Opening an issue still loads its full details on demand;
-self-hosted HTTP protocol and port resolution continue to apply to both paths.
+self-hosted HTTP protocol and port resolution continue to apply to both paths,
+keying detail caches by the configured source origin or the binding's request
+authority (`host[:port]`). Automatic GitLab bindings on a custom HTTP port reuse
+a portless `glab` login from its configuration file when its saved `api_host`
+targets that exact `host:port`, while retaining explicit `GITLAB_API_HOST`
+isolation and remote HTTP protocol inference.
 GitLab settings can add read-only project issue list URLs to an environment.
 The GitLab provider row expands to show sources grouped by project. Adding several URLs previews new repositories and skips duplicates. Removal is confirmed per project. Each project retains its own list alongside
 automatic bindings. Sources use the URL's scheme, authority and nested namespace,
 deduplicate within the visible projects, and never grant write access. For an
-explicit port, a bare hostname login is reused only if its configured API
+explicit port on a configured issue source, a bare hostname login is reused only if its configured API
 authority and protocol match. Removing a URL ends that binding on the next read.
 
 For SSH remotes, the GitLab CLI uses the saved login's API endpoint without
@@ -572,7 +580,8 @@ returns to Dashboard. The Settings index no longer lists Dashboard as a settings
 page; navigation preferences continue to control tab order and visibility.
 Nitro Dashboard uses the shared navigator in collapsed mode, preserving its
 single-stack Back behavior while presenting detail sheets through the same
-navigation machinery as the other tabs.
+navigation machinery as the other tabs and highlighting its overflow row in
+Settings split views when Dashboard is placed in overflow.
 
 React Native Dashboard session cards show a gold breathing outline while their
 resolved status is working or preparing. The outline animates opacity on the
@@ -672,8 +681,9 @@ transfers, remote delegated tasks, turn planning, live window reads, task-folder
 base branches, deleted worktrees, pull request watch candidates, remote results,
 deleted thread cleanup claims, latest authored messages, reduced event-index writes,
 resuming messages, running native subagents, refreshed multiline and quoted
-inline-code message search text, shared-session subagent lookups and persisted
-agent thread-launch completion notices (through migration 190, with long-migration
+inline-code message search text, shared-session subagent lookups, persisted
+agent thread-launch completion notices, subagent thread lookups and run-instance
+execution order (through migration 192, with long-migration
 warnings for 184–186 and 188). Upgrading through the current migration head preserves indexed webhook
 delivery order without a temporary sort. Legacy OMT3 databases that already contain
 some or all of these indexes keep their progress during alignment. CLI access to a
@@ -691,12 +701,20 @@ exposes agent feedback with on-request collection by default, and the CLI provid
 read-only usage commands. Managed policy compatibility baselines include the fork's
 local review, repository scan and project-local worktree settings so policy
 validation and locks cover every manageable environment setting. Dashboard session
-details resolve provider usage through the shared environment usage state, and
-right-panel file previews settle line-reveal requests and keep recent Office
-document previews mounted per workspace root across multi-repository workspaces.
+details resolve provider usage through the shared environment usage state,
+composer silent selection updates preserve collapsed cursor snapshots without
+overwriting persisted per-draft selection ranges, and
+right-panel file previews settle line-reveal requests, carry over dialog reveal
+identities when moving a file from the preview dialog to the right panel, and
+keep recent Office document previews and file surface identities scoped per
+workspace root across multi-repository workspaces.
 The upstream ban on mocks in new tests also applies to this fork. Its existing
 mock-based regression suites remain in the explicit legacy baseline, preserving
-their coverage while new suites use real layers, Story tests or scenarios.
+their coverage while new suites use real layers, Story tests or scenarios;
+orchestration scenario runners wait for a pending user-input request's projected
+question turn item before filtering shared multi-provider fixture answers
+against its question identifiers, and SQLite worker batch assertions ignore
+background WAL checkpoint notifications and non-query control messages.
 CI jobs whose sparse checkouts omit native mobile modules run filtered workspace
 installs matching the checked-out desktop, web, server, script and root packages
 so frozen-lockfile installation succeeds without fetching excluded local modules.

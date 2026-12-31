@@ -15,6 +15,7 @@ import * as CommandReceiptStore from "../orchestration-v2/CommandReceiptStore.ts
 import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
 import * as ProjectStore from "../orchestration-v2/ProjectStore.ts";
 import * as ProviderSessionManager from "../orchestration-v2/ProviderSessionManager.ts";
+import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import * as TerminalManager from "../terminal/Manager.ts";
 import * as VcsProcess from "../vcs/VcsProcess.ts";
@@ -65,9 +66,7 @@ const fixture = Effect.gen(function* () {
     retiredFolder: null as string | null,
   };
   const dependencies = Layer.mergeAll(
-    Layer.mock(CommandReceiptStore.CommandReceiptStoreV2)({
-      getByCommandId: () => Effect.succeedNone,
-    }),
+    CommandReceiptStore.layer.pipe(Layer.provide(SqlitePersistence.layerMemory)),
     ServerSettings.layerTest({ worktreesDirectory: target }),
     Layer.mock(ProjectStore.ProjectStoreV2)({
       list: () => Effect.succeed([{ projectId, workspaceRoot: repository } as never]),

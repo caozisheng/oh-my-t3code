@@ -174,8 +174,20 @@ function reasonFor(error: GitLabCli.GitLabCliError): IssueTrackerError["reason"]
 }
 
 const trackerFor =
-  (gitlab: GitLabCli.GitLabCli["Service"]) =>
+  (cli: GitLabCli.GitLabCli["Service"]) =>
   (origin?: string): IssueTrackerApi => {
+    const gitlab = {
+      execute: (input: { readonly host: string } & Parameters<typeof cli.execute>[0]) =>
+        origin === undefined && input.host.includes(":")
+          ? cli
+              .loginHost(input.host)
+              .pipe(
+                Effect.flatMap((host) =>
+                  cli.execute({ ...input, host, callerNamedHost: input.host }),
+                ),
+              )
+          : cli.execute(input),
+    };
     const fail = (operation: string) => (error: GitLabCli.GitLabCliError) =>
       new IssueTrackerError({
         tracker: KIND,
@@ -484,7 +496,7 @@ const trackerFor =
 
     return {
       kind: KIND,
-      forOrigin: trackerFor(gitlab),
+      forOrigin: trackerFor(cli),
       capabilities: CAPABILITIES,
 
       getViewer: (input) => viewer({ cwd: input.cwd, host: input.host, operation: "getViewer" }),
@@ -897,4 +909,4 @@ const trackerFor =
     };
   };
 
-export const make = Effect.map(GitLabCli.GitLabCli, (gitlab) => trackerFor(gitlab)());
+export const make = Effect.map(GitLabCli.GitLabCli, (cli) => trackerFor(cli)());
