@@ -2243,8 +2243,19 @@ const observeWorkerRequests = (
         .spyOn(NodeWorkerThreads.Worker.prototype, "postMessage")
         .mockImplementation(function (this: NodeWorkerThreads.Worker, ...args) {
           post.apply(this, args);
-          const request = args[0] as Parameters<typeof onRequest>[0] & { readonly type?: string };
-          if (request.type !== "close" && request.type !== "check") onRequest(request);
+          const request = args[0] as
+            | (Parameters<typeof onRequest>[0] & { readonly type?: string })
+            | number
+            | null
+            | undefined;
+          if (
+            typeof request === "object" &&
+            request !== null &&
+            ("sql" in request || "batch" in request) &&
+            request.type === undefined
+          ) {
+            onRequest(request);
+          }
         });
     }),
     (spy) => Effect.sync(() => spy.mockRestore()),
