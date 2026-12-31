@@ -210,7 +210,7 @@ import {
   threadSupportsProviderHandoff,
 } from "@t3tools/client-runtime/state/thread-workflows";
 import { canContinueConversation, resolvePendingHandoff } from "@t3tools/client-runtime/handoff";
-import { HandoffRow, PendingMergeBackRow } from "./chat/V2LifecycleRow";
+import { PendingMergeBackRow } from "./chat/V2LifecycleRow";
 import {
   parseScopedThreadKey,
   scopedThreadKey,
@@ -3099,10 +3099,9 @@ export default function ChatView(props: ChatViewProps) {
       pendingHandoffSelection.instanceId,
       providerStatuses,
     );
-  const pendingHandoff = usePendingHandoffRow(
+  const hasPendingHandoff = useHasPendingHandoff(
     environmentId,
     providerEnvironmentId,
-    gitCwd,
     useThreadStructureValue(routeThreadDetailRef, selectPendingHandoffSource),
     pendingHandoffSelectionUsable ? pendingHandoffSelection : null,
     freshSessionPending,
@@ -3131,7 +3130,7 @@ export default function ChatView(props: ChatViewProps) {
   // the fresh session armed by /clear inherits it.
   const resumeCompactionDeadlineMs =
     activeContextWindow &&
-    pendingHandoff === null &&
+    !hasPendingHandoff &&
     !freshSessionPending &&
     resolveIdleCompaction(
       settings,
@@ -4021,12 +4020,9 @@ export default function ChatView(props: ChatViewProps) {
     pendingGuestMessageCount === 0 &&
     !hasQueuedTurns &&
     missingWorkspace === null &&
-    !isolatingWorktree ? (
-      pendingHandoff
-    ) : (
+    !isolatingWorktree ? null : (
       <>
         {isolatingWorktree ? <WorktreeIsolationProgress threadRef={routeThreadRef} /> : null}
-        {pendingHandoff}
         {mergeBackPending ? (
           <div className="chat-content-lane">
             <PendingMergeBackRow />
@@ -4577,6 +4573,7 @@ export default function ChatView(props: ChatViewProps) {
                             ) : null}
                             {!composerMounted ? null : (
                               <ChatComposer
+                                embedded={embedded}
                                 onPromptEdit={prepareWorktreeOnEdit}
                                 canOperateThread={canOperateThread}
                                 reportedModelSelection={reportedModelSelection}
@@ -4686,6 +4683,7 @@ export default function ChatView(props: ChatViewProps) {
                                 resolvedTheme={resolvedTheme}
                                 settings={settings}
                                 keybindings={keybindings}
+                                scriptKeybindings={scriptKeybindings}
                                 getShortcutContext={getShortcutContextStable}
                                 terminalOpen={Boolean(terminalUiState.terminalOpen)}
                                 gitCwd={gitCwd}
@@ -5124,11 +5122,10 @@ export default function ChatView(props: ChatViewProps) {
   );
 }
 
-// Keep a standalone handoff footer stable when provider checks only change timestamps.
-function usePendingHandoffRow(
+// Keep idle-compaction checks stable when provider checks only change timestamps.
+function useHasPendingHandoff(
   environmentId: EnvironmentId,
   providerEnvironmentId: EnvironmentId | undefined,
-  cwd: string | null,
   projection: ReturnType<typeof selectPendingHandoffSource>,
   selection: ModelSelection | null | undefined,
   freshSession: boolean,
@@ -5137,18 +5134,7 @@ function usePendingHandoffRow(
     providersIgnoringCheckedAtAtom(providerEnvironmentId ?? environmentId),
   );
   const available = providerEnvironmentId === undefined ? EMPTY_PROVIDERS : providers;
-  const endpoints = resolvePendingHandoff(projection, selection, available, freshSession);
-  if (endpoints === null) return null;
-  return (
-    <div className="chat-content-lane">
-      <HandoffRow
-        environmentId={environmentId}
-        endpoints={endpoints}
-        providers={resolveProvidersForCwd(available, cwd)}
-        pending
-      />
-    </div>
-  );
+  return resolvePendingHandoff(projection, selection, available, freshSession) !== null;
 }
 
 // Chromium on Linux pastes PRIMARY into the focused editable unless the middle mouseup is cancelled.

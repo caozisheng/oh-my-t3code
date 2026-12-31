@@ -6,6 +6,7 @@ import * as Path from "effect/Path";
 import * as ChildProcess from "effect/process/ChildProcess";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import * as HostProcess from "@t3tools/shared/HostProcess";
+import { setWindowsPath } from "@t3tools/shared/shell";
 
 import {
   mergeProviderInstanceEnvironment,
@@ -223,6 +224,42 @@ describe("mergeProviderInstanceEnvironment", () => {
         NO_PROXY: ".corp.internal,localhost,127.0.0.1,::1,[::1]",
       });
     }),
+  );
+
+  it.effect.each([
+    { environment: undefined },
+    { environment: [] },
+    { environment: [{ name: "GITLAB_HOST", value: "gitlab.internal", sensitive: false }] },
+  ])(
+    "keeps inherited Windows PATH live with proxy exemptions and $environment",
+    ({ environment }) =>
+      Effect.gen(function* () {
+        const host: NodeJS.ProcessEnv = {
+          Path: "C:\\Windows",
+          HTTPS_PROXY: "http://proxy.internal:8080",
+        };
+        const merged = yield* mergeProviderInstanceEnvironment(environment, host);
+        setWindowsPath(host, "C:\\Windows;C:\\glab");
+        const paths = Object.entries({ ...merged }).filter(([key]) => key.toUpperCase() === "PATH");
+        expect(paths.map(([, value]) => value)).toEqual(["C:\\Windows;C:\\glab"]);
+        expect(merged.NO_PROXY).toBe("localhost,127.0.0.1,::1,[::1]");
+      }).pipe(Effect.provideService(HostProcess.Platform, "win32")),
+  );
+
+  it.effect.each([
+    { label: "follows the host's PATH", name: "GITLAB_HOST", expected: "C:\\Windows;C:\\glab" },
+    { label: "keeps the instance's own PATH", name: "Path", expected: "configured" },
+  ])("$label when a CLI is installed on Windows after launch", ({ name, expected }) =>
+    Effect.gen(function* () {
+      const host: NodeJS.ProcessEnv = { Path: "C:\\Windows" };
+      const merged = yield* mergeProviderInstanceEnvironment(
+        [{ name, value: "configured", sensitive: false }],
+        host,
+      );
+      setWindowsPath(host, "C:\\Windows;C:\\glab");
+      const paths = Object.entries({ ...merged }).filter(([key]) => key.toUpperCase() === "PATH");
+      expect(paths.map(([, value]) => value)).toEqual([expected]);
+    }).pipe(Effect.provideService(HostProcess.Platform, "win32")),
   );
 });
 
