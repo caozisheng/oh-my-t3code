@@ -434,10 +434,11 @@ alongside pull requests. Its Add panel surface menu lists Specs directly below
 Side chat; selecting Specs opens the workspace specifications in the right panel.
 The Subagents panel groups related agent threads and opens their inspectors on web
 and mobile. Child agents also appear inline with the work they perform; the mobile
-timeline exposes their inspector from that work rather than a separate header
-action. Web keeps Subagents, Issues and Specs as distinct panel surfaces; the
+timeline exposes their inspector from that work and counts active workflow agents
+directly without a duplicate standalone subagents pill segment. Web keeps Subagents, Issues and Specs as distinct panel surfaces; the
 React Native inspector supports both Agents and Specs without replacing either
-route. Shared lineage state resolves related threads across connected environments.
+route, while the Nitro thread view refreshes its read-only `specStatus` query across
+workspace mutations. Shared lineage state resolves related threads across connected environments.
 A subagent opened in a web side panel has a titled header and read-only status bar,
 while keeping its composer and side-chat-only actions unavailable.
 Pull request lists and details and issue details load on
@@ -621,6 +622,11 @@ scan incomplete and block structural writes. Missing workspace roots fail rather
 than appearing as valid empty graphs. Reads report incomplete scans and clipped
 results, preserve relationship identities, and include completed tasks when callers
 explicitly select task specs, completed status, or completed-task visibility.
+Workspace directory listings combine `SpecGraphService` metadata with Git-index
+filtering in large repositories and separate-git-dir checkouts so `check-ignore`
+probes only untracked children rather than re-checking tracked paths, and extracted
+translation catalogs across web, desktop and the shared mobile catalog remain
+synchronized with current client message keys.
 
 ## Code and specification synchronization
 
