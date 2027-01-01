@@ -736,8 +736,11 @@ mock-based regression suites remain in the explicit legacy baseline, preserving
 their coverage while new suites use real layers, Story tests or scenarios;
 orchestration scenario runners wait for a pending user-input request's projected
 question turn item before filtering shared multi-provider fixture answers
-against its question identifiers, and SQLite worker batch assertions ignore
-background WAL checkpoint notifications and non-query control messages.
+against its question identifiers, SQLite worker batch assertions ignore
+background WAL checkpoint notifications and non-query control messages, and real
+Cursor SDK protocol tests omit host sandbox flags when exercising loopback runs
+so suites pass on GitHub-hosted Ubuntu runners and Windows checkouts without
+unprivileged user-namespace sandboxes.
 CI jobs whose sparse checkouts omit native mobile modules run filtered workspace
 installs matching the checked-out desktop, web, server, script and root packages
 so frozen-lockfile installation succeeds without fetching excluded local modules.

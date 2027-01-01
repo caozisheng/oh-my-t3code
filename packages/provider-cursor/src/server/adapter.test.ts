@@ -4047,19 +4047,31 @@ describe("CursorAdapter", () => {
   );
 });
 
-const liveAgentOptions = (model: string, cwd: string, threadId: string, runtimeMode: RuntimeMode) =>
-  makeCursorAgentOptions({
+const liveAgentOptions = (
+  model: string,
+  cwd: string,
+  threadId: string,
+  runtimeMode: RuntimeMode,
+) => {
+  const options = makeCursorAgentOptions({
     apiKey: "synthetic-cursor-api-key",
     modelSelection: { instanceId: CURSOR_INSTANCE, model },
     runtimePolicy: { runtimeMode, interactionMode: "default", cwd },
     threadId: ThreadId.make(threadId),
     platform: "linux",
   });
+  if (options.local === undefined) return options;
+  // No sandbox choice: skips the prewarm store and needs no host sandbox support.
+  const { sandboxOptions: _, ...local } = options.local;
+  return { ...options, local };
+};
 
 const liveCursorEnv = Effect.fn("CursorTest.liveEnv")(function* (prefix: string) {
   const fileSystem = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
-  const home = yield* fileSystem.makeTempDirectoryScoped({ prefix });
+  const home = yield* Effect.acquireRelease(fileSystem.makeTempDirectory({ prefix }), (dir) =>
+    fileSystem.remove(dir, { recursive: true, force: true }).pipe(Effect.ignore),
+  );
   const backend = yield* fakeCursorBackend;
   yield* Effect.acquireRelease(
     Effect.sync(() => {
