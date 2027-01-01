@@ -1,3 +1,34 @@
+import { AuthSourceControlWriteScope, mcpClientScopes } from "@t3tools/contracts/auth";
+import type { ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import {
+  IssueOperationError,
+  threadIssueKeysEqual,
+  type IssueDetail,
+  type IssueRef,
+} from "@t3tools/contracts/issue";
+import type { OrchestrationV2ThreadShell } from "@t3tools/contracts/orchestrationV2";
+import { OrchestratorMcpFailure } from "@t3tools/contracts/orchestratorMcp";
+import * as Cause from "effect/Cause";
+import * as Effect from "effect/Effect";
+import * as Option from "effect/Option";
+import * as IssueService from "../../../issue/IssueService.ts";
+import * as Orchestrator from "../../../orchestration-v2/Orchestrator.ts";
+import * as ThreadIssueService from "../../../orchestration-v2/ThreadIssueService.ts";
+import { endedNote } from "../../../sourceControl/mergedListPage.ts";
+import * as McpInvocationContext from "../../McpInvocationContext.ts";
+import * as McpToolAccess from "../../McpToolAccess.ts";
+import {
+  IssueLinkFailedError,
+  IssueProjectNotFoundError,
+  IssueProjectRequiredError,
+  IssuesToolkit,
+  IssueTargetIncompleteError,
+  type IssueTargetInput,
+  IssueThreadNotFoundError,
+  IssueThreadRequiredError,
+  type ListThreadIssuesResult,
+} from "./tools.ts";
+
 const clipIssueBody = (body: string, bytes: number) => {
   const encoded = Buffer.from(body);
   return encoded.length <= bytes
@@ -31,34 +62,6 @@ const commentPage = (comments: IssueDetail["comments"], budget = 16 * 1024) => {
   }
   return { comments: result, truncated };
 };
-import type { ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
-import {
-  IssueOperationError,
-  threadIssueKeysEqual,
-  type IssueDetail,
-  type IssueRef,
-} from "@t3tools/contracts/issue";
-import type { OrchestrationV2ThreadShell } from "@t3tools/contracts/orchestrationV2";
-import * as Cause from "effect/Cause";
-import * as Effect from "effect/Effect";
-import * as Option from "effect/Option";
-import * as IssueService from "../../../issue/IssueService.ts";
-import * as Orchestrator from "../../../orchestration-v2/Orchestrator.ts";
-import * as ThreadIssueService from "../../../orchestration-v2/ThreadIssueService.ts";
-import { endedNote } from "../../../sourceControl/mergedListPage.ts";
-import * as McpInvocationContext from "../../McpInvocationContext.ts";
-import * as McpToolAccess from "../../McpToolAccess.ts";
-import {
-  IssueLinkFailedError,
-  IssueProjectNotFoundError,
-  IssueProjectRequiredError,
-  IssuesToolkit,
-  IssueTargetIncompleteError,
-  type IssueTargetInput,
-  IssueThreadNotFoundError,
-  IssueThreadRequiredError,
-  type ListThreadIssuesResult,
-} from "./tools.ts";
 
 /** A resolved reference, with the host the link stores and whether it may be written. */
 interface ResolvedTarget extends IssueRef {
@@ -68,6 +71,21 @@ interface ResolvedTarget extends IssueRef {
   /** Present when resolving the URL already read the issue. */
   readonly issue?: IssueDetail;
 }
+
+/** An outside client changes a tracker only at a level whose approval needed that permission. */
+const requireTrackerWrite = McpInvocationContext.McpInvocationContext.pipe(
+  Effect.flatMap(({ client }) =>
+    client === undefined || mcpClientScopes(client.access).includes(AuthSourceControlWriteScope)
+      ? Effect.void
+      : Effect.fail(
+          new OrchestratorMcpFailure({
+            code: "capability_denied",
+            message:
+              "Creating or changing issues needs an MCP client approved for full access. This client can still read them.",
+          }),
+        ),
+  ),
+);
 
 /** What the tools report from a thread shell; exported so the shape is testable without a layer. */
 function listThreadIssues(
@@ -310,6 +328,7 @@ const make = Effect.gen(function* () {
     ),
     create_issue: McpToolAccess.writesWithCapability((input) =>
       Effect.gen(function* () {
+        yield* requireTrackerWrite;
         const scope = yield* requireProjectScope(input.projectId, { scope: input.scope });
         const created = yield* issues.create({
           ...scope,
@@ -328,6 +347,7 @@ const make = Effect.gen(function* () {
     ),
     comment_on_issue: McpToolAccess.writesWithCapability((input) =>
       Effect.gen(function* () {
+        yield* requireTrackerWrite;
         const target = yield* resolveTarget(input);
         yield* issues.comment({ ...refOf(target), body: input.body, audience: input.audience });
         return identityOf(target);
@@ -335,6 +355,7 @@ const make = Effect.gen(function* () {
     ),
     set_issue_state: McpToolAccess.writesWithCapability((input) =>
       Effect.gen(function* () {
+        yield* requireTrackerWrite;
         const target = yield* resolveTarget(input);
         yield* issues.setState({
           ...refOf(target),

@@ -272,6 +272,10 @@ export class DesktopUpdates extends Context.Service<
       options?: { readonly allowDowngrade?: boolean },
     ) => Effect.Effect<DesktopUpdateCheckResult>;
     readonly download: Effect.Effect<DesktopUpdateActionResult>;
+    /** Judges the offer its own feed refresh leaves, and transfers nothing when that is refused. */
+    readonly downloadAccepted: (
+      accepts: (version: string) => Effect.Effect<boolean>,
+    ) => Effect.Effect<DesktopUpdateActionResult>;
     readonly install: Effect.Effect<DesktopUpdateActionResult>;
     readonly installPrepared: (
       expectedVersion: string,
@@ -904,6 +908,7 @@ export const make = Effect.gen(function* () {
   const downloadAvailableUpdate = Effect.fn("desktop.updates.downloadAvailableUpdate")(function* (
     source: "background" | "explicit",
     minimumVersion?: string,
+    accepts?: (version: string) => Effect.Effect<boolean>,
   ) {
     const admission = yield* Effect.scoped(
       admitAfterCheck(
@@ -972,6 +977,9 @@ export const make = Effect.gen(function* () {
         return { accepted: true, completed: false };
       }
       if (state.status !== "available" || state.availableVersion === null) {
+        return { accepted: true, completed: false };
+      }
+      if (accepts !== undefined && !(yield* accepts(state.availableVersion))) {
         return { accepted: true, completed: false };
       }
       const attemptPath = environment.path.join(
@@ -1745,6 +1753,17 @@ export const make = Effect.gen(function* () {
     );
   });
 
+  const downloadExplicitly = Effect.fn("desktop.updates.download")(function* (
+    accepts?: (version: string) => Effect.Effect<boolean>,
+  ) {
+    const result = yield* downloadAvailableUpdate("explicit", undefined, accepts);
+    return {
+      accepted: result.accepted,
+      completed: result.completed,
+      state: yield* Ref.get(updateStateRef),
+    };
+  });
+
   return DesktopUpdates.of({
     getState: Ref.get(updateStateRef),
     compareVersions,
@@ -1996,14 +2015,8 @@ export const make = Effect.gen(function* () {
         state: yield* Ref.get(updateStateRef),
       };
     }),
-    download: Effect.gen(function* () {
-      const result = yield* downloadAvailableUpdate("explicit");
-      return {
-        accepted: result.accepted,
-        completed: result.completed,
-        state: yield* Ref.get(updateStateRef),
-      };
-    }).pipe(Effect.withSpan("desktop.updates.download")),
+    download: downloadExplicitly(),
+    downloadAccepted: downloadExplicitly,
     install: installWithExpectedVersion().pipe(
       Effect.map(({ accepted, completed, state }) => ({ accepted, completed, state })),
     ),
