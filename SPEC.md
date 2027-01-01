@@ -150,13 +150,16 @@ and restart markers alongside packaged feed metadata. Installation consumes
 the prepared version without refreshing it to a newer release during confirmation;
 if its cached file is missing, recovery downloads a compatible version again.
 Remote update preparation applies the fork's version comparison within one release
-track and compares core versions across tracks, so a cached build below the
-requested target cannot be reported ready to install. A stable release cleared by
+track and compares core versions across tracks across both available offers and
+downloaded builds, evaluating download acceptance against the refreshed feed offer
+before transferring bytes and bounding stale feed answers so neither an older feed
+offer nor a cached build below the requested target can be downloaded or reported
+ready to install. A stable release cleared by
 a guarded track switch remains on offer across later update checks until the
 installed build leaves its current track. On non-macOS platforms, desktop builds
 can also keep agents running in the system tray when closing the window. Linux
-URL handlers preserve the launching installation's T3CODE_HOME alongside the fork's
-display name.
+URL handlers atomically update desktop entries and preserve the launching
+installation's T3CODE_HOME alongside the fork's display name.
 
 Server release discovery keeps OMT3's stable GitHub release source and validates
 its compatibility metadata. Successful lookups, including an absent release,
@@ -206,9 +209,16 @@ unloaded threads, unsubscribe and resume a native thread before the next turn
 after a T3 MCP startup failure without surfacing user sign-in notices or
 weakening MCP elicitation checks, send restart continuation prompts to the
 provider, and stop subagents that outlive their finished root turn. OpenCode turns
-close active blocks when the OpenCode server exits, let Stop end dropped turns,
+close active blocks when the OpenCode server exits, preserve shared MCP servers
+until the last session unloads, let Stop end dropped turns,
 report lost background subagents without leaving threads waiting on them, and
-continue answering after older database restores. ACP registry adapters recognize
+continue answering after older database restores. Providers that opt out of native
+subagents route subagent work through `delegate_task` while retaining the fork's
+`<t3_code_session>` guidance on follow-up prompts, and agents can delegate tasks
+into another project on the same machine with inherited or discovered worktree
+repositories. Antigravity turns stop continuing aborted planner streams, recover
+stuck EOF sessions, and treat stalled blank replies as failures rather than
+completed runs. ACP registry adapters recognize
 quota errors with their reset times, and chat command output renders normalized
 text without full terminal-screen emulation. Cancelling a workflow step
 after a restart stops its own rerun. Checkpoint ref updates bypass repository Git
@@ -693,7 +703,14 @@ before they change the database.
 
 Transport RPC groups share the same guarded domain services across clients, including the
 fork's specification and local review operations and Settings guest-share management, while provider turns keep both
-scheduled response context and session delivery automation instructions. Committed
+scheduled response context and session delivery automation instructions. External
+MCP clients require source-control write scope to create or mutate tracker issues
+while keeping read access to bounded issue bodies and paginated issue comments.
+Web theme tokens pair OMT3's `--color-brand-mark` (`#008cff`) with explicit
+zero-chroma `oklch` neutral overrides for older Chromium engines, hidden models are
+excluded from `@` composer suggestions across clients, and Android mobile connects
+through the native `t3-web-socket` OkHttp client with raised per-host concurrency.
+Committed
 agent context budgets track the combined system-prompt append, developer-context and
 MCP tool-list byte sizes across upstream and fork toolkits so instruction or schema
 growth stays explicit. Maintenance
