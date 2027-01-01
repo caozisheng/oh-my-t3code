@@ -738,9 +738,11 @@ orchestration scenario runners wait for a pending user-input request's projected
 question turn item before filtering shared multi-provider fixture answers
 against its question identifiers, SQLite worker batch assertions ignore
 background WAL checkpoint notifications and non-query control messages, and real
-Cursor SDK protocol tests omit host sandbox flags when exercising loopback runs
-so suites pass on GitHub-hosted Ubuntu runners and Windows checkouts without
-unprivileged user-namespace sandboxes.
+Cursor SDK protocol tests omit host sandbox flags, drain cancelled runs, and
+isolate synthetic bearer tokens per test on the shared loopback backend so
+suites pass deterministically on GitHub-hosted Ubuntu runners and Windows
+checkouts without unprivileged user-namespace sandboxes or cross-test stream
+retries.
 CI jobs whose sparse checkouts omit native mobile modules run filtered workspace
 installs matching the checked-out desktop, web, server, script and root packages
 so frozen-lockfile installation succeeds without fetching excluded local modules.

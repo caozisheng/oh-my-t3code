@@ -2500,7 +2500,8 @@ describe("CursorAdapter", () => {
     "loads Cursor rules in %s mode and excludes symlinks to unrelated files",
     (runtimeMode) =>
       Effect.gen(function* () {
-        const { fileSystem, path, home, backend } = yield* liveCursorEnv("cursor-ancestor-rules-");
+        const { fileSystem, path, home, apiKey, backend } =
+          yield* liveCursorEnv("cursor-ancestor-rules-");
         const workspace = path.join(home, "repo");
         const rules = path.join(home, ".cursor", "rules");
         yield* fileSystem.makeDirectory(path.join(workspace, ".cursor"), { recursive: true });
@@ -2537,7 +2538,7 @@ describe("CursorAdapter", () => {
         const { thread } = yield* openCursorHarness({
           model: "composer-2",
           cwd: workspace,
-          environment: { CURSOR_API_KEY: "synthetic-cursor-api-key" },
+          environment: { CURSOR_API_KEY: apiKey },
           runtimePolicy: { runtimeMode },
           open: (openInput) => {
             // No sandbox choice: skips the prewarm store and needs no sandbox support.
@@ -2564,7 +2565,7 @@ describe("CursorAdapter", () => {
 
   it.live("keeps T3 instructions in the request context and out of the user message", () =>
     Effect.gen(function* () {
-      const { home, backend } = yield* liveCursorEnv("cursor-request-context-");
+      const { home, apiKey, backend } = yield* liveCursorEnv("cursor-request-context-");
       const runner = yield* CursorAgentSdk.makeCursorAgentSdkRunner(() => undefined).pipe(
         Effect.provide(CursorSdk.layer),
       );
@@ -2575,7 +2576,7 @@ describe("CursorAdapter", () => {
         threadId,
         model: "composer-2",
         cwd: home,
-        environment: { CURSOR_API_KEY: "synthetic-cursor-api-key" },
+        environment: { CURSOR_API_KEY: apiKey },
         open: (openInput) =>
           runner
             .open({
@@ -2613,7 +2614,8 @@ describe("CursorAdapter", () => {
 
   it.live("hides the skills the user switched off from the request context and the prompt", () =>
     Effect.gen(function* () {
-      const { fileSystem, path, home, backend } = yield* liveCursorEnv("cursor-disabled-skills-");
+      const { fileSystem, path, home, apiKey, backend } =
+        yield* liveCursorEnv("cursor-disabled-skills-");
       const skills = path.join(home, ".cursor", "skills");
       const pluginSkills = path.join(home, ".cursor", "plugins", "local", "acme", "skills");
       for (const [dir, name, extra] of [
@@ -2638,7 +2640,7 @@ describe("CursorAdapter", () => {
         threadId,
         model: "composer-2",
         cwd: home,
-        environment: { CURSOR_API_KEY: "synthetic-cursor-api-key" },
+        environment: { CURSOR_API_KEY: apiKey },
         open: (openInput) =>
           runner
             .open({
@@ -2838,6 +2840,7 @@ describe("CursorAdapter", () => {
       });
       yield* Deferred.await(context);
       yield* run.cancel;
+      yield* Effect.ignore(run.wait);
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
   );
 
@@ -2895,6 +2898,7 @@ describe("CursorAdapter", () => {
       });
       yield* Deferred.await(done);
       yield* run.cancel;
+      yield* Effect.ignore(run.wait);
       assert.deepEqual(received, [
         {
           type: "webFetch",
@@ -4054,7 +4058,7 @@ const liveAgentOptions = (
   runtimeMode: RuntimeMode,
 ) => {
   const options = makeCursorAgentOptions({
-    apiKey: "synthetic-cursor-api-key",
+    apiKey: process.env.CURSOR_API_KEY ?? "synthetic-cursor-api-key",
     modelSelection: { instanceId: CURSOR_INSTANCE, model },
     runtimePolicy: { runtimeMode, interactionMode: "default", cwd },
     threadId: ThreadId.make(threadId),
@@ -4066,26 +4070,32 @@ const liveAgentOptions = (
   return { ...options, local };
 };
 
+let liveCursorEnvSequence = 0;
+
 const liveCursorEnv = Effect.fn("CursorTest.liveEnv")(function* (prefix: string) {
   const fileSystem = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
+  const envId = ++liveCursorEnvSequence;
+  const apiKey = `synthetic-cursor-api-key-${envId}`;
+  const accessToken = `synthetic-access-token-${envId}`;
   const home = yield* Effect.acquireRelease(fileSystem.makeTempDirectory({ prefix }), (dir) =>
     fileSystem.remove(dir, { recursive: true, force: true }).pipe(Effect.ignore),
   );
-  const backend = yield* fakeCursorBackend;
+  const backend = yield* fakeCursorBackend({ apiKey, accessToken });
   yield* Effect.acquireRelease(
     Effect.sync(() => {
       for (const [k, v] of Object.entries({
         HOME: home,
         USERPROFILE: home,
         CURSOR_CONFIG_DIR: path.join(home, ".cursor"),
+        CURSOR_API_KEY: apiKey,
       })) {
         vi.stubEnv(k, v);
       }
     }),
     () => Effect.sync(() => vi.unstubAllEnvs()),
   );
-  return { fileSystem, path, home, backend };
+  return { fileSystem, path, home, apiKey, backend };
 });
 
 // Runs one Cursor turn whose only tool is a Task streaming `taskUpdates`, then completes with `conversationSteps`.
@@ -4139,126 +4149,154 @@ const runCursorTaskTurn = Effect.fn("CursorTest.runTaskTurn")(function* (
 });
 
 // Loopback stand-in for Cursor's backend: asks the SDK runtime for its RequestContext over RunSSE.
-const fakeCursorBackend = Effect.gen(function* () {
-  const requestContext = yield* Deferred.make<Buffer>();
-  const requestContextExec = protoField(
-    2,
-    Buffer.concat([Buffer.from([0x08, 0x01]), protoField(15, Buffer.from("ctx")), protoField(10)]),
-  );
-  const models = ["composer-2"];
-  const updates: Array<Buffer> = [];
-  const frame = (message: Buffer) => {
-    const framed = Buffer.alloc(5 + message.length);
-    framed.writeUInt32BE(message.length, 1);
-    message.copy(framed, 5);
-    return framed;
-  };
-  const backend = {
-    requestContext,
-    models,
-    updates,
-    // When set, each agent request is answered with these server messages and ends.
-    reply: undefined as (() => ReadonlyArray<Buffer>) | undefined,
-    // Sees each AgentClientMessage and can answer on the run's stream.
-    onClientMessage: undefined as
-      | ((message: Buffer, reply: (message: Buffer) => void) => void)
-      | undefined,
-    teamPolicy: undefined as
-      | { readonly blockAllMcp?: boolean; readonly allowOnly?: string }
-      | undefined,
-  };
-  let runStream: NodeHttp.ServerResponse | undefined;
-  const handleRequest = (request: NodeHttp.IncomingMessage, response: NodeHttp.ServerResponse) => {
-    const chunks: Array<Buffer> = [];
-    request.on("data", (chunk: Buffer) => chunks.push(chunk));
-    request.on("end", () => {
-      switch (request.url) {
-        case "/auth/exchange_user_api_key":
-          response.setHeader("content-type", "application/json");
-          response.end(JSON.stringify({ accessToken: "synthetic-access-token" }));
-          return;
-        case "/aiserver.v1.AiService/AvailableModels":
-          response.setHeader("content-type", "application/proto");
-          // Local validation needs useModelParameters (11) and a gateway ID (49) per model.
-          response.end(
-            Buffer.concat([
-              Buffer.from([11 << 3, 1]),
-              ...models.map((id) =>
-                protoField(
-                  2,
-                  Buffer.concat([protoField(1, Buffer.from(id)), protoField(49, Buffer.from(id))]),
-                ),
-              ),
-            ]),
-          );
-          return;
-        case "/aiserver.v1.DashboardService/GetTeamAdminSettingsOrEmptyIfNotInTeam":
-          if (backend.teamPolicy === undefined) {
-            response.statusCode = 404;
+const fakeCursorBackend = ({
+  apiKey,
+  accessToken,
+}: {
+  readonly apiKey: string;
+  readonly accessToken: string;
+}) =>
+  Effect.gen(function* () {
+    const requestContext = yield* Deferred.make<Buffer>();
+    const requestContextExec = protoField(
+      2,
+      Buffer.concat([
+        Buffer.from([0x08, 0x01]),
+        protoField(15, Buffer.from("ctx")),
+        protoField(10),
+      ]),
+    );
+    const models = ["composer-2"];
+    const updates: Array<Buffer> = [];
+    const frame = (message: Buffer) => {
+      const framed = Buffer.alloc(5 + message.length);
+      framed.writeUInt32BE(message.length, 1);
+      message.copy(framed, 5);
+      return framed;
+    };
+    const backend = {
+      requestContext,
+      models,
+      updates,
+      // When set, each agent request is answered with these server messages and ends.
+      reply: undefined as (() => ReadonlyArray<Buffer>) | undefined,
+      // Sees each AgentClientMessage and can answer on the run's stream.
+      onClientMessage: undefined as
+        | ((message: Buffer, reply: (message: Buffer) => void) => void)
+        | undefined,
+      teamPolicy: undefined as
+        | { readonly blockAllMcp?: boolean; readonly allowOnly?: string }
+        | undefined,
+    };
+    let runStream: NodeHttp.ServerResponse | undefined;
+    const handleRequest = (
+      request: NodeHttp.IncomingMessage,
+      response: NodeHttp.ServerResponse,
+    ) => {
+      const chunks: Array<Buffer> = [];
+      request.on("data", (chunk: Buffer) => chunks.push(chunk));
+      request.on("end", () => {
+        if (request.url === "/auth/exchange_user_api_key") {
+          if (request.headers.authorization !== `Bearer ${apiKey}`) {
+            response.statusCode = 401;
             response.end();
             return;
           }
-          response.setHeader("content-type", "application/proto");
-          // allowedMcpConfiguration (6): disableAll (1), or allowedMcpServers (2) by serverUrl (2).
-          const { blockAllMcp, allowOnly } = backend.teamPolicy;
-          response.end(
-            protoField(
-              6,
-              blockAllMcp
-                ? Buffer.from([0x08, 0x01])
-                : allowOnly === undefined
-                  ? undefined
-                  : protoField(2, protoField(2, Buffer.from(allowOnly))),
-            ),
-          );
+          response.setHeader("content-type", "application/json");
+          response.end(JSON.stringify({ accessToken }));
           return;
-        case "/agent.v1.AgentService/RunSSE":
-          response.writeHead(200, { "content-type": "application/connect+proto" });
-          if (backend.reply !== undefined) {
-            for (const message of backend.reply()) response.write(frame(message));
-            const end = frame(Buffer.from("{}"));
-            end.writeUInt8(2, 0);
-            response.end(end);
-            return;
-          }
-          runStream = response;
-          response.write(frame(requestContextExec));
-          for (const update of updates) response.write(frame(protoField(1, update)));
-          return;
-        case "/aiserver.v1.BidiService/BidiAppend": {
-          const appended = protoGet(Buffer.concat(chunks), 1);
-          const message = Buffer.from(appended?.toString() ?? "", "hex");
-          backend.onClientMessage?.(message, (reply) => runStream?.write(frame(reply)));
-          const success = protoPath(message, [2, 10, 1]);
-          if (success !== undefined) {
-            const context = protoGet(success, 1);
-            Deferred.doneUnsafe(
-              backend.requestContext,
-              context === undefined
-                ? Effect.die(new Error("RequestContextSuccess carried no RequestContext"))
-                : Effect.succeed(context),
-            );
-          }
-          response.setHeader("content-type", "application/proto");
+        }
+        if (request.headers.authorization !== `Bearer ${accessToken}`) {
+          response.statusCode = 401;
           response.end();
           return;
         }
-        default:
-          response.statusCode = 404;
-          response.end();
-      }
-    });
-  };
-  yield* Effect.acquireRelease(
-    Effect.sync(() => cursorBackendServer.on("request", handleRequest)),
-    () =>
-      Effect.sync(() => {
-        cursorBackendServer.off("request", handleRequest);
-        cursorBackendServer.closeAllConnections();
-      }),
-  );
-  return backend;
-});
+        switch (request.url) {
+          case "/aiserver.v1.AiService/AvailableModels":
+            response.setHeader("content-type", "application/proto");
+            // Local validation needs useModelParameters (11) and a gateway ID (49) per model.
+            response.end(
+              Buffer.concat([
+                Buffer.from([11 << 3, 1]),
+                ...models.map((id) =>
+                  protoField(
+                    2,
+                    Buffer.concat([
+                      protoField(1, Buffer.from(id)),
+                      protoField(49, Buffer.from(id)),
+                    ]),
+                  ),
+                ),
+              ]),
+            );
+            return;
+          case "/aiserver.v1.DashboardService/GetTeamAdminSettingsOrEmptyIfNotInTeam":
+            if (backend.teamPolicy === undefined) {
+              response.statusCode = 404;
+              response.end();
+              return;
+            }
+            response.setHeader("content-type", "application/proto");
+            // allowedMcpConfiguration (6): disableAll (1), or allowedMcpServers (2) by serverUrl (2).
+            const { blockAllMcp, allowOnly } = backend.teamPolicy;
+            response.end(
+              protoField(
+                6,
+                blockAllMcp
+                  ? Buffer.from([0x08, 0x01])
+                  : allowOnly === undefined
+                    ? undefined
+                    : protoField(2, protoField(2, Buffer.from(allowOnly))),
+              ),
+            );
+            return;
+          case "/agent.v1.AgentService/RunSSE":
+            response.writeHead(200, { "content-type": "application/connect+proto" });
+            if (backend.reply !== undefined) {
+              for (const message of backend.reply()) response.write(frame(message));
+              const end = frame(Buffer.from("{}"));
+              end.writeUInt8(2, 0);
+              response.end(end);
+              return;
+            }
+            runStream = response;
+            response.write(frame(requestContextExec));
+            for (const update of updates) response.write(frame(protoField(1, update)));
+            return;
+          case "/aiserver.v1.BidiService/BidiAppend": {
+            const appended = protoGet(Buffer.concat(chunks), 1);
+            const message = Buffer.from(appended?.toString() ?? "", "hex");
+            backend.onClientMessage?.(message, (reply) => runStream?.write(frame(reply)));
+            const success = protoPath(message, [2, 10, 1]);
+            if (success !== undefined) {
+              const context = protoGet(success, 1);
+              Deferred.doneUnsafe(
+                backend.requestContext,
+                context === undefined
+                  ? Effect.die(new Error("RequestContextSuccess carried no RequestContext"))
+                  : Effect.succeed(context),
+              );
+            }
+            response.setHeader("content-type", "application/proto");
+            response.end();
+            return;
+          }
+          default:
+            response.statusCode = 404;
+            response.end();
+        }
+      });
+    };
+    yield* Effect.acquireRelease(
+      Effect.sync(() => cursorBackendServer.on("request", handleRequest)),
+      () =>
+        Effect.sync(() => {
+          cursorBackendServer.off("request", handleRequest);
+          cursorBackendServer.closeAllConnections();
+        }),
+    );
+    return backend;
+  });
 
 function protoVarint(value: number): Buffer {
   const bytes: Array<number> = [];
